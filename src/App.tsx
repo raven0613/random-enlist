@@ -1,32 +1,24 @@
-import { useRef, useState } from 'react'
-import './App.css'
+import './App.scss'
+import { GameHeader } from './components/game/GameHeader.tsx'
+import { useRoundTicker } from './components/game/useRoundTicker.ts'
+import { RecruitmentPanel } from './components/recruitment/RecruitmentPanel.tsx'
+import { RosterPanel } from './components/roster/RosterPanel.tsx'
 
 function App() {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  useRoundTicker()
 
   return (
-    <div>
-      <header className="site-header">
-        <div className="wordmark" aria-label="Mine Idle">
-          <span aria-hidden="true">[G]</span>
-          <span>Mine Idle</span>
-        </div>
-      </header>
+    <div className="game-shell">
+      <GameHeader />
 
-      <main className="game-stage" aria-label="Mine Idle game">
-        <canvas
-          ref={canvasRef}
-          className="game-canvas"
-          width="1280"
-          height="720"
-          aria-label="Game canvas"
-        />
-
+      <main className="game-content">
+        <RecruitmentPanel />
+        <RosterPanel />
       </main>
 
-      <footer className="site-footer">
-        <p>© 2026 Mine Idle</p>
-        <p>Support / Links</p>
+      <footer className="game-footer">
+        <span>Random Enlist</span>
+        <span>核心原型 · 席位與會費</span>
       </footer>
     </div>
   )

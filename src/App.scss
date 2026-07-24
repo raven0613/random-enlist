@@ -1,0 +1,40 @@
+.game-shell {
+  width: min(100%, 1440px);
+  min-height: 100svh;
+  margin: 0 auto;
+  background:
+    linear-gradient(rgba(46, 42, 35, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(46, 42, 35, 0.035) 1px, transparent 1px),
+    var(--color-board);
+  background-size: 24px 24px;
+  box-shadow: 0 0 60px rgba(37, 31, 22, 0.18);
+}
+
+.game-content {
+  display: grid;
+  gap: 22px;
+  padding: 22px clamp(16px, 3vw, 42px) 38px;
+}
+
+.game-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px clamp(16px, 3vw, 42px);
+  border-top: 1px solid var(--color-ink-muted);
+  color: var(--color-ink-soft);
+  font: 700 0.72rem/1.4 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 640px) {
+  .game-content {
+    padding-inline: 12px;
+  }
+
+  .game-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
