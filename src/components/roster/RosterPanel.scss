@@ -75,6 +75,16 @@
       cursor: not-allowed;
     }
   }
+
+  .roster-panel__formation-action {
+    border-color: var(--color-accent-dark);
+    background: var(--color-accent);
+    color: var(--color-paper);
+
+    &:hover {
+      background: var(--color-accent-dark);
+    }
+  }
 }
 
 .roster-panel__empty {

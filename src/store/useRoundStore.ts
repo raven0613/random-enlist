@@ -13,11 +13,20 @@ import {
 import type {
   RecruitmentConfig,
 } from '../configs/recruitment/recruitmentConfig.ts'
+import {
+  FORMATION_CONFIG,
+} from '../configs/combat/formationConfig.ts'
+import type {
+  FormationConfig,
+} from '../configs/combat/formationConfig.ts'
 import type {
   CharacterIdFactory,
   RandomSource,
   RosterCharacter,
 } from '../service/character/characterTypes.ts'
+import type {
+  BattleOutcome,
+} from '../service/combat/battle/combatTypes.ts'
 import {
   advanceCharacterStatuses,
 } from '../service/character/advanceCharacterStatuses.ts'
@@ -34,6 +43,18 @@ import {
   resolveReplacement,
   resolveRecruitment,
 } from '../service/recruitment/resolveRecruitment.ts'
+import {
+  createEmptyFormation,
+  renameFormation,
+  saveFormationTemplate as createSavedFormationTemplates,
+  validateFormationCollection,
+} from '../service/combat/formation/formationOperations.ts'
+import type {
+  FormationData,
+  FormationValidationResult,
+  RenameFormationTemplateResult,
+  SaveFormationTemplateResult,
+} from '../service/combat/formation/formationTypes.ts'
 import type {
   ConfirmReplacementResult,
   OpenRecruitmentResult,
@@ -43,12 +64,19 @@ import type {
 
 export interface RoundStoreDependencies {
   readonly characterGenerationConfig: CharacterGenerationConfig
+  readonly formationConfig: FormationConfig
   readonly recruitmentConfig: RecruitmentConfig
   readonly randomSource: RandomSource
   readonly characterIdFactory: CharacterIdFactory
 }
 
+export type BattleSessionStatus =
+  | 'preparing'
+  | 'fighting'
+  | 'finished'
+
 export interface RoundStoreState {
+  readonly roundSequence: number
   readonly money: number
   readonly roundElapsedSeconds: number
   readonly rosterCapacity: number
@@ -56,30 +84,72 @@ export interface RoundStoreState {
   readonly purchasedRecruitmentBatchCount: number
   readonly nextRecruitmentCost: number
   readonly recruitmentPhase: RecruitmentPhase
+  readonly currentFormation: FormationData
+  readonly formationTemplates: readonly FormationData[]
+  readonly isFormationOverlayOpen: boolean
+  readonly battleStatus: BattleSessionStatus
+  readonly battleOutcome: BattleOutcome | null
   readonly advanceRoundTime: (elapsedSeconds: number) => void
   readonly openRecruitment: () => OpenRecruitmentResult
   readonly selectCandidate: (candidateId: string) => SelectCandidateResult
   readonly confirmReplacement: (
     replacedCharacterId: string,
   ) => ConfirmReplacementResult
+  readonly openFormationOverlay: () => void
+  readonly closeFormationOverlay: () => void
+  readonly commitCurrentFormation: (
+    currentFormation: FormationData,
+  ) => FormationValidationResult
+  readonly saveCurrentFormationAsTemplate: (
+    currentFormation: FormationData,
+    overwriteTemplateId?: string,
+  ) => SaveFormationTemplateResult
+  readonly renameFormationTemplate: (
+    templateId: string,
+    name: string,
+  ) => RenameFormationTemplateResult
+  readonly beginBattle: () => void
+  readonly finishBattle: (outcome: BattleOutcome) => void
+  readonly returnToBattlePreparation: () => void
+  readonly resetRound: () => void
 }
 
 export function createRoundStore({
   characterGenerationConfig,
+  formationConfig,
   recruitmentConfig,
   randomSource,
   characterIdFactory,
 }: RoundStoreDependencies) {
+  function createInitialRoundData(roundSequence: number) {
+    return {
+      roundSequence,
+      money: recruitmentConfig.initialMoney,
+      roundElapsedSeconds: 0,
+      rosterCapacity: recruitmentConfig.initialRosterCapacity,
+      roster: [],
+      purchasedRecruitmentBatchCount: 0,
+      nextRecruitmentCost: calculateRecruitmentCost(
+        recruitmentConfig,
+        0,
+      ),
+      recruitmentPhase: {
+        status: 'closed' as const,
+      },
+      currentFormation: createEmptyFormation({
+        config: formationConfig,
+        formationId: 'current-formation',
+        formationName: formationConfig.defaultCurrentFormationName,
+      }),
+      formationTemplates: [],
+      isFormationOverlayOpen: false,
+      battleStatus: 'preparing' as const,
+      battleOutcome: null,
+    }
+  }
+
   return create<RoundStoreState>((set, get) => ({
-    money: recruitmentConfig.initialMoney,
-    roundElapsedSeconds: 0,
-    rosterCapacity: recruitmentConfig.initialRosterCapacity,
-    roster: [],
-    purchasedRecruitmentBatchCount: 0,
-    nextRecruitmentCost: calculateRecruitmentCost(recruitmentConfig, 0),
-    recruitmentPhase: {
-      status: 'closed',
-    },
+    ...createInitialRoundData(0),
     advanceRoundTime: (elapsedSeconds) => {
       const state = get()
       const moneyEarned = calculateDuesIncome(
@@ -223,6 +293,127 @@ export function createRoundStore({
         ok: true,
       }
     },
+    openFormationOverlay: () => {
+      if (get().battleStatus !== 'preparing') {
+        return
+      }
+
+      set({
+        isFormationOverlayOpen: true,
+      })
+    },
+    closeFormationOverlay: () => {
+      set({
+        isFormationOverlayOpen: false,
+      })
+    },
+    commitCurrentFormation: (currentFormation) => {
+      const state = get()
+      const validationResult = validateFormationCollection({
+        config: formationConfig,
+        currentFormation,
+        templates: state.formationTemplates,
+      })
+
+      if (!validationResult.ok) {
+        return validationResult
+      }
+
+      set({
+        currentFormation: renameFormation(
+          currentFormation,
+          currentFormation.name,
+        ),
+        isFormationOverlayOpen: false,
+      })
+
+      return {
+        ok: true,
+      }
+    },
+    saveCurrentFormationAsTemplate: (
+      currentFormation,
+      overwriteTemplateId,
+    ) => {
+      const state = get()
+      const validationResult = validateFormationCollection({
+        config: formationConfig,
+        currentFormation,
+        templates: state.formationTemplates,
+      })
+
+      if (!validationResult.ok) {
+        return validationResult
+      }
+
+      const saveResult = createSavedFormationTemplates({
+        config: formationConfig,
+        currentFormation,
+        overwriteTemplateId,
+        templates: state.formationTemplates,
+      })
+
+      if (!saveResult.ok) {
+        return saveResult
+      }
+
+      set({
+        formationTemplates: saveResult.templates,
+      })
+
+      return saveResult
+    },
+    renameFormationTemplate: (templateId, name) => {
+      const state = get()
+      const templateExists = state.formationTemplates.some(
+        ({ id }) => id === templateId,
+      )
+
+      if (!templateExists) {
+        return {
+          ok: false,
+          reason: 'template_not_found',
+        }
+      }
+
+      set({
+        formationTemplates: state.formationTemplates.map((template) =>
+          template.id === templateId
+            ? renameFormation(template, name)
+            : template,
+        ),
+      })
+
+      return {
+        ok: true,
+      }
+    },
+    beginBattle: () => {
+      set({
+        battleStatus: 'fighting',
+        battleOutcome: null,
+        isFormationOverlayOpen: false,
+      })
+    },
+    finishBattle: (outcome) => {
+      if (get().battleStatus !== 'fighting') {
+        return
+      }
+
+      set({
+        battleStatus: 'finished',
+        battleOutcome: outcome,
+      })
+    },
+    returnToBattlePreparation: () => {
+      set({
+        battleStatus: 'preparing',
+        battleOutcome: null,
+      })
+    },
+    resetRound: () => {
+      set(createInitialRoundData(get().roundSequence + 1))
+    },
   }))
 }
 
@@ -232,6 +423,7 @@ function createBrowserCharacterId(): string {
 
 export const useRoundStore = createRoundStore({
   characterGenerationConfig: CHARACTER_GENERATION_CONFIG,
+  formationConfig: FORMATION_CONFIG,
   recruitmentConfig: RECRUITMENT_CONFIG,
   randomSource: Math.random,
   characterIdFactory: createBrowserCharacterId,

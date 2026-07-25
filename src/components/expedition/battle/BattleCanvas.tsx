@@ -1,0 +1,159 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
+import {
+  Application,
+} from 'pixi.js'
+import type {
+  Ticker,
+} from 'pixi.js'
+import {
+  BATTLE_CONFIG,
+} from '../../../configs/combat/battleConfig.ts'
+import {
+  BattleRunner,
+} from '../../../service/combat/battle/BattleRunner.ts'
+import type {
+  BattleOutcome,
+  BattleSetup,
+} from '../../../service/combat/battle/combatTypes.ts'
+import {
+  BattleScene,
+} from './BattleScene.ts'
+
+interface BattleCanvasProps {
+  readonly setup: BattleSetup
+  readonly onBattleFinished: (outcome: BattleOutcome) => void
+}
+
+export function BattleCanvas({
+  setup,
+  onBattleFinished,
+}: BattleCanvasProps) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const [initializationError, setInitializationError] = useState<
+    string | null
+  >(null)
+
+  useEffect(() => {
+    const host = hostRef.current
+
+    if (!host) {
+      return
+    }
+
+    const canvasHost: HTMLDivElement = host
+    const application = new Application()
+    const runner = new BattleRunner(setup, BATTLE_CONFIG)
+    let battleScene: BattleScene | null = null
+    let isDisposed = false
+    let hasReportedOutcome = false
+    let tickerCallback: ((ticker: Ticker) => void) | null = null
+
+    async function initializeBattleCanvas(): Promise<void> {
+      await application.init({
+        resizeTo: canvasHost,
+        backgroundAlpha: 0,
+        antialias: true,
+        autoDensity: true,
+        resolution: Math.min(
+          globalThis.devicePixelRatio ?? 1,
+          2,
+        ),
+        preference: 'webgl',
+      })
+
+      if (isDisposed) {
+        application.destroy({
+          removeView: true,
+          releaseGlobalResources: true,
+        })
+        return
+      }
+
+      application.canvas.className = 'battle-canvas'
+      application.canvas.setAttribute('role', 'img')
+      application.canvas.setAttribute(
+        'aria-label',
+        '我方位於左側、敵方位於右側的橫向戰鬥畫面',
+      )
+      canvasHost.appendChild(application.canvas)
+      battleScene = new BattleScene(
+        application.stage,
+        BATTLE_CONFIG,
+      )
+      battleScene.sync(
+        runner.getRenderFrame(),
+        [],
+        0,
+        application.screen.width,
+        application.screen.height,
+      )
+
+      tickerCallback = (ticker) => {
+        const elapsedSeconds = ticker.deltaMS / 1_000
+        const events = runner.advance(elapsedSeconds)
+        const renderFrame = runner.getRenderFrame()
+
+        battleScene?.sync(
+          renderFrame,
+          events,
+          elapsedSeconds,
+          application.screen.width,
+          application.screen.height,
+        )
+
+        const outcome = renderFrame.current.outcome
+
+        if (outcome !== null && !hasReportedOutcome) {
+          hasReportedOutcome = true
+          onBattleFinished(outcome)
+        }
+      }
+      application.ticker.add(tickerCallback)
+    }
+
+    setInitializationError(null)
+    initializeBattleCanvas().catch((error: unknown) => {
+      if (isDisposed) {
+        return
+      }
+
+      const message =
+        error instanceof Error ? error.message : String(error)
+
+      setInitializationError(
+        `戰鬥畫面初始化失敗：${message}`,
+      )
+    })
+
+    return () => {
+      isDisposed = true
+
+      if (tickerCallback) {
+        application.ticker.remove(tickerCallback)
+      }
+
+      battleScene?.destroy()
+
+      if (application.renderer) {
+        application.destroy({
+          removeView: true,
+          releaseGlobalResources: true,
+        })
+      }
+    }
+  }, [onBattleFinished, setup])
+
+  return (
+    <div className="battle-viewport__canvas-shell" ref={hostRef}>
+      {initializationError ? (
+        <p className="battle-viewport__error" role="alert">
+          {initializationError}
+        </p>
+      ) : null}
+    </div>
+  )
+}

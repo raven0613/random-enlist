@@ -116,3 +116,119 @@
     font-size: 0.72rem;
   }
 }
+
+.battle-viewport__preparation,
+.battle-viewport__active-battle,
+.battle-viewport__canvas-shell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.battle-viewport__preparation {
+  display: grid;
+}
+
+.battle-viewport__start-panel {
+  position: absolute;
+  top: 10px;
+  right: 0;
+  z-index: 2;
+  display: grid;
+  justify-items: end;
+
+  span,
+  small {
+    color: var(--color-ink-soft);
+    font: 700 0.55rem/1.2 var(--font-mono);
+  }
+
+  strong {
+    font: 800 0.86rem/1.25 var(--font-display);
+  }
+
+  button {
+    margin-top: 7px;
+    padding: 6px 10px;
+    border: 1px solid var(--color-ink);
+    background: var(--color-accent);
+    color: var(--color-paper);
+    font: 800 0.62rem/1 var(--font-mono);
+    cursor: pointer;
+  }
+
+  p {
+    max-width: 190px;
+    margin-top: 5px;
+    color: #8b3027;
+    font-size: 0.62rem;
+    text-align: right;
+  }
+}
+
+.battle-viewport__active-battle {
+  overflow: hidden;
+  border: 1px solid rgba(65, 58, 47, 0.5);
+  background: rgba(243, 236, 217, 0.22);
+}
+
+.battle-viewport__canvas-shell {
+  width: 100%;
+  height: 100%;
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.battle-viewport__status {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  padding: 3px 7px;
+  border: 1px solid rgba(65, 58, 47, 0.38);
+  background: rgba(243, 236, 217, 0.78);
+  color: var(--color-ink-soft);
+  font: 700 0.54rem/1 var(--font-mono);
+  transform: translateX(-50%);
+}
+
+.battle-viewport__result {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 7px 6px 10px;
+  border: 1px solid var(--color-ink);
+  background: rgba(243, 236, 217, 0.9);
+
+  strong {
+    font: 800 0.7rem/1 var(--font-display);
+  }
+
+  button {
+    padding: 4px 7px;
+    border: 1px solid var(--color-ink);
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font: 700 0.56rem/1 var(--font-mono);
+    cursor: pointer;
+  }
+}
+
+.battle-viewport__error {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(243, 236, 217, 0.92);
+  color: #8b3027;
+  font-size: 0.7rem;
+  text-align: center;
+}

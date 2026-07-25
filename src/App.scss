@@ -2,7 +2,7 @@
   --workspace-gap: clamp(12px, 1.5vw, 20px);
   --workspace-padding: clamp(12px, 1.6vw, 20px);
   --roster-collapsed-height: clamp(176px, 28dvh, 232px);
-  --roster-expanded-top: 24%;
+  --roster-expanded-top: 0;
 
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);

@@ -7,6 +7,9 @@ import {
   PROFESSIONS,
 } from '../../src/configs/character/professions.ts'
 import {
+  FORMATION_CONFIG,
+} from '../../src/configs/combat/formationConfig.ts'
+import {
   RECRUITMENT_CONFIG,
 } from '../../src/configs/recruitment/recruitmentConfig.ts'
 import {
@@ -18,25 +21,10 @@ import {
 import {
   createRoundStore,
 } from '../../src/store/useRoundStore.ts'
-
-function createSequentialIdFactory(): () => string {
-  let nextIdentifier = 1
-
-  return () => {
-    const identifier = `candidate-${nextIdentifier}`
-    nextIdentifier += 1
-    return identifier
-  }
-}
-
-function createTestRoundStore() {
-  return createRoundStore({
-    characterGenerationConfig: CHARACTER_GENERATION_CONFIG,
-    recruitmentConfig: RECRUITMENT_CONFIG,
-    randomSource: () => 0,
-    characterIdFactory: createSequentialIdFactory(),
-  })
-}
+import {
+  createSequentialIdFactory,
+  createTestRoundStore,
+} from './roundStoreTestFactory.ts'
 
 function createFullRosterRoundStore() {
   const batchCountNeeded =
@@ -57,6 +45,7 @@ function createFullRosterRoundStore() {
 
   return createRoundStore({
     characterGenerationConfig: CHARACTER_GENERATION_CONFIG,
+    formationConfig: FORMATION_CONFIG,
     recruitmentConfig,
     randomSource: () => 0,
     characterIdFactory: createSequentialIdFactory(),
@@ -151,6 +140,7 @@ test('does not change round state when money cannot cover recruitment', () => {
   }
   const store = createRoundStore({
     characterGenerationConfig: CHARACTER_GENERATION_CONFIG,
+    formationConfig: FORMATION_CONFIG,
     recruitmentConfig,
     randomSource: () => 0,
     characterIdFactory: createSequentialIdFactory(),

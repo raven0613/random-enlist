@@ -1,13 +1,4 @@
 import {
-  ACTIVE_SKILLS,
-} from '../../configs/combat/activeSkills.ts'
-import {
-  BASIC_ATTACKS,
-} from '../../configs/combat/basicAttacks.ts'
-import {
-  PASSIVE_ABILITIES,
-} from '../../configs/combat/passiveAbilities.ts'
-import {
   PROFESSIONS,
 } from '../../configs/character/professions.ts'
 import type {
@@ -18,59 +9,28 @@ import {
   CHARACTER_STATUS_LABELS,
 } from './characterStatusLabels.ts'
 import {
-  formatActiveSkill,
-  formatBasicAttack,
-  formatPassiveAbility,
-} from './characterDisplayText.ts'
+  getCharacterAbilityDetails,
+} from './getCharacterAbilityDetails.ts'
 import './CharacterSummary.scss'
 
 interface CharacterSummaryProps {
   readonly character: CandidateCharacter | RosterCharacter
 }
 
-interface IdentifiableConfig {
-  readonly id: string
-}
-
-function findRequiredConfig<Config extends IdentifiableConfig>(
-  configs: readonly Config[],
-  configId: string,
-  configName: string,
-): Config {
-  const config = configs.find(({ id }) => id === configId)
-
-  if (!config) {
-    throw new Error(
-      `Cannot render character: ${configName} config "${configId}" was not found`,
-    )
-  }
-
-  return config
-}
-
 export function CharacterSummary({
   character,
 }: CharacterSummaryProps) {
-  const profession = findRequiredConfig(
-    PROFESSIONS,
-    character.professionId,
-    'profession',
+  const profession = PROFESSIONS.find(
+    ({ id }) => id === character.professionId,
   )
-  const basicAttack = findRequiredConfig(
-    BASIC_ATTACKS,
-    character.basicAttackId,
-    'basic attack',
-  )
-  const activeSkill = findRequiredConfig(
-    ACTIVE_SKILLS,
-    character.activeSkillId,
-    'active skill',
-  )
-  const passiveAbility = findRequiredConfig(
-    PASSIVE_ABILITIES,
-    character.passiveAbilityId,
-    'passive ability',
-  )
+
+  if (!profession) {
+    throw new Error(
+      `Cannot render character: profession config "${character.professionId}" was not found`,
+    )
+  }
+
+  const abilityDetails = getCharacterAbilityDetails(character)
 
   return (
     <article
@@ -122,21 +82,13 @@ export function CharacterSummary({
       </dl>
 
       <div className="character-summary__abilities">
-        <section>
-          <span>普通攻擊</span>
-          <strong>{basicAttack.displayName}</strong>
-          <p>{formatBasicAttack(basicAttack)}</p>
-        </section>
-        <section>
-          <span>主動技能 · {activeSkill.cooldownSeconds} 秒</span>
-          <strong>{activeSkill.displayName}</strong>
-          <p>{formatActiveSkill(activeSkill)}</p>
-        </section>
-        <section>
-          <span>被動能力</span>
-          <strong>{passiveAbility.displayName}</strong>
-          <p>{formatPassiveAbility(passiveAbility)}</p>
-        </section>
+        {abilityDetails.map((ability) => (
+          <section key={ability.kind}>
+            <span>{ability.label}</span>
+            <strong>{ability.displayName}</strong>
+            <p>{ability.description}</p>
+          </section>
+        ))}
       </div>
     </article>
   )

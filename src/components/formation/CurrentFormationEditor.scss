@@ -1,0 +1,222 @@
+.current-formation-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 14px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--color-ink);
+  background: var(--color-paper);
+  box-shadow: 4px 5px 0 rgba(67, 58, 44, 0.12);
+
+  h3,
+  p {
+    margin: 0;
+  }
+}
+
+.current-formation-editor__heading {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 18px;
+  align-items: end;
+  justify-content: space-between;
+
+  h3 {
+    font: 800 1.35rem/1 var(--font-display);
+  }
+
+  label {
+    display: grid;
+    grid-template-columns: auto minmax(130px, 220px);
+    gap: 8px;
+    align-items: center;
+
+    span {
+      color: var(--color-ink-soft);
+      font: 700 0.62rem/1.2 var(--font-mono);
+    }
+  }
+}
+
+.current-formation-editor__track {
+  position: relative;
+  grid-column: 1 / -1;
+  min-height: 142px;
+  overflow: hidden;
+  border: 1px dashed var(--color-ink-soft);
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(216, 208, 188, 0.44) 0 62%,
+      transparent 62%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 0 79%,
+      var(--color-ink-muted) 79% 80%,
+      transparent 80%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 9.8%,
+      rgba(46, 42, 35, 0.06) 10%
+    ),
+    var(--color-paper-deep);
+
+  & > p {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: min(90%, 330px);
+    color: var(--color-ink-soft);
+    font-size: 0.7rem;
+    text-align: center;
+    transform: translate(-50%, -50%);
+  }
+}
+
+.current-formation-editor__direction {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  color: var(--color-ink-soft);
+  font: 700 0.55rem/1.2 var(--font-mono);
+}
+
+.current-formation-editor__unit {
+  position: absolute;
+  bottom: 22px;
+  display: grid;
+  justify-items: center;
+  width: 76px;
+  cursor: grab;
+  touch-action: none;
+  transform: translateX(-50%);
+
+  & > span {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 52px;
+    border: 2px solid var(--color-ink);
+    background: var(--color-paper);
+    box-shadow: 2px 3px 0 rgba(67, 58, 44, 0.18);
+    font: 800 1rem/1 var(--font-display);
+  }
+
+  strong {
+    max-width: 76px;
+    margin-top: 3px;
+    padding: 2px 4px;
+    overflow: hidden;
+    background: rgba(243, 236, 217, 0.88);
+    font: 800 0.56rem/1.2 var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &--missing {
+    cursor: default;
+    opacity: 0.55;
+
+    & > span {
+      border-style: dashed;
+    }
+  }
+
+  &:active:not(:disabled) {
+    cursor: grabbing;
+  }
+}
+
+.formation-overlay__dialog .current-formation-editor__unit {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+
+  &:hover:not(:disabled) {
+    background: transparent;
+    color: var(--color-ink);
+  }
+}
+
+.current-formation-editor__members {
+  min-width: 0;
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin: 7px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(80px, 1fr) auto auto;
+    gap: 7px;
+    align-items: center;
+    min-width: 0;
+    padding: 7px;
+    border: 1px solid var(--color-ink-muted);
+    background: var(--color-paper-deep);
+
+    & > div {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      min-width: 0;
+
+      span {
+        display: grid;
+        flex: 0 0 28px;
+        place-items: center;
+        height: 32px;
+        border: 1px solid var(--color-ink);
+        background: var(--color-paper);
+        font: 800 0.75rem/1 var(--font-display);
+      }
+
+      strong {
+        overflow: hidden;
+        font: 700 0.66rem/1.2 var(--font-body);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    & > button {
+      min-height: 28px;
+      padding: 4px 7px;
+    }
+  }
+}
+
+.current-formation-editor__abilities-missing {
+  color: var(--color-ink-muted);
+  font: 700 0.55rem/1.2 var(--font-mono);
+}
+
+.current-formation-editor__member-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 0.66rem/1.2 var(--font-mono);
+
+  span {
+    color: var(--color-ink-soft);
+  }
+}
+
+.current-formation-editor__member-empty {
+  margin-top: 8px !important;
+  color: var(--color-ink-soft);
+  font-size: 0.7rem;
+}
+
+.current-formation-editor__save {
+  align-self: end;
+  min-width: 98px;
+}

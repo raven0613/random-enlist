@@ -1,0 +1,198 @@
+import type {
+  ActiveSkillId,
+} from '../../../configs/combat/activeSkills.ts'
+import type {
+  BasicAttackId,
+} from '../../../configs/combat/basicAttacks.ts'
+import type {
+  PassiveAbilityId,
+} from '../../../configs/combat/passiveAbilities.ts'
+import type {
+  CharacterStats,
+} from '../../character/characterTypes.ts'
+
+export type BattleTeamId = 'player' | 'enemy'
+export type CombatantSide = 'left' | 'right'
+export type CombatantFacing = 'left' | 'right'
+export type BattlePhase = 'fighting' | 'settling' | 'finished'
+export type BattleOutcome = 'player_victory' | 'player_defeat'
+export type ControlEffectType = 'stun' | 'sleep'
+export type ProjectileInterception =
+  | 'first_valid_unit'
+  | 'ignore_intervening_units'
+
+export interface BattleCombatantSetup {
+  readonly instanceId: string
+  readonly sourceId: string
+  readonly displayName: string
+  readonly teamId: BattleTeamId
+  readonly side: CombatantSide
+  readonly positionX: number
+  readonly unitWidth: number
+  readonly stats: CharacterStats
+  readonly basicAttackId: BasicAttackId
+  readonly activeSkillId: ActiveSkillId
+  readonly passiveAbilityIds: readonly PassiveAbilityId[]
+}
+
+export interface BattleSetup {
+  readonly encounterId: string
+  readonly teams: Readonly<
+    Record<BattleTeamId, readonly BattleCombatantSetup[]>
+  >
+}
+
+export interface CombatantState extends BattleCombatantSetup {
+  readonly currentHealth: number
+  readonly basicAttackProgress: number
+  readonly activeSkillProgress: number
+  readonly targetId: string | null
+  readonly persistentSkillTargetId: string | null
+  readonly facing: CombatantFacing
+  readonly controls: readonly ControlEffect[]
+  readonly currentAction: CombatAction | null
+  readonly actionLockRemainingSeconds: number
+  readonly isAlive: boolean
+}
+
+export interface ControlEffect {
+  readonly id: string
+  readonly type: ControlEffectType
+  readonly sourceId: string
+  readonly remainingSeconds: number
+}
+
+export interface CombatAction {
+  readonly type: 'active_skill'
+  readonly skillId: ActiveSkillId
+  readonly targetId: string
+  readonly remainingSeconds: number
+}
+
+export interface CombatModifierEffect {
+  readonly id: string
+  readonly sourceId: string
+  readonly targetId: string
+  readonly type: 'attack_ratio'
+  readonly layer: string
+  readonly ratio: number
+  readonly remainingSeconds: number
+}
+
+export type ProjectilePayload =
+  | {
+      readonly type: 'damage'
+      readonly rawDamage: number
+    }
+  | {
+      readonly type: 'damage_and_knockback'
+      readonly rawDamage: number
+      readonly knockbackDistance: number
+    }
+  | {
+      readonly type: 'area_damage'
+      readonly rawDamage: number
+      readonly areaRadius: number
+    }
+
+export interface BattleProjectile {
+  readonly id: string
+  readonly sourceId: string
+  readonly sourceTeamId: BattleTeamId
+  readonly targetId: string | null
+  readonly positionX: number
+  readonly direction: -1 | 1
+  readonly speed: number
+  readonly collisionWidth: number
+  readonly maximumDistance: number
+  readonly maximumLifetimeSeconds: number
+  readonly travelledDistance: number
+  readonly elapsedSeconds: number
+  readonly interception: ProjectileInterception
+  readonly payload: ProjectilePayload
+}
+
+export interface BattleState {
+  readonly encounterId: string
+  readonly phase: BattlePhase
+  readonly outcome: BattleOutcome | null
+  readonly simulationTimeSeconds: number
+  readonly settlementElapsedSeconds: number
+  readonly nextEffectSequence: number
+  readonly combatants: readonly CombatantState[]
+  readonly projectiles: readonly BattleProjectile[]
+  readonly modifiers: readonly CombatModifierEffect[]
+}
+
+export type BattleEvent =
+  | {
+      readonly type: 'basic_attack'
+      readonly attackerId: string
+      readonly targetId: string
+      readonly damage: number
+    }
+  | {
+      readonly type: 'combatant_defeated'
+      readonly combatantId: string
+    }
+  | {
+      readonly type: 'active_skill_started'
+      readonly casterId: string
+      readonly targetId: string
+      readonly skillId: ActiveSkillId
+    }
+  | {
+      readonly type: 'projectile_created'
+      readonly projectileId: string
+      readonly sourceId: string
+    }
+  | {
+      readonly type: 'projectile_hit'
+      readonly projectileId: string
+      readonly targetId: string
+    }
+  | {
+      readonly type: 'damage'
+      readonly sourceId: string
+      readonly targetId: string
+      readonly damage: number
+    }
+  | {
+      readonly type: 'healing'
+      readonly sourceId: string
+      readonly targetId: string
+      readonly amount: number
+    }
+  | {
+      readonly type: 'control_applied'
+      readonly sourceId: string
+      readonly targetId: string
+      readonly controlType: ControlEffectType
+    }
+  | {
+      readonly type: 'forced_displacement'
+      readonly sourceId: string
+      readonly targetId: string
+      readonly distance: number
+    }
+  | {
+      readonly type: 'modifier_applied'
+      readonly sourceId: string
+      readonly targetId: string
+      readonly modifierId: string
+    }
+  | {
+      readonly type: 'battle_finished'
+      readonly outcome: BattleOutcome
+    }
+
+export interface BattleStepResult {
+  readonly state: BattleState
+  readonly events: readonly BattleEvent[]
+}
+
+export interface BattleRenderFrame {
+  readonly previous: BattleState
+  readonly current: BattleState
+  readonly interpolationAlpha: number
+}

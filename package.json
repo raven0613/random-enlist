@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test --experimental-strip-types test/configs/coreConfig.test.ts test/service/character/advanceCharacterStatuses.test.ts test/service/character/generateCharacter.test.ts test/service/economy/calculateDuesIncome.test.ts test/service/recruitment/recruitmentFlow.test.ts test/store/roundStore.test.ts",
+    "test": "node --test --experimental-strip-types test/components/character/getCharacterAbilityDetails.test.ts test/components/expedition/CombatantView.test.ts test/configs/coreConfig.test.ts test/service/character/advanceCharacterStatuses.test.ts test/service/character/generateCharacter.test.ts test/service/combat/battleSetup.test.ts test/service/combat/battleControlEffects.test.ts test/service/combat/battleCore.test.ts test/service/combat/battleModifiers.test.ts test/service/combat/battleMovementSeparation.test.ts test/service/combat/battleProjectiles.test.ts test/service/combat/battleRange.test.ts test/service/combat/battleSettlement.test.ts test/service/combat/battleSkillEffects.test.ts test/service/combat/battleSkills.test.ts test/service/combat/battleTargeting.test.ts test/service/combat/formation/formationFlow.test.ts test/service/economy/calculateDuesIncome.test.ts test/service/recruitment/recruitmentFlow.test.ts test/store/roundStoreFormation.test.ts test/store/roundStore.test.ts",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"

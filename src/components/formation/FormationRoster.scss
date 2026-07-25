@@ -1,0 +1,78 @@
+.formation-roster {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid var(--color-ink);
+  background: var(--color-paper);
+
+  h3,
+  p {
+    margin: 0;
+  }
+
+  & > ul {
+    display: grid;
+    grid-auto-rows: min-content;
+    gap: 10px;
+    min-height: 0;
+    margin: 0;
+    padding: 10px 4px 4px 0;
+    overflow: hidden auto;
+    list-style: none;
+    scrollbar-color: var(--color-ink-muted) transparent;
+    scrollbar-width: thin;
+
+    & > li {
+      display: grid;
+      gap: 6px;
+      cursor: grab;
+
+      & > button {
+        width: 100%;
+      }
+    }
+  }
+
+  .roster-member-card {
+    height: auto;
+    min-height: 112px;
+  }
+}
+
+.formation-roster__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--color-ink);
+
+  h3 {
+    font: 800 1.25rem/1 var(--font-display);
+  }
+
+  & > strong {
+    font: 800 0.68rem/1.2 var(--font-mono);
+  }
+}
+
+.formation-roster__empty {
+  display: grid;
+  place-content: center;
+  min-height: 170px;
+  color: var(--color-ink-soft);
+  text-align: center;
+
+  strong {
+    color: var(--color-ink);
+    font: 700 0.95rem/1.2 var(--font-display);
+  }
+
+  p {
+    max-width: 240px;
+    margin-top: 5px;
+    font-size: 0.7rem;
+  }
+}

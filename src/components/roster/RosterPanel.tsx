@@ -15,6 +15,12 @@ export function RosterPanel() {
   const [isExpanded, setIsExpanded] = useState(false)
   const roster = useRoundStore((state) => state.roster)
   const rosterCapacity = useRoundStore((state) => state.rosterCapacity)
+  const openFormationOverlay = useRoundStore(
+    (state) => state.openFormationOverlay,
+  )
+  const battleStatus = useRoundStore(
+    (state) => state.battleStatus,
+  )
 
   return (
     <section
@@ -32,11 +38,19 @@ export function RosterPanel() {
           <p className="roster-panel__context">
             {isExpanded
               ? '全部正式成員'
-              : '正式成員預覽 · 尚未編成戰鬥隊伍'}
+              : '正式成員預覽'}
           </p>
         </div>
         <div className="roster-panel__actions">
           <strong>{roster.length} / {rosterCapacity}</strong>
+          <button
+            className="roster-panel__formation-action"
+            type="button"
+            disabled={battleStatus !== 'preparing'}
+            onClick={openFormationOverlay}
+          >
+            {battleStatus === 'preparing' ? '編隊' : '戰鬥中'}
+          </button>
           <button
             type="button"
             disabled={roster.length === 0}

@@ -21,7 +21,7 @@ export function formatBasicAttack(
 ): string {
   const deliveryLabel = basicAttack.delivery === 'melee' ? '近戰' : '遠程'
 
-  return `${deliveryLabel} · ${formatPercentage(basicAttack.damageMultiplier)} 傷害 · 射程 ${basicAttack.range}`
+  return `${deliveryLabel} · ${formatPercentage(basicAttack.damageMultiplier)} 傷害 · 射程 ${formatPercentage(basicAttack.rangeRatio)} 戰場寬度`
 }
 
 export function formatActiveSkill(
