@@ -1,0 +1,21 @@
+.candidate-card {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+}
+
+.candidate-card__select {
+  width: calc(100% - 20px);
+  min-height: 44px;
+  margin: -1px auto 0;
+  border: 1px solid var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  cursor: pointer;
+  font: 800 0.74rem/1.2 var(--font-mono);
+
+  &:hover,
+  &:focus-visible {
+    background: var(--color-success);
+  }
+}

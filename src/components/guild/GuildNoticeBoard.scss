@@ -1,0 +1,99 @@
+.guild-notice-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 0.9fr);
+  gap: 20px;
+  align-items: center;
+  min-height: 0;
+  padding: clamp(16px, 2vw, 24px);
+  overflow: hidden;
+  border: 8px solid #4a3b2b;
+  outline: 1px solid #2f261d;
+  background:
+    linear-gradient(95deg, rgba(255, 255, 255, 0.035), transparent 35%),
+    #816744;
+  box-shadow:
+    inset 0 0 32px rgba(42, 28, 16, 0.25),
+    6px 7px 0 rgba(67, 58, 44, 0.14);
+
+  h2,
+  p {
+    margin: 0;
+  }
+}
+
+.guild-notice-board__label {
+  align-self: start;
+  color: #f3ecd9;
+
+  .section-kicker {
+    color: #dfc7a0;
+  }
+
+  h2 {
+    font: 800 clamp(1.25rem, 2vw, 1.75rem)/1 var(--font-display);
+  }
+}
+
+.guild-notice-board__message {
+  position: relative;
+  grid-column: 1 / -1;
+  align-self: center;
+  max-width: 360px;
+  margin: 0;
+  padding: 20px 22px 17px 34px;
+  background: var(--color-paper);
+  box-shadow: 3px 4px 10px rgba(42, 28, 16, 0.28);
+  color: var(--color-ink);
+  transform: rotate(-1.5deg);
+
+  &::before {
+    position: absolute;
+    top: -6px;
+    left: 48%;
+    width: 42px;
+    height: 14px;
+    background: rgba(222, 207, 170, 0.82);
+    content: '';
+    transform: rotate(3deg);
+  }
+
+  & > span {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    color: var(--color-accent);
+    font: 800 2.4rem/1 var(--font-display);
+  }
+
+  p {
+    font: 700 1rem/1.45 var(--font-display);
+  }
+
+  footer {
+    margin-top: 8px;
+    color: var(--color-ink-soft);
+    font: 700 0.6rem/1.3 var(--font-mono);
+    text-align: right;
+  }
+}
+
+.guild-notice-board__seal {
+  position: absolute;
+  right: 20px;
+  bottom: 18px;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border: 4px double rgba(239, 206, 168, 0.74);
+  border-radius: 50%;
+  color: rgba(244, 221, 187, 0.82);
+  font: 900 0.68rem/1 var(--font-mono);
+  transform: rotate(8deg);
+
+  span {
+    font-size: 0.52rem;
+    letter-spacing: 0.1em;
+  }
+}

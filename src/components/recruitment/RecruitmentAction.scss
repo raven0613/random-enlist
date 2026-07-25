@@ -1,0 +1,53 @@
+.recruitment-action {
+  display: grid;
+  justify-items: end;
+  min-width: 176px;
+
+  button {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 14px;
+    align-items: center;
+    min-height: 48px;
+    padding: 9px 13px;
+    border: 2px solid var(--color-accent-dark);
+    background: var(--color-accent);
+    box-shadow: 3px 3px 0 var(--color-accent-dark);
+    color: #fff9e9;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    transition:
+      transform 120ms ease,
+      box-shadow 120ms ease;
+
+    &:hover:not(:disabled) {
+      box-shadow: 1px 1px 0 var(--color-accent-dark);
+      transform: translate(2px, 2px);
+    }
+
+    &:disabled {
+      border-color: var(--color-ink-muted);
+      background: var(--color-paper-deep);
+      box-shadow: none;
+      color: var(--color-ink-muted);
+      cursor: not-allowed;
+    }
+  }
+
+  span {
+    font-size: 0.68rem;
+    font-weight: 800;
+  }
+
+  strong {
+    font-size: 0.94rem;
+  }
+
+  p {
+    min-height: 1.2em;
+    margin: 5px 0 0;
+    color: var(--color-accent-dark);
+    font: 700 0.55rem/1.2 var(--font-mono);
+    text-align: right;
+  }
+}

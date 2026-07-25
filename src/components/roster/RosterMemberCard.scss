@@ -1,0 +1,85 @@
+.roster-member-card {
+  display: grid;
+  grid-template-columns: 52px minmax(88px, 1fr);
+  grid-template-rows: auto auto;
+  gap: 8px 10px;
+  min-width: 210px;
+  height: 100%;
+  padding: 10px;
+  border: 1px solid var(--color-ink-muted);
+  background: var(--color-paper);
+  box-shadow: 3px 4px 0 rgba(64, 56, 43, 0.12);
+  color: var(--color-ink);
+
+  h3,
+  p,
+  dl,
+  dd {
+    margin: 0;
+  }
+}
+
+.roster-member-card__portrait {
+  display: grid;
+  grid-row: 1 / -1;
+  place-items: center;
+  width: 52px;
+  min-height: 60px;
+  padding: 5px;
+  border: 2px solid var(--color-ink);
+  background: var(--color-paper-deep);
+  font: 800 0.62rem/1.2 var(--font-mono);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.roster-member-card__identity {
+  min-width: 0;
+
+  span,
+  p {
+    font: 700 0.58rem/1.25 var(--font-mono);
+  }
+
+  span {
+    color: var(--color-accent);
+    letter-spacing: 0.08em;
+  }
+
+  h3 {
+    margin-block: 1px;
+    font: 700 1rem/1.05 var(--font-display);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  p {
+    color: var(--color-ink-soft);
+  }
+}
+
+.roster-member-card dl {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--color-ink-muted);
+
+  div {
+    min-width: 0;
+  }
+
+  dt {
+    color: var(--color-ink-soft);
+    font: 700 0.52rem/1.2 var(--font-mono);
+  }
+
+  dd {
+    overflow: hidden;
+    font: 700 0.6rem/1.25 var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

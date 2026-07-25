@@ -7,6 +7,9 @@ import {
 import {
   useRoundStore,
 } from '../../store/useRoundStore.ts'
+import {
+  RecruitmentAction,
+} from '../recruitment/RecruitmentAction.tsx'
 import './GameHeader.scss'
 
 const MONEY_FORMATTER = new Intl.NumberFormat('en-US', {
@@ -15,9 +18,6 @@ const MONEY_FORMATTER = new Intl.NumberFormat('en-US', {
 
 export function GameHeader() {
   const money = useRoundStore((state) => state.money)
-  const nextRecruitmentCost = useRoundStore(
-    (state) => state.nextRecruitmentCost,
-  )
   const roster = useRoundStore((state) => state.roster)
   const rosterCapacity = useRoundStore((state) => state.rosterCapacity)
   const totalDuesPerSecond = calculateTotalDuesPerSecond(
@@ -28,9 +28,8 @@ export function GameHeader() {
   return (
     <header className="game-header">
       <div className="game-header__brand">
-        <p>Guild Office · Recruitment Desk</p>
+        <p>Guild Office</p>
         <h1>Random Enlist</h1>
-        <span>臨時冒險團人事處</span>
       </div>
 
       <dl className="game-header__metrics" aria-label="本輪狀態">
@@ -43,14 +42,12 @@ export function GameHeader() {
           <dd>+${totalDuesPerSecond}</dd>
         </div>
         <div>
-          <dt>下次招募</dt>
-          <dd>${nextRecruitmentCost}</dd>
-        </div>
-        <div>
           <dt>契約席位</dt>
           <dd>{roster.length} / {rosterCapacity}</dd>
         </div>
       </dl>
+
+      <RecruitmentAction />
     </header>
   )
 }

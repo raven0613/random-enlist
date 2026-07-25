@@ -1,7 +1,15 @@
 .game-shell {
-  width: min(100%, 1440px);
-  min-height: 100svh;
+  --workspace-gap: clamp(12px, 1.5vw, 20px);
+  --workspace-padding: clamp(12px, 1.6vw, 20px);
+  --roster-collapsed-height: clamp(176px, 28dvh, 232px);
+  --roster-expanded-top: 24%;
+
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(100%, 1600px);
+  height: 100dvh;
   margin: 0 auto;
+  overflow: hidden;
   background:
     linear-gradient(rgba(46, 42, 35, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(46, 42, 35, 0.035) 1px, transparent 1px),
@@ -10,31 +18,40 @@
   box-shadow: 0 0 60px rgba(37, 31, 22, 0.18);
 }
 
-.game-content {
+.game-workspace {
   display: grid;
-  gap: 22px;
-  padding: 22px clamp(16px, 3vw, 42px) 38px;
+  grid-template-columns:
+    minmax(300px, 0.82fr)
+    minmax(520px, 1.18fr);
+  gap: var(--workspace-gap);
+  min-height: 0;
+  padding: var(--workspace-padding);
+  overflow: hidden;
 }
 
-.game-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px clamp(16px, 3vw, 42px);
-  border-top: 1px solid var(--color-ink-muted);
-  color: var(--color-ink-soft);
-  font: 700 0.72rem/1.4 var(--font-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.game-workspace__guild,
+.game-workspace__expedition {
+  display: grid;
+  gap: var(--workspace-gap);
+  min-width: 0;
+  min-height: 0;
 }
 
-@media (max-width: 640px) {
-  .game-content {
-    padding-inline: 12px;
-  }
+.game-workspace__guild {
+  grid-template-rows: minmax(0, 1.08fr) minmax(0, 0.92fr);
+}
 
-  .game-footer {
-    align-items: flex-start;
-    flex-direction: column;
+.game-workspace__expedition {
+  position: relative;
+  grid-template-rows:
+    minmax(0, 1fr)
+    var(--roster-collapsed-height);
+}
+
+@media (max-height: 720px) {
+  .game-shell {
+    --workspace-gap: 10px;
+    --workspace-padding: 10px;
+    --roster-collapsed-height: 168px;
   }
 }

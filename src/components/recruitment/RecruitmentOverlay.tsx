@@ -1,0 +1,138 @@
+import {
+  useState,
+} from 'react'
+import type {
+  CandidateCharacter,
+} from '../../service/character/characterTypes.ts'
+import type {
+  RecruitmentPhase,
+  SelectCandidateResult,
+} from '../../service/recruitment/recruitmentTypes.ts'
+import {
+  useRoundStore,
+} from '../../store/useRoundStore.ts'
+import {
+  CandidateCard,
+} from './CandidateCard.tsx'
+import {
+  ReplacementPanel,
+} from './ReplacementPanel.tsx'
+import './RecruitmentOverlay.scss'
+
+function findReplacementCandidate(
+  phase: Extract<
+    RecruitmentPhase,
+    {
+      status: 'choosing_replacement'
+    }
+  >,
+): CandidateCharacter {
+  const candidate = phase.batch.candidates.find(
+    ({ id }) => id === phase.selectedCandidateId,
+  )
+
+  if (!candidate) {
+    throw new Error(
+      `Cannot render replacement: selected candidate "${phase.selectedCandidateId}" was not found`,
+    )
+  }
+
+  return candidate
+}
+
+function getCandidateSelectionErrorMessage(
+  result: Exclude<SelectCandidateResult, { ok: true }>,
+): string {
+  switch (result.reason) {
+    case 'candidate_not_found':
+      return '找不到這名候選人，請重新檢查目前這批履歷。'
+    case 'no_batch':
+      return '目前沒有可處理的招募批次。'
+    case 'roster_full':
+      return '席位已滿，請先完成替換確認。'
+  }
+}
+
+export function RecruitmentOverlay() {
+  const [interactionMessage, setInteractionMessage] = useState('')
+  const recruitmentPhase = useRoundStore(
+    (state) => state.recruitmentPhase,
+  )
+  const roster = useRoundStore((state) => state.roster)
+  const selectCandidate = useRoundStore((state) => state.selectCandidate)
+  const confirmReplacement = useRoundStore(
+    (state) => state.confirmReplacement,
+  )
+
+  if (recruitmentPhase.status === 'closed') {
+    return null
+  }
+
+  const handleCandidateSelection = (candidateId: string) => {
+    const result = selectCandidate(candidateId)
+
+    setInteractionMessage(
+      result.ok ? '' : getCandidateSelectionErrorMessage(result),
+    )
+  }
+
+  const isChoosingCandidate =
+    recruitmentPhase.status === 'choosing_candidate'
+
+  return (
+    <div className="recruitment-overlay">
+      <section
+        className="recruitment-overlay__dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="recruitment-overlay-heading"
+      >
+        <header className="recruitment-overlay__heading">
+          <div>
+            <p className="section-kicker">
+              {isChoosingCandidate
+                ? 'Personnel Review'
+                : 'Replacement Review'}
+            </p>
+            <h2 id="recruitment-overlay-heading">
+              {isChoosingCandidate ? '本批候選人' : '確認替換席位'}
+            </h2>
+          </div>
+          <p>
+            {isChoosingCandidate
+              ? '只能錄用一名；確認後，其餘履歷會立即作廢。'
+              : '選擇一名現有角色，確認後才會完成替換。'}
+          </p>
+        </header>
+
+        <div className="recruitment-overlay__body">
+          {isChoosingCandidate ? (
+            <>
+              <ul className="recruitment-overlay__candidates">
+                {recruitmentPhase.batch.candidates.map((candidate) => (
+                  <CandidateCard
+                    key={candidate.id}
+                    candidate={candidate}
+                    onSelect={handleCandidateSelection}
+                  />
+                ))}
+              </ul>
+              <p
+                className="recruitment-overlay__message"
+                aria-live="polite"
+              >
+                {interactionMessage}
+              </p>
+            </>
+          ) : (
+            <ReplacementPanel
+              candidate={findReplacementCandidate(recruitmentPhase)}
+              roster={roster}
+              onConfirm={confirmReplacement}
+            />
+          )}
+        </div>
+      </section>
+    </div>
+  )
+}

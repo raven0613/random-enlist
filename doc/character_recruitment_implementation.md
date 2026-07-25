@@ -4,6 +4,8 @@
 >
 > 上層入口：[完整遊戲企劃書](./spec.md)
 >
+> 目前 UI 配置：[核心遊戲介面配置實作規劃](./ui_layout_implementation.md)
+>
 > 本文件記錄分段實作與驗收邊界；各階段依使用者指示開始。
 
 ---
@@ -65,7 +67,7 @@ React 元件不可自行產生角色、計算費用或直接修改角色陣列�
 
 ---
 
-# 3. 預計檔案結構
+# 3. 目前檔案結構
 
 ```text
 src/
@@ -99,20 +101,35 @@ src/
 ├── components/
 │   ├── character/
 │   │   ├── CharacterSummary.scss
-│   │   └── CharacterSummary.tsx
+│   │   ├── CharacterSummary.tsx
+│   │   ├── characterDisplayText.ts
+│   │   └── characterStatusLabels.ts
+│   ├── expedition/
+│   │   ├── BattleViewport.scss
+│   │   └── BattleViewport.tsx
 │   ├── game/
 │   │   ├── GameHeader.scss
 │   │   ├── GameHeader.tsx
 │   │   └── useRoundTicker.ts
+│   ├── guild/
+│   │   ├── GuildNoticeBoard.scss
+│   │   ├── GuildNoticeBoard.tsx
+│   │   ├── RegionMapPanel.scss
+│   │   └── RegionMapPanel.tsx
 │   ├── recruitment/
+│   │   ├── CandidateCard.scss
 │   │   ├── CandidateCard.tsx
-│   │   ├── RecruitmentPanel.scss
-│   │   ├── RecruitmentPanel.tsx
+│   │   ├── RecruitmentAction.scss
+│   │   ├── RecruitmentAction.tsx
+│   │   ├── RecruitmentOverlay.scss
+│   │   ├── RecruitmentOverlay.tsx
 │   │   ├── ReplacementPanel.scss
 │   │   └── ReplacementPanel.tsx
 │   └── roster/
 │       ├── RosterPanel.scss
-│       └── RosterPanel.tsx
+│       ├── RosterPanel.tsx
+│       ├── RosterMemberCard.scss
+│       └── RosterMemberCard.tsx
 ├── App.scss
 └── App.tsx
 ```
@@ -230,7 +247,7 @@ store 操作必須維持以下不變條件：
 
 ## 7.1 `App`
 
-只負責組合頁首、招募區與角色列表，以及啟動本輪時間推進。不可直接放入候選卡迴圈、角色生成或替換邏輯。
+只負責組合頁首、左右工作區與招募覆蓋層，以及啟動本輪時間推進。不可直接放入候選卡迴圈、角色生成或替換邏輯。
 
 ## 7.2 `GameHeader`
 
@@ -239,36 +256,43 @@ store 操作必須維持以下不變條件：
 - 目前金錢
 - 總會費／秒
 - 已使用席位／總席位
+- 頂部招募入口
 
-只訂閱這三項顯示所需狀態，避免候選選擇造成不必要渲染。
+頁首與招募入口各自只訂閱顯示和操作所需狀態，避免無關狀態造成不必要渲染。
 
-## 7.3 `RecruitmentPanel`
+## 7.3 `RecruitmentAction`
 
-根據招募階段顯示：
+顯示本次招募費用、禁用原因與批次處理狀態，並透過 store 開啟招募。它不顯示候選內容。
 
-- 招募按鈕與本次費用
-- 三名候選人
-- 滿員時的替換流程
+## 7.4 `RecruitmentOverlay`
 
-它負責組合流程畫面，但不自行計算候選內容或修改 roster。
+根據招募階段在畫面上方中央顯示三名候選人或滿員替換流程。它負責組合既有流程，但不自行計算候選內容或修改 roster。
 
-## 7.4 `CandidateCard`
+## 7.5 `CandidateCard`
 
 組合共用角色摘要與錄用按鈕。只接收單一候選人及選擇事件。
 
-## 7.5 `ReplacementPanel`
+## 7.6 `ReplacementPanel`
 
 同時顯示選中的新角色與目前正式角色，提供替換目標選擇、警告與確認操作。
 
-## 7.6 `RosterPanel`
+## 7.7 `RosterPanel`
 
-顯示本輪正式角色。每名角色使用共用的 `CharacterSummary`，並額外顯示目前狀態與個別會費。
+顯示本輪正式角色並管理收合與向上展開。收合時提供橫向預覽，展開後只讓面板內部捲動。
 
-## 7.7 `CharacterSummary`
+## 7.8 `RosterMemberCard`
 
-只顯示本職、姓名、基礎屬性、普通攻擊、主動技能、被動能力與會費。候選卡和正式角色列表共同使用，避免兩套角色資訊呈現逐漸不一致。
+以小卡片顯示名字外觀、本職、狀態、主動技能與個別會費，不顯示戰鬥技能進度。
 
-## 7.8 樣式
+## 7.9 `CharacterSummary`
+
+只顯示本職、姓名、基礎屬性、普通攻擊、主動技能、被動能力與會費。候選卡與替換流程共同使用，避免兩套完整角色資訊呈現逐漸不一致。
+
+## 7.10 空狀態區塊
+
+`RegionMapPanel`、`GuildNoticeBoard` 與 `BattleViewport` 只建立目前 UI 配置需要的版位。尚未有領域資料的地圖與戰鬥區只顯示空狀態，不建立假操作或平行狀態。
+
+## 7.11 樣式
 
 - 使用 SCSS，不新增 CSS-in-JS 套件。
 - `App.scss` 只處理頁面骨架。

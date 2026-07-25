@@ -1,23 +1,52 @@
 import {
+  useId,
+  useState,
+} from 'react'
+import {
   useRoundStore,
 } from '../../store/useRoundStore.ts'
 import {
-  CharacterSummary,
-} from '../character/CharacterSummary.tsx'
+  RosterMemberCard,
+} from './RosterMemberCard.tsx'
 import './RosterPanel.scss'
 
 export function RosterPanel() {
+  const memberListId = useId()
+  const [isExpanded, setIsExpanded] = useState(false)
   const roster = useRoundStore((state) => state.roster)
   const rosterCapacity = useRoundStore((state) => state.rosterCapacity)
 
   return (
-    <section className="roster-panel" aria-labelledby="roster-heading">
+    <section
+      className={
+        isExpanded
+          ? 'roster-panel roster-panel--expanded'
+          : 'roster-panel'
+      }
+      aria-labelledby="roster-heading"
+    >
       <div className="roster-panel__heading">
         <div>
-          <p className="section-kicker">Active Contracts / 03</p>
-          <h2 id="roster-heading">本輪角色席位</h2>
+          <p className="section-kicker">Active Contracts</p>
+          <h2 id="roster-heading">成員欄</h2>
+          <p className="roster-panel__context">
+            {isExpanded
+              ? '全部正式成員'
+              : '正式成員預覽 · 尚未編成戰鬥隊伍'}
+          </p>
         </div>
-        <strong>{roster.length} / {rosterCapacity}</strong>
+        <div className="roster-panel__actions">
+          <strong>{roster.length} / {rosterCapacity}</strong>
+          <button
+            type="button"
+            disabled={roster.length === 0}
+            aria-controls={memberListId}
+            aria-expanded={isExpanded}
+            onClick={() => setIsExpanded((wasExpanded) => !wasExpanded)}
+          >
+            {isExpanded ? '收合成員' : '顯示全部'}
+          </button>
+        </div>
       </div>
 
       {roster.length === 0 ? (
@@ -25,17 +54,19 @@ export function RosterPanel() {
           <span aria-hidden="true">＋</span>
           <div>
             <h3>尚未錄用任何角色</h3>
-            <p>完成第一批履歷審核後，錄用角色會保存在這裡。</p>
+            <p>從上方開啟履歷審核，錄用角色會保存在這裡。</p>
           </div>
         </div>
       ) : (
-        <ul className="roster-panel__list">
-          {roster.map((character) => (
-            <li key={character.id}>
-              <CharacterSummary character={character} />
-            </li>
-          ))}
-        </ul>
+        <div className="roster-panel__viewport">
+          <ul className="roster-panel__list" id={memberListId}>
+            {roster.map((character) => (
+              <li key={character.id}>
+                <RosterMemberCard character={character} />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   )

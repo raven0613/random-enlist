@@ -4,6 +4,7 @@ import type {
 import {
   CharacterSummary,
 } from '../character/CharacterSummary.tsx'
+import './CandidateCard.scss'
 
 interface CandidateCardProps {
   readonly candidate: CandidateCharacter

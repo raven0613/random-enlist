@@ -12,9 +12,11 @@ import {
 } from '../../configs/character/professions.ts'
 import type {
   CandidateCharacter,
-  CharacterStatus,
   RosterCharacter,
 } from '../../service/character/characterTypes.ts'
+import {
+  CHARACTER_STATUS_LABELS,
+} from './characterStatusLabels.ts'
 import {
   formatActiveSkill,
   formatBasicAttack,
@@ -28,19 +30,6 @@ interface CharacterSummaryProps {
 
 interface IdentifiableConfig {
   readonly id: string
-}
-
-const CHARACTER_STATUS_LABELS: Readonly<Record<CharacterStatus, string>> = {
-  candidate: '候選',
-  idle: '閒置',
-  working: '工作中',
-  fighting: '戰鬥中',
-  reserve: '候補',
-  training: '訓練中',
-  dispatching: '派遣中',
-  preparing_fusion: '合成準備',
-  recovering: '休養中',
-  champion_member: '冠軍隊成員',
 }
 
 function findRequiredConfig<Config extends IdentifiableConfig>(
