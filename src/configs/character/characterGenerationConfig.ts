@@ -20,6 +20,12 @@ import {
   CHARACTER_NAMES,
 } from './characterNames.ts'
 import {
+  CHARACTER_PORTRAITS,
+} from './characterPortraits.ts'
+import type {
+  CharacterPortraitConfig,
+} from './characterPortraits.ts'
+import {
   CHARACTER_STAT_RANGES,
 } from './characterStats.ts'
 import type {
@@ -35,6 +41,7 @@ import type {
 
 export interface CharacterGenerationConfig {
   readonly names: readonly string[]
+  readonly portraits: readonly CharacterPortraitConfig[]
   readonly statRanges: Readonly<Record<CharacterStatName, CharacterStatRange>>
   readonly professions: readonly ProfessionConfig[]
   readonly basicAttacks: readonly BasicAttackConfig[]
@@ -44,6 +51,7 @@ export interface CharacterGenerationConfig {
 
 export const CHARACTER_GENERATION_CONFIG = {
   names: CHARACTER_NAMES,
+  portraits: CHARACTER_PORTRAITS,
   statRanges: CHARACTER_STAT_RANGES,
   professions: PROFESSIONS,
   basicAttacks: BASIC_ATTACKS,

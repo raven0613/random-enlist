@@ -11,6 +11,9 @@ import {
 import {
   getCharacterAbilityDetails,
 } from './getCharacterAbilityDetails.ts'
+import {
+  CharacterPortrait,
+} from './CharacterPortrait.tsx'
 import './CharacterSummary.scss'
 
 interface CharacterSummaryProps {
@@ -38,9 +41,10 @@ export function CharacterSummary({
       aria-label={`${profession.displayName} ${character.name}`}
     >
       <div className="character-summary__heading">
-        <div className="character-summary__portrait" aria-hidden="true">
-          {character.name}
-        </div>
+        <CharacterPortrait
+          character={character}
+          className="character-summary__portrait"
+        />
 
         <div>
           <p className="character-summary__profession">
@@ -84,7 +88,12 @@ export function CharacterSummary({
       <div className="character-summary__abilities">
         {abilityDetails.map((ability) => (
           <section key={ability.kind}>
-            <span>{ability.label}</span>
+            <span>
+              {ability.label}
+              {ability.progressText
+                ? ` · ${ability.progressText}`
+                : ''}
+            </span>
             <strong>{ability.displayName}</strong>
             <p>{ability.description}</p>
           </section>

@@ -7,6 +7,7 @@ export const BASIC_ATTACKS = [
   {
     id: 'slash',
     displayName: '斬擊',
+    iconId: 'slash',
     delivery: 'melee',
     target: 'single',
     targetPriority: TARGET_PRIORITIES.nearestEnemy,
@@ -17,6 +18,7 @@ export const BASIC_ATTACKS = [
   {
     id: 'piercing_shot',
     displayName: '穿刺射擊',
+    iconId: 'piercing_shot',
     delivery: 'ranged',
     target: 'single',
     targetPriority: TARGET_PRIORITIES.nearestEnemy,
@@ -34,6 +36,7 @@ export const BASIC_ATTACKS = [
   {
     id: 'magic_bolt',
     displayName: '魔力彈',
+    iconId: 'magic_bolt',
     delivery: 'ranged',
     target: 'single',
     targetPriority: TARGET_PRIORITIES.nearestEnemy,
@@ -51,6 +54,7 @@ export const BASIC_ATTACKS = [
   {
     id: 'heavy_hammer',
     displayName: '重槌',
+    iconId: 'heavy_hammer',
     delivery: 'melee',
     target: 'single',
     targetPriority: TARGET_PRIORITIES.nearestEnemy,

@@ -1,15 +1,18 @@
 import {
   PROFESSIONS,
 } from '../../configs/character/professions.ts'
-import {
-  ACTIVE_SKILLS,
-} from '../../configs/combat/activeSkills.ts'
 import type {
   RosterCharacter,
 } from '../../service/character/characterTypes.ts'
 import {
   CHARACTER_STATUS_LABELS,
 } from '../character/characterStatusLabels.ts'
+import {
+  getCharacterAbilityDetails,
+} from '../character/getCharacterAbilityDetails.ts'
+import {
+  CharacterPortrait,
+} from '../character/CharacterPortrait.tsx'
 import './RosterMemberCard.scss'
 
 interface RosterMemberCardProps {
@@ -22,8 +25,12 @@ export function RosterMemberCard({
   const profession = PROFESSIONS.find(
     ({ id }) => id === character.professionId,
   )
-  const activeSkill = ACTIVE_SKILLS.find(
-    ({ id }) => id === character.activeSkillId,
+  const abilityDetails = getCharacterAbilityDetails(character)
+  const activeSkill = abilityDetails.find(
+    ({ kind }) => kind === 'active_skill',
+  )
+  const passiveAbility = abilityDetails.find(
+    ({ kind }) => kind === 'passive_ability',
   )
 
   if (!profession) {
@@ -34,7 +41,13 @@ export function RosterMemberCard({
 
   if (!activeSkill) {
     throw new Error(
-      `Cannot render roster member: active skill config "${character.activeSkillId}" was not found`,
+      `Cannot render roster member: active skill detail for "${character.activeSkillId}" was not found`,
+    )
+  }
+
+  if (!passiveAbility) {
+    throw new Error(
+      `Cannot render roster member: passive ability detail for "${character.passiveAbilityId}" was not found`,
     )
   }
 
@@ -43,9 +56,10 @@ export function RosterMemberCard({
       className="roster-member-card"
       aria-label={`${profession.displayName} ${character.name}`}
     >
-      <div className="roster-member-card__portrait" aria-hidden="true">
-        {character.name}
-      </div>
+      <CharacterPortrait
+        character={character}
+        className="roster-member-card__portrait"
+      />
 
       <div className="roster-member-card__identity">
         <span>{profession.displayName}</span>
@@ -60,7 +74,17 @@ export function RosterMemberCard({
         </div>
         <div>
           <dt>主動技能</dt>
-          <dd>{activeSkill.displayName}</dd>
+          <dd>
+            <span>{activeSkill.displayName}</span>
+            <small>{activeSkill.progressText}</small>
+          </dd>
+        </div>
+        <div>
+          <dt>被動能力</dt>
+          <dd>
+            <span>{passiveAbility.displayName}</span>
+            <small>{passiveAbility.progressText}</small>
+          </dd>
         </div>
       </dl>
     </article>

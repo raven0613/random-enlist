@@ -7,6 +7,7 @@ export const ACTIVE_SKILLS = [
   {
     id: 'arc_cannon',
     displayName: '電弧砲',
+    iconId: 'arc_cannon',
     cooldownSeconds: 8,
     castSeconds: 0.3,
     castRangeRatio: 0.7,
@@ -32,6 +33,7 @@ export const ACTIVE_SKILLS = [
   {
     id: 'emergency_heal',
     displayName: '緊急治療',
+    iconId: 'emergency_heal',
     cooldownSeconds: 10,
     castSeconds: 0.35,
     castRangeRatio: 1,
@@ -52,6 +54,7 @@ export const ACTIVE_SKILLS = [
   {
     id: 'shield_bash',
     displayName: '盾牌衝擊',
+    iconId: 'shield_bash',
     cooldownSeconds: 9,
     castSeconds: 0.25,
     castRangeRatio: 0.035,
@@ -73,6 +76,7 @@ export const ACTIVE_SKILLS = [
   {
     id: 'gale_arrow',
     displayName: '疾風箭',
+    iconId: 'gale_arrow',
     cooldownSeconds: 7,
     castSeconds: 0.25,
     castRangeRatio: 0.65,
@@ -99,6 +103,7 @@ export const ACTIVE_SKILLS = [
   {
     id: 'explosive_fireball',
     displayName: '爆裂火球',
+    iconId: 'explosive_fireball',
     cooldownSeconds: 10,
     castSeconds: 0.5,
     castRangeRatio: 0.75,
@@ -125,6 +130,7 @@ export const ACTIVE_SKILLS = [
   {
     id: 'rallying_call',
     displayName: '集結號令',
+    iconId: 'rallying_call',
     cooldownSeconds: 12,
     castSeconds: 0.4,
     castRangeRatio: 1,

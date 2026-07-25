@@ -4,18 +4,34 @@
   min-width: 0;
 }
 
-.candidate-card__select {
+.candidate-card__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   width: calc(100% - 20px);
-  min-height: 44px;
   margin: -1px auto 0;
+}
+
+.candidate-card__select,
+.candidate-card__fuse {
+  min-height: 44px;
   border: 1px solid var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-paper);
   cursor: pointer;
-  font: 800 0.74rem/1.2 var(--font-mono);
+  font: 800 0.68rem/1.2 var(--font-mono);
 
   &:hover,
   &:focus-visible {
     background: var(--color-success);
+    color: var(--color-paper);
   }
+}
+
+.candidate-card__select {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.candidate-card__fuse {
+  border-right: 0;
+  background: var(--color-paper-deep);
+  color: var(--color-accent-dark);
 }

@@ -1,0 +1,9 @@
+.character-portrait {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid var(--color-ink);
+  background: var(--color-paper-deep);
+}

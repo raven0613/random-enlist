@@ -1,0 +1,77 @@
+import {
+  PROFESSIONS,
+} from '../../configs/character/professions.ts'
+import type {
+  CandidateCharacter,
+  RosterCharacter,
+} from '../../service/character/characterTypes.ts'
+import {
+  CharacterAbilityIcons,
+} from '../character/CharacterAbilityIcons.tsx'
+import {
+  CharacterPortrait,
+} from '../character/CharacterPortrait.tsx'
+
+interface FusionCharacterCardProps {
+  readonly character: CandidateCharacter | RosterCharacter
+  readonly checked: boolean
+  readonly controlType: 'checkbox' | 'radio'
+  readonly disabled?: boolean
+  readonly detail: string
+  readonly inputName?: string
+  readonly onChange: () => void
+  readonly statusMessage?: string
+}
+
+export function FusionCharacterCard({
+  character,
+  checked,
+  controlType,
+  disabled = false,
+  detail,
+  inputName,
+  onChange,
+  statusMessage,
+}: FusionCharacterCardProps) {
+  const profession = PROFESSIONS.find(
+    ({ id }) => id === character.professionId,
+  )
+
+  if (!profession) {
+    throw new Error(
+      `Cannot render fusion character card: profession config "${character.professionId}" was not found`,
+    )
+  }
+
+  return (
+    <article
+      className="fusion-character-card"
+      aria-label={`${profession.displayName} ${character.name}`}
+    >
+      <label className="fusion-character-card__selection">
+        <input
+          type={controlType}
+          name={inputName}
+          checked={checked}
+          disabled={disabled}
+          onChange={onChange}
+        />
+        <CharacterPortrait
+          character={character}
+          className="fusion-character-card__portrait"
+        />
+        <span className="fusion-character-card__identity">
+          <small>{profession.displayName}</small>
+          <strong>{character.name}</strong>
+          <span>{detail}</span>
+          {statusMessage ? <em>{statusMessage}</em> : null}
+        </span>
+      </label>
+
+      <CharacterAbilityIcons
+        character={character}
+        className="fusion-character-card__abilities"
+      />
+    </article>
+  )
+}

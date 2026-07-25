@@ -7,6 +7,9 @@ import {
   FORMATION_CONFIG,
 } from '../../../src/configs/combat/formationConfig.ts'
 import {
+  FUSION_CONFIG,
+} from '../../../src/configs/fusion/fusionConfig.ts'
+import {
   MONSTERS,
 } from '../../../src/configs/combat/monsters.ts'
 import {
@@ -39,7 +42,15 @@ function createRosterCharacter(id: string): RosterCharacter {
     },
     basicAttackId: 'slash',
     activeSkillId: 'arc_cannon',
+    activeSkillProgress: {
+      level: 1,
+      experience: 0,
+    },
     passiveAbilityId: 'precision_calibration',
+    passiveAbilityProgress: {
+      level: 1,
+      experience: 0,
+    },
     status: 'idle',
     recruitedAtRoundSeconds: 0,
     idleSinceRoundSeconds: 0,
@@ -100,6 +111,49 @@ test('converts available current formation members into shared battle input', ()
     playerTeam[0]?.passiveAbilityIds,
     [character.passiveAbilityId],
   )
+})
+
+test('keeps battle input unchanged when only permanent skill levels differ', () => {
+  const character = createRosterCharacter('character-level-test')
+  const emptyFormation = createEmptyFormation({
+    config: FORMATION_CONFIG,
+    formationId: 'current-formation',
+    formationName: '技能等級測試',
+  })
+  const assignedResult = assignFormationMember({
+    characterId: character.id,
+    config: FORMATION_CONFIG,
+    formation: emptyFormation,
+  })
+
+  assert.equal(assignedResult.ok, true)
+
+  if (!assignedResult.ok) {
+    return
+  }
+
+  const initialLevelTeam = createPlayerBattleTeam({
+    battleConfig: BATTLE_CONFIG,
+    formation: assignedResult.formation,
+    roster: [character],
+  })
+  const maximumLevelTeam = createPlayerBattleTeam({
+    battleConfig: BATTLE_CONFIG,
+    formation: assignedResult.formation,
+    roster: [{
+      ...character,
+      activeSkillProgress: {
+        level: FUSION_CONFIG.activeSkillProgression.maximumLevel,
+        experience: 0,
+      },
+      passiveAbilityProgress: {
+        level: FUSION_CONFIG.passiveAbilityProgression.maximumLevel,
+        experience: 0,
+      },
+    }],
+  })
+
+  assert.deepEqual(maximumLevelTeam, initialLevelTeam)
 })
 
 test('creates every configured enemy including duplicates beyond five members', () => {

@@ -102,6 +102,11 @@ export function generateCharacter({
   }
 
   const name = selectRandomItem(config.names, randomSource, 'name')
+  const portrait = selectRandomItem(
+    config.portraits,
+    randomSource,
+    'portrait',
+  )
   const profession = selectRandomItem(
     config.professions,
     randomSource,
@@ -153,11 +158,21 @@ export function generateCharacter({
   return {
     id: characterId,
     name,
+    portraitId: portrait.id,
     professionId: profession.id,
     stats,
     basicAttackId: basicAttack.id,
     activeSkillId: activeSkill.id,
+    activeSkillProgress: {
+      level: 1,
+      experience: 0,
+    },
     passiveAbilityId: passiveAbility.id,
+    passiveAbilityProgress: {
+      level: 1,
+      experience: 0,
+    },
+    lifetimeFusionExperienceReceived: 0,
     status: 'candidate',
     recruitedAtRoundSeconds: null,
     idleSinceRoundSeconds: null,

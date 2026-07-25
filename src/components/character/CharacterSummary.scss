@@ -28,16 +28,9 @@
 }
 
 .character-summary__portrait {
-  display: grid;
-  place-items: center;
   width: 64px;
-  min-height: 70px;
-  padding: 6px;
-  border: 2px solid var(--color-ink);
-  background: var(--color-paper-deep);
-  font: 800 0.72rem/1.2 var(--font-mono);
-  overflow-wrap: anywhere;
-  text-align: center;
+  height: 70px;
+  object-fit: cover;
   transform: rotate(-1.5deg);
 }
 
@@ -144,7 +137,7 @@
 
   .character-summary__portrait {
     width: 54px;
-    min-height: 60px;
+    height: 60px;
   }
 
   .character-summary__dues {

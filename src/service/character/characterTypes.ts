@@ -10,6 +10,9 @@ import type {
 import type {
   ProfessionId,
 } from '../../configs/character/professions.ts'
+import type {
+  CharacterPortraitId,
+} from '../../configs/character/characterPortraits.ts'
 
 export type RandomSource = () => number
 export type CharacterIdFactory = () => string
@@ -34,14 +37,23 @@ export interface CharacterStats {
   readonly movementSpeed: number
 }
 
+export interface SkillProgress {
+  readonly level: number
+  readonly experience: number
+}
+
 export interface CharacterData {
   readonly id: string
   readonly name: string
+  readonly portraitId: CharacterPortraitId
   readonly professionId: ProfessionId
   readonly stats: CharacterStats
   readonly basicAttackId: BasicAttackId
   readonly activeSkillId: ActiveSkillId
+  readonly activeSkillProgress: SkillProgress
   readonly passiveAbilityId: PassiveAbilityId
+  readonly passiveAbilityProgress: SkillProgress
+  readonly lifetimeFusionExperienceReceived: number
 }
 
 export interface CandidateCharacter extends CharacterData {

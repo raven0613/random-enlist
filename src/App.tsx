@@ -1,6 +1,7 @@
 import './App.scss'
 import { BattleViewport } from './components/expedition/BattleViewport.tsx'
 import { FormationOverlay } from './components/formation/FormationOverlay.tsx'
+import { FusionOverlay } from './components/fusion/FusionOverlay.tsx'
 import { GameHeader } from './components/game/GameHeader.tsx'
 import { useRoundTicker } from './components/game/useRoundTicker.ts'
 import { GuildNoticeBoard } from './components/guild/GuildNoticeBoard.tsx'
@@ -33,6 +34,7 @@ function App() {
 
       <RecruitmentOverlay />
       <FormationOverlay />
+      <FusionOverlay />
     </div>
   )
 }

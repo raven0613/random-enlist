@@ -46,7 +46,15 @@ function createRosterCharacter(
     },
     basicAttackId: basicAttack.id,
     activeSkillId: activeSkill.id,
+    activeSkillProgress: {
+      level: 1,
+      experience: 0,
+    },
     passiveAbilityId: passiveAbility.id,
+    passiveAbilityProgress: {
+      level: 1,
+      experience: 0,
+    },
     status: 'idle',
     recruitedAtRoundSeconds: 0,
     idleSinceRoundSeconds: 0,

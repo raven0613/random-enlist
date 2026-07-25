@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="portrait-ember" viewBox="0 0 96 96">
+    <rect width="96" height="96" rx="14" fill="#d86b4d"/>
+    <circle cx="74" cy="20" r="13" fill="#f2bd63" opacity=".8"/>
+    <path d="M17 96c2-24 13-35 31-35s29 11 31 35" fill="#31424b"/>
+    <circle cx="48" cy="43" r="23" fill="#f4c7a1"/>
+    <path d="M25 42c0-20 10-30 25-30 15 0 24 11 23 28-9-8-18-13-31-13-4 7-9 12-17 15Z" fill="#4b2925"/>
+    <circle cx="39" cy="44" r="2.5" fill="#302b2b"/>
+    <circle cx="57" cy="44" r="2.5" fill="#302b2b"/>
+    <path d="M40 55c5 4 11 4 16 0" fill="none" stroke="#9e5149" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="portrait-tide" viewBox="0 0 96 96">
+    <rect width="96" height="96" rx="14" fill="#5c93ae"/>
+    <path d="M7 24c16-10 30-8 42 3S74 39 90 26" fill="none" stroke="#b8e4e6" stroke-width="7" opacity=".55"/>
+    <path d="M15 96c4-24 15-35 33-35s29 11 33 35" fill="#253d61"/>
+    <circle cx="48" cy="43" r="23" fill="#d9ae8f"/>
+    <path d="M25 37C27 18 38 10 51 11c15 1 24 12 22 31-8-8-20-13-39-11l-9 6Z" fill="#172c48"/>
+    <circle cx="39" cy="44" r="2.5" fill="#24272a"/>
+    <circle cx="57" cy="44" r="2.5" fill="#24272a"/>
+    <path d="M42 55h12" fill="none" stroke="#87514e" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="portrait-moss" viewBox="0 0 96 96">
+    <rect width="96" height="96" rx="14" fill="#718a57"/>
+    <circle cx="17" cy="19" r="10" fill="#d7c96b" opacity=".65"/>
+    <path d="M15 96c3-25 14-36 33-36s30 11 33 36" fill="#3c5938"/>
+    <circle cx="48" cy="43" r="23" fill="#8d5b3c"/>
+    <path d="M25 40c0-20 10-29 23-29 16 0 25 12 24 31-6-4-11-11-14-20-7 7-17 13-33 18Z" fill="#2d241f"/>
+    <circle cx="39" cy="44" r="2.5" fill="#211e1b"/>
+    <circle cx="57" cy="44" r="2.5" fill="#211e1b"/>
+    <path d="M40 54c5 5 11 5 16 0" fill="none" stroke="#5e3328" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="portrait-dawn" viewBox="0 0 96 96">
+    <rect width="96" height="96" rx="14" fill="#e4ad58"/>
+    <path d="M0 30h96v18H0z" fill="#f3d88a" opacity=".5"/>
+    <path d="M14 96c3-24 15-35 34-35s31 11 34 35" fill="#ad5548"/>
+    <circle cx="48" cy="43" r="23" fill="#f0c298"/>
+    <path d="M25 41c0-21 9-31 23-31 17 0 26 12 24 33-5-9-15-17-31-20-3 7-8 13-16 18Z" fill="#b66c31"/>
+    <circle cx="39" cy="44" r="2.5" fill="#312926"/>
+    <circle cx="57" cy="44" r="2.5" fill="#312926"/>
+    <path d="M40 55c5 3 11 3 16 0" fill="none" stroke="#a1554d" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="portrait-violet" viewBox="0 0 96 96">
+    <rect width="96" height="96" rx="14" fill="#7c6a9b"/>
+    <circle cx="76" cy="74" r="18" fill="#c3a7d8" opacity=".4"/>
+    <path d="M15 96c3-24 14-35 33-35s30 11 33 35" fill="#4d3b68"/>
+    <circle cx="48" cy="43" r="23" fill="#c98f70"/>
+    <path d="M25 39c0-19 9-28 23-28 16 0 25 12 24 31-7-9-16-14-27-16-5 6-12 10-20 13Z" fill="#241b32"/>
+    <circle cx="39" cy="44" r="2.5" fill="#211e24"/>
+    <circle cx="57" cy="44" r="2.5" fill="#211e24"/>
+    <path d="M40 55c5 4 11 4 16 0" fill="none" stroke="#7e4545" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="portrait-cobalt" viewBox="0 0 96 96">
+    <rect width="96" height="96" rx="14" fill="#3e7194"/>
+    <path d="m8 18 17-9 9 17-17 9z" fill="#72b8c4" opacity=".5"/>
+    <path d="M14 96c3-23 15-35 34-35s31 12 34 35" fill="#263f55"/>
+    <circle cx="48" cy="43" r="23" fill="#6d4433"/>
+    <path d="M25 42c-1-20 9-31 23-31 15 0 25 11 24 29-10-7-20-10-31-10-5 5-10 9-16 12Z" fill="#181719"/>
+    <circle cx="39" cy="44" r="2.5" fill="#17191a"/>
+    <circle cx="57" cy="44" r="2.5" fill="#17191a"/>
+    <path d="M41 55c4 3 10 3 14 0" fill="none" stroke="#4c2926" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="portrait-sand" viewBox="0 0 96 96">
+    <rect width="96" height="96" rx="14" fill="#c8a876"/>
+    <path d="M0 70c20-13 39-11 57 1s31 10 39 3v22H0Z" fill="#e2c995" opacity=".55"/>
+    <path d="M15 96c3-24 14-35 33-35s30 11 33 35" fill="#6d5844"/>
+    <circle cx="48" cy="43" r="23" fill="#e0ad7e"/>
+    <path d="M25 41c0-20 9-30 24-30 16 0 25 13 23 32-9-8-18-13-31-14-4 5-9 9-16 12Z" fill="#5d4334"/>
+    <circle cx="39" cy="44" r="2.5" fill="#302923"/>
+    <circle cx="57" cy="44" r="2.5" fill="#302923"/>
+    <path d="M40 55c5 4 11 4 16 0" fill="none" stroke="#91574b" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="portrait-rose" viewBox="0 0 96 96">
+    <rect width="96" height="96" rx="14" fill="#b96f7f"/>
+    <circle cx="18" cy="77" r="17" fill="#edb1af" opacity=".45"/>
+    <path d="M14 96c4-24 15-35 34-35s30 11 34 35" fill="#743e54"/>
+    <circle cx="48" cy="43" r="23" fill="#f1c8ae"/>
+    <path d="M25 40c0-20 9-29 23-29 16 0 25 12 24 31-8-5-15-12-20-21-5 9-14 15-27 19Z" fill="#6d3146"/>
+    <circle cx="39" cy="44" r="2.5" fill="#332429"/>
+    <circle cx="57" cy="44" r="2.5" fill="#332429"/>
+    <path d="M40 54c5 5 11 5 16 0" fill="none" stroke="#a7525f" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+</svg>

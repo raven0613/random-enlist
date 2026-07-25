@@ -22,6 +22,12 @@ import {
   PROFESSIONS,
 } from '../../../src/configs/character/professions.ts'
 import {
+  CHARACTER_PORTRAITS,
+} from '../../../src/configs/character/characterPortraits.ts'
+import {
+  FUSION_CONFIG,
+} from '../../../src/configs/fusion/fusionConfig.ts'
+import {
   generateCharacter,
 } from '../../../src/service/character/generateCharacter.ts'
 import type {
@@ -59,6 +65,7 @@ test('generates the same candidate from the same controlled inputs', () => {
     0.16,
     0.28,
     0.4,
+    0.52,
   ] as const
 
   const firstCandidate = generateCharacter({
@@ -84,10 +91,28 @@ test('selects the first configured content and minimum stats at random value zer
 
   assert.equal(candidate.id, 'candidate-minimum')
   assert.equal(candidate.name, CHARACTER_NAMES[0])
+  assert.equal(candidate.portraitId, CHARACTER_PORTRAITS[0]?.id)
   assert.equal(candidate.professionId, PROFESSIONS[0].id)
   assert.equal(candidate.basicAttackId, BASIC_ATTACKS[0].id)
   assert.equal(candidate.activeSkillId, ACTIVE_SKILLS[0].id)
   assert.equal(candidate.passiveAbilityId, PASSIVE_ABILITIES[0].id)
+  assert.deepEqual(candidate.activeSkillProgress, {
+    level: 1,
+    experience: 0,
+  })
+  assert.deepEqual(candidate.passiveAbilityProgress, {
+    level: 1,
+    experience: 0,
+  })
+  assert.equal(candidate.lifetimeFusionExperienceReceived, 0)
+  assert.ok(
+    candidate.activeSkillProgress.level
+    < FUSION_CONFIG.activeSkillProgression.maximumLevel,
+  )
+  assert.ok(
+    candidate.passiveAbilityProgress.level
+    < FUSION_CONFIG.passiveAbilityProgression.maximumLevel,
+  )
   assert.equal(candidate.status, 'candidate')
   assert.equal(candidate.recruitedAtRoundSeconds, null)
   assert.equal(candidate.idleSinceRoundSeconds, null)
@@ -109,6 +134,10 @@ test('selects the last configured content and maximum stats below random value o
   })
 
   assert.equal(candidate.name, CHARACTER_NAMES.at(-1))
+  assert.equal(
+    candidate.portraitId,
+    CHARACTER_PORTRAITS.at(-1)?.id,
+  )
   assert.equal(candidate.professionId, PROFESSIONS.at(-1)?.id)
   assert.equal(candidate.basicAttackId, BASIC_ATTACKS.at(-1)?.id)
   assert.equal(candidate.activeSkillId, ACTIVE_SKILLS.at(-1)?.id)

@@ -55,6 +55,18 @@ import type {
   RenameFormationTemplateResult,
   SaveFormationTemplateResult,
 } from '../service/combat/formation/formationTypes.ts'
+import {
+  FUSION_CONFIG,
+} from '../configs/fusion/fusionConfig.ts'
+import type {
+  FusionPhase,
+} from '../service/fusion/fusionTypes.ts'
+import {
+  createFusionStoreActions,
+} from './fusion/fusionStoreActions.ts'
+import type {
+  FusionStoreActions,
+} from './fusion/fusionStoreActions.ts'
 import type {
   ConfirmReplacementResult,
   OpenRecruitmentResult,
@@ -75,7 +87,7 @@ export type BattleSessionStatus =
   | 'fighting'
   | 'finished'
 
-export interface RoundStoreState {
+export interface RoundStoreState extends FusionStoreActions {
   readonly roundSequence: number
   readonly money: number
   readonly roundElapsedSeconds: number
@@ -89,6 +101,7 @@ export interface RoundStoreState {
   readonly isFormationOverlayOpen: boolean
   readonly battleStatus: BattleSessionStatus
   readonly battleOutcome: BattleOutcome | null
+  readonly fusionPhase: FusionPhase
   readonly advanceRoundTime: (elapsedSeconds: number) => void
   readonly openRecruitment: () => OpenRecruitmentResult
   readonly selectCandidate: (candidateId: string) => SelectCandidateResult
@@ -145,11 +158,21 @@ export function createRoundStore({
       isFormationOverlayOpen: false,
       battleStatus: 'preparing' as const,
       battleOutcome: null,
+      fusionPhase: {
+        status: 'closed' as const,
+      },
     }
   }
 
   return create<RoundStoreState>((set, get) => ({
     ...createInitialRoundData(0),
+    ...createFusionStoreActions({
+      characterGenerationConfig,
+      fusionConfig: FUSION_CONFIG,
+      get,
+      randomSource,
+      set: (state) => set(state),
+    }),
     advanceRoundTime: (elapsedSeconds) => {
       const state = get()
       const moneyEarned = calculateDuesIncome(

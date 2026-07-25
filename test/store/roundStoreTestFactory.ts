@@ -21,12 +21,14 @@ export function createSequentialIdFactory(): () => string {
   }
 }
 
-export function createTestRoundStore() {
+export function createTestRoundStore(
+  randomSource: () => number = () => 0,
+) {
   return createRoundStore({
     characterGenerationConfig: CHARACTER_GENERATION_CONFIG,
     formationConfig: FORMATION_CONFIG,
     recruitmentConfig: RECRUITMENT_CONFIG,
-    randomSource: () => 0,
+    randomSource,
     characterIdFactory: createSequentialIdFactory(),
   })
 }

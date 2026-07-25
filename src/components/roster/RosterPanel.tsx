@@ -18,6 +18,7 @@ export function RosterPanel() {
   const openFormationOverlay = useRoundStore(
     (state) => state.openFormationOverlay,
   )
+  const openFusion = useRoundStore((state) => state.openFusion)
   const battleStatus = useRoundStore(
     (state) => state.battleStatus,
   )
@@ -50,6 +51,14 @@ export function RosterPanel() {
             onClick={openFormationOverlay}
           >
             {battleStatus === 'preparing' ? '編隊' : '戰鬥中'}
+          </button>
+          <button
+            className="roster-panel__fusion-action"
+            type="button"
+            disabled={roster.length < 2}
+            onClick={openFusion}
+          >
+            合成
           </button>
           <button
             type="button"

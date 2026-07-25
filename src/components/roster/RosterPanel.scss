@@ -85,6 +85,11 @@
       background: var(--color-accent-dark);
     }
   }
+
+  .roster-panel__fusion-action {
+    border-color: var(--color-accent-dark);
+    color: var(--color-accent-dark);
+  }
 }
 
 .roster-panel__empty {
@@ -125,7 +130,7 @@
 
 .roster-panel__list {
   display: grid;
-  grid-auto-columns: minmax(210px, 0.72fr);
+  grid-auto-columns: minmax(260px, 0.72fr);
   grid-auto-flow: column;
   gap: 11px;
   height: 100%;

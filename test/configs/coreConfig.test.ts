@@ -34,11 +34,17 @@ import {
   PROFESSIONS,
 } from '../../src/configs/character/professions.ts'
 import {
+  CHARACTER_PORTRAITS,
+} from '../../src/configs/character/characterPortraits.ts'
+import {
   RECRUITMENT_CONFIG,
 } from '../../src/configs/recruitment/recruitmentConfig.ts'
 import {
   ECONOMY_CONFIG,
 } from '../../src/configs/economy/economyConfig.ts'
+import {
+  FUSION_CONFIG,
+} from '../../src/configs/fusion/fusionConfig.ts'
 
 interface IdentifiableConfig {
   readonly id: string
@@ -81,6 +87,10 @@ function assertPositiveFiniteNumbers(value: unknown, valuePath: string): void {
 test('keeps every character generation pool connected to its source config', () => {
   assert.equal(CHARACTER_GENERATION_CONFIG.names, CHARACTER_NAMES)
   assert.equal(
+    CHARACTER_GENERATION_CONFIG.portraits,
+    CHARACTER_PORTRAITS,
+  )
+  assert.equal(
     CHARACTER_GENERATION_CONFIG.statRanges,
     CHARACTER_STAT_RANGES,
   )
@@ -95,6 +105,7 @@ test('keeps every character generation pool connected to its source config', () 
 
 test('provides non-empty character content pools with valid identifiers', () => {
   assert.ok(CHARACTER_NAMES.length > 0)
+  assert.ok(CHARACTER_PORTRAITS.length > 0)
   assert.ok(PROFESSIONS.length > 0)
   assert.ok(BASIC_ATTACKS.length > 0)
   assert.ok(ACTIVE_SKILLS.length > 0)
@@ -106,6 +117,7 @@ test('provides non-empty character content pools with valid identifiers', () => 
   }
 
   assertUniqueIdentifiers(PROFESSIONS, 'Profession')
+  assertUniqueIdentifiers(CHARACTER_PORTRAITS, 'Character portrait')
   assertUniqueIdentifiers(BASIC_ATTACKS, 'Basic attack')
   assertUniqueIdentifiers(ACTIVE_SKILLS, 'Active skill')
   assertUniqueIdentifiers(PASSIVE_ABILITIES, 'Passive ability')
@@ -138,6 +150,7 @@ test('provides valid tunable values for professions and combat content', () => {
 
   for (const basicAttack of BASIC_ATTACKS) {
     assert.ok(basicAttack.displayName.length > 0)
+    assert.ok(basicAttack.iconId.length > 0)
     assert.ok(basicAttack.rangeRatio > 0)
     assert.ok(basicAttack.rangeRatio < 1)
     assert.equal(basicAttack.targetPriority, 'nearest_enemy')
@@ -157,6 +170,7 @@ test('provides valid tunable values for professions and combat content', () => {
 
   for (const activeSkill of ACTIVE_SKILLS) {
     assert.ok(activeSkill.displayName.length > 0)
+    assert.ok(activeSkill.iconId.length > 0)
     assert.ok(activeSkill.castRangeRatio > 0)
     assert.ok(activeSkill.castRangeRatio <= 1)
     assert.ok(
@@ -178,6 +192,7 @@ test('provides valid tunable values for professions and combat content', () => {
 
   for (const passiveAbility of PASSIVE_ABILITIES) {
     assert.ok(passiveAbility.displayName.length > 0)
+    assert.ok(passiveAbility.iconId.length > 0)
     assertPositiveFiniteNumbers(passiveAbility, passiveAbility.id)
   }
 })
@@ -193,6 +208,100 @@ test('provides a playable initial recruitment configuration', () => {
   assert.ok(
     RECRUITMENT_CONFIG.initialMoney >= RECRUITMENT_CONFIG.firstBatchCost,
     'Initial money must cover at least the first recruitment batch',
+  )
+})
+
+test('provides valid skill progression and fusion probability config', () => {
+  const {
+    activeSkillProgression,
+    passiveAbilityProgression,
+  } = FUSION_CONFIG
+
+  assert.equal(
+    activeSkillProgression.experienceRequiredByLevel.length,
+    activeSkillProgression.maximumLevel - 1,
+  )
+  assert.equal(
+    passiveAbilityProgression.experienceRequiredByLevel.length,
+    passiveAbilityProgression.maximumLevel - 1,
+  )
+
+  for (const progression of [
+    activeSkillProgression,
+    passiveAbilityProgression,
+  ]) {
+    assertPositiveFiniteNumbers(
+      progression.experienceRequiredByLevel,
+      'fusion.experienceRequiredByLevel',
+    )
+
+    for (
+      let requirementIndex = 1;
+      requirementIndex
+        < progression.experienceRequiredByLevel.length;
+      requirementIndex += 1
+    ) {
+      const previousRequirement =
+        progression.experienceRequiredByLevel[requirementIndex - 1]
+      const currentRequirement =
+        progression.experienceRequiredByLevel[requirementIndex]
+
+      assert.ok(previousRequirement !== undefined)
+      assert.ok(currentRequirement !== undefined)
+      assert.ok(currentRequirement >= previousRequirement)
+    }
+  }
+
+  const activeTotalExperience =
+    activeSkillProgression.experienceRequiredByLevel.reduce(
+      (total, requirement) => total + requirement,
+      0,
+    )
+  const passiveTotalExperience =
+    passiveAbilityProgression.experienceRequiredByLevel.reduce(
+      (total, requirement) => total + requirement,
+      0,
+    )
+  const passiveEarlyRequirements =
+    passiveAbilityProgression.experienceRequiredByLevel.slice(0, 2)
+  const passiveLateRequirements =
+    passiveAbilityProgression.experienceRequiredByLevel.slice(-2)
+
+  assert.ok(activeTotalExperience > passiveTotalExperience)
+  assert.ok(
+    passiveLateRequirements.every((lateRequirement) =>
+      passiveEarlyRequirements.every(
+        (earlyRequirement) => lateRequirement > earlyRequirement,
+      )),
+  )
+  assert.ok(FUSION_CONFIG.rosterMaterialBaseSkillExperience > 0)
+  assert.ok(FUSION_CONFIG.candidateMaterialBaseSkillExperience > 0)
+  assert.ok(
+    Number.isFinite(
+      FUSION_CONFIG.rosterMaterialLifetimeFusionExperienceRecoveryRatio,
+    ),
+  )
+  assert.ok(
+    FUSION_CONFIG.rosterMaterialLifetimeFusionExperienceRecoveryRatio
+      >= 0,
+  )
+  assert.ok(
+    FUSION_CONFIG.rosterMaterialLifetimeFusionExperienceRecoveryRatio
+      <= 1,
+  )
+  assert.ok(FUSION_CONFIG.baseNewSkillDiscoveryChance >= 0)
+  assert.ok(FUSION_CONFIG.baseNewSkillDiscoveryChance <= 1)
+  assert.ok(
+    FUSION_CONFIG.additionalNewSkillDiscoveryChancePerExtraMaterial >= 0,
+  )
+  assert.ok(
+    FUSION_CONFIG.additionalNewSkillDiscoveryChancePerExtraMaterial <= 1,
+  )
+  assert.ok(FUSION_CONFIG.maximumNewSkillDiscoveryChance >= 0)
+  assert.ok(FUSION_CONFIG.maximumNewSkillDiscoveryChance <= 1)
+  assert.ok(
+    FUSION_CONFIG.baseNewSkillDiscoveryChance
+    <= FUSION_CONFIG.maximumNewSkillDiscoveryChance,
   )
 })
 

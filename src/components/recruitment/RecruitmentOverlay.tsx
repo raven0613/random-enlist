@@ -53,18 +53,41 @@ function getCandidateSelectionErrorMessage(
   }
 }
 
+function getCandidateFusionErrorMessage(
+  reason:
+    | 'candidate_batch_not_found'
+    | 'candidate_not_found'
+    | 'fusion_already_open',
+): string {
+  switch (reason) {
+    case 'candidate_batch_not_found':
+      return '目前沒有可投入合成的候選批次。'
+    case 'candidate_not_found':
+      return '找不到這名候選人，請重新檢查目前這批履歷。'
+    case 'fusion_already_open':
+      return '目前已有一個合成流程正在處理。'
+  }
+}
+
 export function RecruitmentOverlay() {
   const [interactionMessage, setInteractionMessage] = useState('')
   const recruitmentPhase = useRoundStore(
     (state) => state.recruitmentPhase,
   )
+  const fusionPhase = useRoundStore((state) => state.fusionPhase)
   const roster = useRoundStore((state) => state.roster)
   const selectCandidate = useRoundStore((state) => state.selectCandidate)
   const confirmReplacement = useRoundStore(
     (state) => state.confirmReplacement,
   )
+  const openFusionWithCandidate = useRoundStore(
+    (state) => state.openFusionWithCandidate,
+  )
 
-  if (recruitmentPhase.status === 'closed') {
+  if (
+    recruitmentPhase.status === 'closed'
+    || fusionPhase.status !== 'closed'
+  ) {
     return null
   }
 
@@ -78,6 +101,19 @@ export function RecruitmentOverlay() {
 
   const isChoosingCandidate =
     recruitmentPhase.status === 'choosing_candidate'
+
+  const handleCandidateFusion = (candidateId: string) => {
+    const result = openFusionWithCandidate(candidateId)
+
+    if (!result.ok) {
+      setInteractionMessage(getCandidateFusionErrorMessage(
+        result.reason,
+      ))
+      return
+    }
+
+    setInteractionMessage('')
+  }
 
   return (
     <div className="recruitment-overlay">
@@ -113,6 +149,7 @@ export function RecruitmentOverlay() {
                   <CandidateCard
                     key={candidate.id}
                     candidate={candidate}
+                    onFuse={handleCandidateFusion}
                     onSelect={handleCandidateSelection}
                   />
                 ))}

@@ -20,17 +20,10 @@
 }
 
 .roster-member-card__portrait {
-  display: grid;
   grid-row: 1 / -1;
-  place-items: center;
   width: 52px;
-  min-height: 60px;
-  padding: 5px;
-  border: 2px solid var(--color-ink);
-  background: var(--color-paper-deep);
-  font: 800 0.62rem/1.2 var(--font-mono);
-  overflow-wrap: anywhere;
-  text-align: center;
+  height: 60px;
+  object-fit: cover;
 }
 
 .roster-member-card__identity {
@@ -62,12 +55,14 @@
 .roster-member-card dl {
   display: grid;
   grid-column: 2;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 4px;
   padding-top: 6px;
   border-top: 1px dashed var(--color-ink-muted);
 
   div {
+    display: grid;
+    grid-template-columns: 54px minmax(0, 1fr);
+    gap: 6px;
     min-width: 0;
   }
 
@@ -77,9 +72,20 @@
   }
 
   dd {
-    overflow: hidden;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px 6px;
+    min-width: 0;
     font: 700 0.6rem/1.25 var(--font-mono);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+
+    span,
+    small {
+      overflow-wrap: anywhere;
+    }
+
+    small {
+      color: var(--color-ink-soft);
+      font: 700 0.48rem/1.2 var(--font-mono);
+    }
   }
 }
