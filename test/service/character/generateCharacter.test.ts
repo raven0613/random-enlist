@@ -99,6 +99,7 @@ test('selects the first configured content and minimum stats at random value zer
   assert.deepEqual(candidate.activeSkillProgress, {
     level: 1,
     experience: 0,
+    branch: null,
   })
   assert.deepEqual(candidate.passiveAbilityProgress, {
     level: 1,

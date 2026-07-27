@@ -31,6 +31,15 @@ import {
   confirmRosterFusion,
   resolvePendingRosterFusion,
 } from '../../service/fusion/resolveRosterFusion.ts'
+import {
+  createActiveSkillBranchStoreActions,
+} from './activeSkillBranchStoreActions.ts'
+import type {
+  ActiveSkillBranchStoreActions,
+} from './activeSkillBranchStoreActions.ts'
+import {
+  getFusionCandidateBatch,
+} from './getFusionCandidateBatch.ts'
 
 interface FusionStoreSnapshot {
   readonly roster: readonly RosterCharacter[]
@@ -46,6 +55,7 @@ type ConfirmFusionActionResult =
       readonly status:
         | 'completed'
         | 'awaiting_new_skill_choice'
+        | 'awaiting_active_skill_branch_choice'
     }
   | {
       readonly ok: false
@@ -53,6 +63,7 @@ type ConfirmFusionActionResult =
         | RosterFusionFailureReason
         | 'fusion_not_configuring'
         | 'new_skill_choice_pending'
+        | 'active_skill_branch_choice_pending'
     }
 
 type ResolveFusionNewSkillActionResult =
@@ -69,7 +80,8 @@ type ResolveFusionNewSkillActionResult =
         | 'no_new_skill_choice_pending'
     }
 
-export interface FusionStoreActions {
+export interface FusionStoreActions
+  extends ActiveSkillBranchStoreActions {
   readonly openFusion: () => void
   readonly openFusionWithCandidate: (
     candidateId: string,
@@ -126,14 +138,6 @@ function getClosedPreviewResult(): RosterFusionPreviewResult {
   }
 }
 
-function getFusionCandidateBatch(
-  recruitmentPhase: RecruitmentPhase,
-) {
-  return recruitmentPhase.status === 'choosing_candidate'
-    ? recruitmentPhase.batch
-    : null
-}
-
 export function createFusionStoreActions({
   characterGenerationConfig,
   fusionConfig,
@@ -163,6 +167,10 @@ export function createFusionStoreActions({
   }
 
   return {
+    ...createActiveSkillBranchStoreActions({
+      get,
+      set,
+    }),
     openFusion: () => {
       if (get().fusionPhase.status !== 'closed') {
         return
@@ -339,6 +347,16 @@ export function createFusionStoreActions({
         }
       }
 
+      if (
+        state.fusionPhase.status
+          === 'awaiting_active_skill_branch_choice'
+      ) {
+        return {
+          ok: false,
+          reason: 'active_skill_branch_choice_pending',
+        }
+      }
+
       if (state.fusionPhase.status !== 'configuring') {
         return {
           ok: false,
@@ -380,10 +398,18 @@ export function createFusionStoreActions({
             status: 'closed',
           },
         })
-      } else {
+      } else if (result.status === 'awaiting_new_skill_choice') {
         set({
           fusionPhase: {
             status: 'awaiting_new_skill_choice',
+            pendingResult: result.pendingResult,
+          },
+        })
+      } else {
+        set({
+          fusionPhase: {
+            status: 'awaiting_active_skill_branch_choice',
+            source: 'fusion',
             pendingResult: result.pendingResult,
           },
         })
@@ -418,6 +444,23 @@ export function createFusionStoreActions({
 
       if (!result.ok) {
         return result
+      }
+
+      if (
+        result.status
+          === 'awaiting_active_skill_branch_choice'
+      ) {
+        set({
+          fusionPhase: {
+            status: 'awaiting_active_skill_branch_choice',
+            source: 'fusion',
+            pendingResult: result.pendingResult,
+          },
+        })
+
+        return {
+          ok: true,
+        }
       }
 
       set({

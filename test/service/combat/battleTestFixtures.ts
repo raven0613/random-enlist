@@ -7,7 +7,7 @@ import type {
 } from '../../../src/service/combat/battle/combatTypes.ts'
 
 interface CombatantOverrides
-  extends Partial<BattleCombatantSetup> {
+  extends Omit<Partial<BattleCombatantSetup>, 'stats'> {
   readonly stats?: Partial<BattleCombatantSetup['stats']>
 }
 
@@ -42,7 +42,9 @@ export function createCombatantSetup(
     },
     basicAttackId: overrides.basicAttackId ?? 'slash',
     activeSkillId: overrides.activeSkillId ?? 'arc_cannon',
-    passiveAbilityIds: overrides.passiveAbilityIds ?? [],
+    activeSkillLevel: overrides.activeSkillLevel ?? 1,
+    activeSkillBranch: overrides.activeSkillBranch ?? null,
+    passiveAbilities: overrides.passiveAbilities ?? [],
   }
 }
 

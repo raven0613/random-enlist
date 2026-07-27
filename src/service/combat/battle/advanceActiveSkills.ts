@@ -11,48 +11,101 @@ import {
   getActiveSkillConfig,
 } from './combatConfigLookup.ts'
 import {
-  getActiveSkillDamageMultiplier,
-} from './combatPassives.ts'
+  getActiveSkillDamageSnapshotMultiplier,
+} from '../passives/passiveModifiers.ts'
 import {
-  hasControlEffect,
-} from './controlEffects.ts'
+  executePassiveEffects,
+} from '../passives/executePassiveEffects.ts'
+import {
+  getStatusAttributeMultiplier,
+  getStatusStacksById,
+  hasControlStatus,
+} from '../statuses/statusQueries.ts'
 import type {
   BattleEvent,
   BattleProjectile,
-  CombatModifierEffect,
   CombatantState,
 } from './combatTypes.ts'
 import {
-  createSkillProjectilePayload,
-  resolveInstantSkillEffect,
-} from './resolveCombatEffects.ts'
+  executeSkillEffects,
+} from '../skills/executeSkillEffects.ts'
 import {
   isTargetInActiveSkillRange,
   selectActiveSkillTarget,
 } from './selectActiveSkillTarget.ts'
+import {
+  selectChainTargets,
+} from '../skills/selectChainTargets.ts'
+
+function getCastSeconds(
+  caster: CombatantState,
+  target: CombatantState,
+  combatants: readonly CombatantState[],
+): number {
+  const conditional = caster.resolvedActiveSkill.conditionalCast
+
+  if (!conditional) {
+    return caster.resolvedActiveSkill.castSeconds
+  }
+
+  const condition = conditional.condition
+  let matches: boolean
+
+  if (condition.type === 'target_health_ratio_below') {
+    matches = target.currentHealth / target.stats.health
+      < condition.ratio
+  } else if (condition.type === 'available_chain_targets_below') {
+    matches = selectChainTargets({
+      combatants,
+      excludedTargetIds: [target.instanceId],
+      maximumTargets: condition.maximumTargets,
+      searchRadius: condition.searchRadius,
+      sourceTeamId: caster.teamId,
+      startTargetId: target.instanceId,
+    }).length < condition.count
+  } else {
+    matches = (
+      getStatusStacksById(caster.statuses)[condition.statusId]
+      ?? 0
+    ) >= condition.stacks
+  }
+
+  return matches
+    ? conditional.castSeconds
+    : caster.resolvedActiveSkill.castSeconds
+}
 
 interface SkillResolutionResult {
   readonly combatants: readonly CombatantState[]
-  readonly modifiers: readonly CombatModifierEffect[]
   readonly projectiles: readonly BattleProjectile[]
   readonly events: readonly BattleEvent[]
   readonly nextEffectSequence: number
+  readonly remainingSkillEffectExecutions: number
 }
 
 export function resolveCompletedActiveSkills(
   combatants: readonly CombatantState[],
-  modifiers: readonly CombatModifierEffect[],
   projectiles: readonly BattleProjectile[],
   nextEffectSequence: number,
   battleConfig: BattleConfig,
+  battleId: string,
+  simulationTimeSeconds: number,
+  remainingSkillEffectExecutions:
+    number = battleConfig.maximumSkillEffectExecutionsPerStep,
 ): SkillResolutionResult {
   let nextCombatants = combatants
-  let nextModifiers = modifiers
   let sequence = nextEffectSequence
+  let remainingEffectExecutions =
+    remainingSkillEffectExecutions
   const nextProjectiles = [...projectiles]
   const events: BattleEvent[] = []
 
-  for (const originalCaster of combatants) {
+  const castersInStableOrder = [...combatants].sort(
+    (first, second) =>
+      first.instanceId.localeCompare(second.instanceId),
+  )
+
+  for (const originalCaster of castersInStableOrder) {
     const caster = nextCombatants.find(
       ({ instanceId }) =>
         instanceId === originalCaster.instanceId,
@@ -90,6 +143,62 @@ export function resolveCompletedActiveSkills(
       continue
     }
 
+    const castSequence = sequence
+    const actionId = `action:${castSequence}`
+    const castId = `cast:${castSequence}`
+    const sourceAttackAttribute =
+      caster.stats.attack
+      * getStatusAttributeMultiplier(
+        caster.statuses,
+        'attack',
+      )
+    const sourceAttackPower =
+      sourceAttackAttribute
+      * getStatusAttributeMultiplier(
+        caster.statuses,
+        'damage_dealt',
+      )
+      * getActiveSkillDamageSnapshotMultiplier(
+        caster.passiveCombatProfile,
+      )
+    const sourceHealingPower =
+      sourceAttackAttribute
+    const sourceDefensePower =
+      caster.stats.defense
+      * getStatusAttributeMultiplier(
+        caster.statuses,
+        'defense',
+      )
+
+    sequence += 1
+
+    const castResolution = executeSkillEffects({
+      actionId,
+      battleConfig,
+      battleId,
+      castId,
+      combatants: nextCombatants,
+      deliveryDirection: null,
+      effectExecutionBudget: remainingEffectExecutions,
+      hitTargetIds: [],
+      nextEffectSequence: sequence,
+      resolvedSkill: skill,
+      selectedTargetId: target.instanceId,
+      simulationTimeSeconds,
+      sourceAttackAttribute,
+      sourceAttackPower,
+      sourceDefensePower,
+      sourceHealingPower,
+      sourceId: caster.instanceId,
+      trigger: 'cast_complete',
+    })
+
+    nextCombatants = castResolution.combatants
+    sequence = castResolution.nextEffectSequence
+    remainingEffectExecutions -=
+      castResolution.effectExecutions
+    events.push(...castResolution.events)
+
     if (skill.delivery.type === 'projectile') {
       const direction = target.positionX < caster.positionX
         ? -1
@@ -111,12 +220,21 @@ export function resolveCompletedActiveSkills(
         travelledDistance: 0,
         elapsedSeconds: 0,
         interception: skill.delivery.interception,
-        payload: createSkillProjectilePayload(
-          caster,
-          skill,
-          nextModifiers,
-          getActiveSkillDamageMultiplier(caster),
-        ),
+        payload: {
+          type: 'active_skill',
+          actionId,
+          castId,
+          resolvedSkill: skill,
+          selectedTargetId: target.instanceId,
+          simulationTimeSeconds,
+          sourceAttackAttribute,
+          sourceAttackPower,
+          sourceDefensePower,
+          sourceHealingPower,
+          sourceStatusStacks:
+            getStatusStacksById(caster.statuses),
+          projectileStage: 'main',
+        },
       })
       events.push({
         type: 'projectile_created',
@@ -124,32 +242,36 @@ export function resolveCompletedActiveSkills(
         sourceId: caster.instanceId,
       })
       sequence += 1
-      continue
     }
 
-    const resolution = resolveInstantSkillEffect(
-      nextCombatants,
-      nextModifiers,
-      caster,
-      target.instanceId,
-      skill,
-      sequence,
-      getActiveSkillDamageMultiplier(caster),
+    const passiveResult = executePassiveEffects({
       battleConfig,
-    )
+      battleId,
+      combatants: nextCombatants,
+      effectExecutionBudget: remainingEffectExecutions,
+      event: {
+        type: 'active_skill_completed',
+        actionId,
+        sourceId: caster.instanceId,
+        targetId: target.instanceId,
+      },
+      nextEffectSequence: sequence,
+    })
 
-    nextCombatants = resolution.combatants
-    nextModifiers = resolution.modifiers
-    sequence = resolution.nextEffectSequence
-    events.push(...resolution.events)
+    nextCombatants = passiveResult.combatants
+    sequence = passiveResult.nextEffectSequence
+    remainingEffectExecutions -=
+      passiveResult.effectExecutions
+    events.push(...passiveResult.events)
   }
 
   return {
     combatants: nextCombatants,
-    modifiers: nextModifiers,
     projectiles: nextProjectiles,
     events,
     nextEffectSequence: sequence,
+    remainingSkillEffectExecutions:
+      remainingEffectExecutions,
   }
 }
 
@@ -170,7 +292,7 @@ export function tryStartActiveSkills(
       || combatant.activeSkillProgress < 1
       || combatant.currentAction !== null
       || combatant.actionLockRemainingSeconds > 0
-      || hasControlEffect(combatant.controls)
+      || hasControlStatus(combatant.statuses)
     ) {
       return combatant
     }
@@ -180,6 +302,7 @@ export function tryStartActiveSkills(
       combatant,
       combatants,
       skill,
+      battleConfig,
     )
 
     if (
@@ -199,22 +322,25 @@ export function tryStartActiveSkills(
       type: 'active_skill_started',
       casterId: combatant.instanceId,
       targetId: target.instanceId,
-      skillId: skill.id,
+      skillId: combatant.activeSkillId,
     })
 
     return {
       ...combatant,
-      activeSkillProgress: 0,
+      activeSkillProgress:
+        combatant.passiveCombatProfile
+          .activeSkillProgressFloor,
       persistentSkillTargetId:
-        (skill.targetLockStrategy as TargetLockStrategy)
+        (skill.targeting.lockStrategy as TargetLockStrategy)
         === TARGET_LOCK_STRATEGIES.untilDefeated
           ? target.instanceId
           : combatant.persistentSkillTargetId,
       currentAction: {
         type: 'active_skill',
-        skillId: skill.id,
+        skillId: combatant.activeSkillId,
         targetId: target.instanceId,
-        remainingSeconds: skill.castSeconds,
+        remainingSeconds:
+          getCastSeconds(combatant, target, combatants),
       },
     }
     },

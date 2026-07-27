@@ -240,11 +240,17 @@ export class CombatantView {
     this.#skillFill.x = -pixelWidth / 2
     this.#skillBackground.scale.x = widthScale
     this.#skillFill.scale.x = widthScale * skillRatio
-    const controlText = combatant.controls.some(
-      ({ type }) => type === 'stun',
+    const controlText = combatant.statuses.some(
+      ({ payload }) =>
+        payload.type === 'control'
+        && payload.controlType === 'stun',
     )
       ? '暈'
-      : combatant.controls.some(({ type }) => type === 'sleep')
+      : combatant.statuses.some(
+          ({ payload }) =>
+            payload.type === 'control'
+            && payload.controlType === 'sleep',
+        )
         ? '眠'
         : ''
     const modifierText =

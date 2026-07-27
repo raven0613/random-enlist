@@ -6,6 +6,8 @@
 >
 > 編隊規劃：[戰鬥編隊實作規劃](./combat_formation_implementation.md)
 >
+> 技能效果架構：[主動技能效果系統實作規格](./skill_effect_implementation.md)
+>
 > 目前 UI 配置：[核心遊戲介面配置實作規劃](./ui_layout_implementation.md)
 >
 > 本文件記錄架構、分段實作與驗收邊界；各階段依使用者指示開始。
@@ -284,13 +286,11 @@ reset_and_pause
 
 ## 8.4 Effect Resolver
 
-現有主動技能依 `effect.type` 使用具型別的 resolver 處理傷害、治療、暈眩、擊退、範圍效果及增益。初版可使用清楚的 switch 或 typed handler map，不為每個技能建立子類別。
+主動技能使用具型別的效果管線處理觸發、條件、目標與效果，不為每個技能建立子類別或依技能 ID 分支。技能等級與分支在戰鬥建立時解析一次，固定步長內只執行完整的 resolved config。
 
-未知效果類型必須在 TypeScript exhaustiveness check 中被發現，不得使用 `any` 或無聲忽略。
+Buff、Debuff、控制、護盾及週期效果共用狀態生命週期；傷害結算提供護盾吸收、實際生命傷害與死亡結果給後續觸發。完整資料模型、疊加策略、效果佇列、遷移與七次驗收由[主動技能效果系統實作規格](./skill_effect_implementation.md)定義。
 
-攻擊 Buff 需要明確乘算層級。同層比例先相加，不同層級再相乘。每個 Buff／Debuff 保存自己的剩餘時間並在施放者死亡後繼續；睡眠只在最終傷害大於零時解除。
-
-傷害使用規格定義的比例減傷公式，防禦尺度、最低傷害及取整全部讀取 config。
+未知效果類型必須在 TypeScript exhaustiveness check 中被發現，不得使用 `any`、任意公式字串或無聲忽略。傷害仍使用戰鬥規格定義的公式，所有正式數值讀取 config。
 
 ---
 
@@ -485,7 +485,7 @@ React props 只提供正式的 Runner 或建立 Runner 所需的戰鬥輸入與�
 
 # 13. 玩家手動驗收階段
 
-玩家手動驗收不跟工程分層一對一，總共分 4 次：
+本文件的核心戰鬥玩家驗收不跟工程分層一對一，總共分 4 次；主動技能升級改造另依[主動技能效果系統實作規格](./skill_effect_implementation.md)分成 7 次：
 
 1. **編隊功能**：編輯現正編隊、微調站位、保存／覆蓋／套用兩份 config 驅動範本；取消只捨棄現正編隊 working copy，已保存範本仍保留。
 2. **基礎戰鬥**：由現正編隊與 encounter 進場，驗收左右排列、任意人數、移動、普攻、選敵、移動中暫時重疊及停步後同隊分離。

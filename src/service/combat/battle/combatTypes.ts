@@ -1,22 +1,34 @@
 import type {
+  ActiveSkillBranch,
   ActiveSkillId,
+  ResolvedActiveSkillConfig,
 } from '../../../configs/combat/activeSkills.ts'
 import type {
   BasicAttackId,
 } from '../../../configs/combat/basicAttacks.ts'
 import type {
-  PassiveAbilityId,
+  PassiveAbilityLoadout,
+  PassiveDamageKind,
+  ResolvedPassiveAbilityConfig,
 } from '../../../configs/combat/passiveAbilities.ts'
 import type {
   CharacterStats,
 } from '../../character/characterTypes.ts'
+import type {
+  StatusInstance,
+} from '../statuses/statusTypes.ts'
+import type {
+  PassiveCombatProfile,
+} from '../passives/passiveModifiers.ts'
+import type {
+  PassiveRuntimeState,
+} from '../passives/passiveRuntimeState.ts'
 
 export type BattleTeamId = 'player' | 'enemy'
 export type CombatantSide = 'left' | 'right'
 export type CombatantFacing = 'left' | 'right'
 export type BattlePhase = 'fighting' | 'settling' | 'finished'
 export type BattleOutcome = 'player_victory' | 'player_defeat'
-export type ControlEffectType = 'stun' | 'sleep'
 export type ProjectileInterception =
   | 'first_valid_unit'
   | 'ignore_intervening_units'
@@ -32,7 +44,9 @@ export interface BattleCombatantSetup {
   readonly stats: CharacterStats
   readonly basicAttackId: BasicAttackId
   readonly activeSkillId: ActiveSkillId
-  readonly passiveAbilityIds: readonly PassiveAbilityId[]
+  readonly activeSkillLevel: number
+  readonly activeSkillBranch: ActiveSkillBranch | null
+  readonly passiveAbilities: readonly PassiveAbilityLoadout[]
 }
 
 export interface BattleSetup {
@@ -43,23 +57,22 @@ export interface BattleSetup {
 }
 
 export interface CombatantState extends BattleCombatantSetup {
+  readonly resolvedActiveSkill: ResolvedActiveSkillConfig
+  readonly resolvedPassiveAbilities:
+    readonly ResolvedPassiveAbilityConfig[]
+  readonly passiveCombatProfile: PassiveCombatProfile
+  readonly passiveRuntimeState: PassiveRuntimeState
   readonly currentHealth: number
   readonly basicAttackProgress: number
   readonly activeSkillProgress: number
   readonly targetId: string | null
   readonly persistentSkillTargetId: string | null
   readonly facing: CombatantFacing
-  readonly controls: readonly ControlEffect[]
+  readonly statuses: readonly StatusInstance[]
+  readonly consumedBattleMechanicIds: readonly string[]
   readonly currentAction: CombatAction | null
   readonly actionLockRemainingSeconds: number
   readonly isAlive: boolean
-}
-
-export interface ControlEffect {
-  readonly id: string
-  readonly type: ControlEffectType
-  readonly sourceId: string
-  readonly remainingSeconds: number
 }
 
 export interface CombatAction {
@@ -69,30 +82,45 @@ export interface CombatAction {
   readonly remainingSeconds: number
 }
 
-export interface CombatModifierEffect {
-  readonly id: string
+export interface CombatDamageResult {
+  readonly actionId: string
   readonly sourceId: string
   readonly targetId: string
-  readonly type: 'attack_ratio'
-  readonly layer: string
-  readonly ratio: number
-  readonly remainingSeconds: number
+  readonly kind: PassiveDamageKind
+  readonly rawDamage: number
+  readonly finalDamage: number
+  readonly shieldAbsorbed: number
+  readonly actualHealthDamage: number
+  readonly defeated: boolean
+}
+
+export interface CombatDamageRequest {
+  readonly actionId: string
+  readonly sourceId: string
+  readonly targetId: string
+  readonly kind: PassiveDamageKind
+  readonly rawDamage: number
 }
 
 export type ProjectilePayload =
   | {
-      readonly type: 'damage'
+      readonly type: 'basic_attack_damage'
+      readonly actionId: string
       readonly rawDamage: number
     }
   | {
-      readonly type: 'damage_and_knockback'
-      readonly rawDamage: number
-      readonly knockbackDistance: number
-    }
-  | {
-      readonly type: 'area_damage'
-      readonly rawDamage: number
-      readonly areaRadius: number
+      readonly type: 'active_skill'
+      readonly actionId: string
+      readonly castId: string
+      readonly resolvedSkill: ResolvedActiveSkillConfig
+      readonly selectedTargetId: string
+      readonly simulationTimeSeconds: number
+      readonly sourceAttackAttribute: number
+      readonly sourceAttackPower: number
+      readonly sourceDefensePower: number
+      readonly sourceHealingPower: number
+      readonly sourceStatusStacks?: Readonly<Record<string, number>>
+      readonly projectileStage?: string
     }
 
 export interface BattleProjectile {
@@ -112,6 +140,19 @@ export interface BattleProjectile {
   readonly payload: ProjectilePayload
 }
 
+export interface BattleAreaEffect {
+  readonly id: string
+  readonly actionId: string
+  readonly sourceId: string
+  readonly sourceTeamId: BattleTeamId
+  readonly positionX: number
+  readonly radius: number
+  readonly remainingSeconds: number
+  readonly intervalSeconds: number
+  readonly nextTickSeconds: number
+  readonly rawDamagePerTick: number
+}
+
 export interface BattleState {
   readonly encounterId: string
   readonly phase: BattlePhase
@@ -121,7 +162,7 @@ export interface BattleState {
   readonly nextEffectSequence: number
   readonly combatants: readonly CombatantState[]
   readonly projectiles: readonly BattleProjectile[]
-  readonly modifiers: readonly CombatModifierEffect[]
+  readonly areas: readonly BattleAreaEffect[]
 }
 
 export type BattleEvent =
@@ -164,22 +205,27 @@ export type BattleEvent =
       readonly amount: number
     }
   | {
-      readonly type: 'control_applied'
-      readonly sourceId: string
-      readonly targetId: string
-      readonly controlType: ControlEffectType
-    }
-  | {
       readonly type: 'forced_displacement'
       readonly sourceId: string
       readonly targetId: string
       readonly distance: number
     }
   | {
-      readonly type: 'modifier_applied'
+      readonly type: 'status_applied'
       readonly sourceId: string
       readonly targetId: string
-      readonly modifierId: string
+      readonly statusId: string
+    }
+  | {
+      readonly type: 'status_expired' | 'periodic_tick'
+      readonly sourceId: string
+      readonly targetId: string
+      readonly statusId: string
+    }
+  | {
+      readonly type: 'area_created' | 'area_tick'
+      readonly areaId: string
+      readonly sourceId: string
     }
   | {
       readonly type: 'battle_finished'

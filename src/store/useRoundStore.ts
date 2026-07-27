@@ -31,6 +31,9 @@ import {
   advanceCharacterStatuses,
 } from '../service/character/advanceCharacterStatuses.ts'
 import {
+  requiresActiveSkillBranch,
+} from '../service/character/activeSkillBranch.ts'
+import {
   calculateDuesIncome,
 } from '../service/economy/calculateDuesIncome.ts'
 import {
@@ -412,6 +415,32 @@ export function createRoundStore({
       }
     },
     beginBattle: () => {
+      const state = get()
+      const rosterById = new Map(
+        state.roster.map((character) => [
+          character.id,
+          character,
+        ]),
+      )
+      const hasBranchlessAssignedCharacter =
+        state.currentFormation.slots.some(({ characterId }) => {
+          if (characterId === null) {
+            return false
+          }
+
+          const character = rosterById.get(characterId)
+
+          return character
+            ? requiresActiveSkillBranch(
+                character.activeSkillProgress,
+              )
+            : false
+        })
+
+      if (hasBranchlessAssignedCharacter) {
+        return
+      }
+
       set({
         battleStatus: 'fighting',
         battleOutcome: null,

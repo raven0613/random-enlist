@@ -20,6 +20,12 @@ import {
 import {
   getCharacterAbilityDetails,
 } from '../../../src/components/character/getCharacterAbilityDetails.ts'
+import {
+  resolveActiveSkillConfig,
+} from '../../../src/service/combat/skills/resolveActiveSkillConfig.ts'
+import {
+  resolvePassiveAbilityConfig,
+} from '../../../src/service/combat/passives/resolvePassiveAbilityConfig.ts'
 
 test('returns the three configured character abilities with shared display text', () => {
   const basicAttack = BASIC_ATTACKS[0]
@@ -35,6 +41,7 @@ test('returns the three configured character abilities with shared display text'
     activeSkillProgress: {
       level: 1,
       experience: 0,
+      branch: null,
     },
     passiveAbilityId: passiveAbility.id,
     passiveAbilityProgress: {
@@ -55,8 +62,15 @@ test('returns the three configured character abilities with shared display text'
     details.map(({ description }) => description),
     [
       formatBasicAttack(basicAttack),
-      formatActiveSkill(activeSkill),
-      formatPassiveAbility(passiveAbility),
+      formatActiveSkill(resolveActiveSkillConfig({
+        branch: null,
+        level: 1,
+        skillId: activeSkill.id,
+      })),
+      formatPassiveAbility(resolvePassiveAbilityConfig({
+        level: 1,
+        passiveAbilityId: passiveAbility.id,
+      })),
     ],
   )
   assert.deepEqual(
@@ -111,6 +125,7 @@ test('shows MAX instead of a next-level requirement at the skill cap', () => {
     activeSkillProgress: {
       level: FUSION_CONFIG.activeSkillProgression.maximumLevel,
       experience: 0,
+      branch: 'A',
     },
     passiveAbilityId: passiveAbility.id,
     passiveAbilityProgress: {
@@ -121,11 +136,58 @@ test('shows MAX instead of a next-level requirement at the skill cap', () => {
 
   assert.equal(
     details[1]?.progressText,
-    `Lv.${FUSION_CONFIG.activeSkillProgression.maximumLevel}/${FUSION_CONFIG.activeSkillProgression.maximumLevel} · MAX`,
+    `Lv.${FUSION_CONFIG.activeSkillProgression.maximumLevel}/${FUSION_CONFIG.activeSkillProgression.maximumLevel} · MAX · 分支 A`,
   )
   assert.equal(
     details[2]?.progressText,
     `Lv.${FUSION_CONFIG.passiveAbilityProgression.maximumLevel}/${FUSION_CONFIG.passiveAbilityProgression.maximumLevel} · MAX`,
+  )
+  assert.equal(
+    details[2]?.description,
+    formatPassiveAbility(resolvePassiveAbilityConfig({
+      level: FUSION_CONFIG.passiveAbilityProgression.maximumLevel,
+      passiveAbilityId: passiveAbility.id,
+    })),
+  )
+  assert.notEqual(
+    details[2]?.description,
+    formatPassiveAbility(resolvePassiveAbilityConfig({
+      level: 1,
+      passiveAbilityId: passiveAbility.id,
+    })),
+  )
+  assert.ok(
+    (details[2]?.description.match(/。/g) ?? []).length <= 2,
+  )
+})
+
+test('keeps a legacy level-five branchless skill visible for supplementary selection', () => {
+  const basicAttack = BASIC_ATTACKS[0]
+  const activeSkill = ACTIVE_SKILLS[0]
+  const passiveAbility = PASSIVE_ABILITIES[0]
+  assert.ok(basicAttack)
+  assert.ok(activeSkill)
+  assert.ok(passiveAbility)
+
+  const details = getCharacterAbilityDetails({
+    basicAttackId: basicAttack.id,
+    activeSkillId: activeSkill.id,
+    activeSkillProgress: {
+      level: 5,
+      experience: 0,
+      branch: null,
+    },
+    passiveAbilityId: passiveAbility.id,
+    passiveAbilityProgress: {
+      level: 1,
+      experience: 0,
+    },
+  })
+
+  assert.equal(details[1]?.displayName, activeSkill.displayName)
+  assert.match(
+    details[1]?.progressText ?? '',
+    /Lv\.5\/8.*待選分支/,
   )
 })
 
@@ -142,6 +204,7 @@ test('throws a contextual error for an unknown ability identifier', () => {
       activeSkillProgress: {
         level: 1,
         experience: 0,
+        branch: null,
       },
       passiveAbilityId: passiveAbility.id,
       passiveAbilityProgress: {
@@ -151,4 +214,51 @@ test('throws a contextual error for an unknown ability identifier', () => {
     }),
     /basic attack config "missing-basic-attack" was not found/,
   )
+})
+
+test('resolves display details for the newly released passive abilities', () => {
+  const basicAttack = BASIC_ATTACKS[0]
+  const activeSkill = ACTIVE_SKILLS[0]
+  assert.ok(basicAttack)
+  assert.ok(activeSkill)
+
+  for (
+    const passiveAbilityId
+    of ['victory_pursuit', 'rescue_instinct'] as const
+  ) {
+    const passiveAbility = PASSIVE_ABILITIES.find(
+      ({ id }) => id === passiveAbilityId,
+    )
+    assert.ok(passiveAbility)
+
+    const details = getCharacterAbilityDetails({
+      basicAttackId: basicAttack.id,
+      activeSkillId: activeSkill.id,
+      activeSkillProgress: {
+        level: 1,
+        experience: 0,
+        branch: null,
+      },
+      passiveAbilityId,
+      passiveAbilityProgress: {
+        level: FUSION_CONFIG.passiveAbilityProgression.maximumLevel,
+        experience: 0,
+      },
+    })
+    const passiveDetail = details.find(
+      ({ kind }) => kind === 'passive_ability',
+    )
+
+    assert.equal(
+      passiveDetail?.displayName,
+      passiveAbility.displayName,
+    )
+    assert.equal(
+      passiveDetail?.description,
+      formatPassiveAbility(resolvePassiveAbilityConfig({
+        level: FUSION_CONFIG.passiveAbilityProgression.maximumLevel,
+        passiveAbilityId,
+      })),
+    )
+  }
 })

@@ -10,22 +10,16 @@ import {
   advanceSettlementCombatantEffects,
 } from './advanceCombatantTimers.ts'
 import {
-  advanceCombatModifiers,
-} from './combatModifiers.ts'
-import {
   advanceProjectiles,
 } from './advanceProjectiles.ts'
+import { advanceAreaEffects } from './advanceAreaEffects.ts'
 import {
-  getActiveSkillConfig,
-  getBasicAttackConfig,
-} from './combatConfigLookup.ts'
+  hasControlStatus,
+} from '../statuses/statusQueries.ts'
+import { advanceBattleStatuses } from '../statuses/advanceBattleStatuses.ts'
 import {
-  getBasicAttackRange,
-  getDistanceBetweenCombatantEdges,
-} from './combatMath.ts'
-import {
-  hasControlEffect,
-} from './controlEffects.ts'
+  executeStatusLifecycleTriggers,
+} from '../statuses/executeStatusLifecycleTriggers.ts'
 import type {
   BattleEvent,
   BattleOutcome,
@@ -36,125 +30,15 @@ import {
   resolveBasicAttacks,
 } from './resolveBasicAttacks.ts'
 import {
-  isTargetInActiveSkillRange,
-  selectActiveSkillTarget,
-} from './selectActiveSkillTarget.ts'
-import {
-  selectCombatTarget,
-} from './selectCombatTarget.ts'
-import {
   separateTeamCombatants,
 } from './separateTeamCombatants.ts'
-
-function assignBasicAttackTarget(
-  combatant: CombatantState,
-  combatants: readonly CombatantState[],
-): CombatantState {
-  if (!combatant.isAlive) {
-    return combatant.targetId === null
-      ? combatant
-      : {
-          ...combatant,
-          targetId: null,
-        }
-  }
-
-  const attack = getBasicAttackConfig(combatant)
-  const target = selectCombatTarget(
-    combatant,
-    combatants,
-    attack.targetPriority,
-    attack.targetLockStrategy,
-  )
-
-  return target?.instanceId === combatant.targetId
-    ? combatant
-    : {
-        ...combatant,
-        targetId: target?.instanceId ?? null,
-      }
-}
-
-function advanceMovement(
-  combatant: CombatantState,
-  combatants: readonly CombatantState[],
-  combatantsById: ReadonlyMap<string, CombatantState>,
-  battleConfig: BattleConfig,
-): CombatantState {
-  if (
-    !combatant.isAlive
-    || combatant.targetId === null
-    || combatant.currentAction !== null
-    || hasControlEffect(combatant.controls)
-  ) {
-    return combatant
-  }
-
-  let target = combatantsById.get(combatant.targetId)
-
-  if (!target?.isAlive) {
-    return combatant
-  }
-
-  const attack = getBasicAttackConfig(combatant)
-  let requiredRange = getBasicAttackRange(attack, battleConfig)
-
-  if (combatant.activeSkillProgress >= 1) {
-    const activeSkill = getActiveSkillConfig(combatant)
-    const activeSkillTarget = selectActiveSkillTarget(
-      combatant,
-      combatants,
-      activeSkill,
-    )
-
-    if (activeSkillTarget) {
-      target = activeSkillTarget
-
-      if (
-        isTargetInActiveSkillRange(
-          combatant,
-          target,
-          activeSkill,
-          battleConfig,
-        )
-      ) {
-        return combatant
-      }
-
-      requiredRange = (
-        battleConfig.battlefieldMaximumX
-        - battleConfig.battlefieldMinimumX
-      ) * activeSkill.castRangeRatio
-    }
-  }
-
-  if (
-    getDistanceBetweenCombatantEdges(combatant, target)
-    <= requiredRange
-  ) {
-    return combatant
-  }
-
-  const distanceOutsideRange =
-    getDistanceBetweenCombatantEdges(combatant, target)
-    - requiredRange
-  const direction = Math.sign(
-    target.positionX - combatant.positionX,
-  )
-  const movementDistance = Math.min(
-    distanceOutsideRange,
-    combatant.stats.movementSpeed
-      * battleConfig.movementSpeedToWorldUnits
-      * battleConfig.fixedStepSeconds,
-  )
-
-  return {
-    ...combatant,
-    facing: direction < 0 ? 'left' : 'right',
-    positionX:
-      combatant.positionX + direction * movementDistance,
-  }
-}
+import {
+  advanceAutonomousMovement,
+  assignBasicAttackTarget,
+} from './advanceCombatantMovement.ts'
+import {
+  executeAutonomousMovementPassives,
+} from '../passives/executeMovementPassives.ts'
 
 function hasLivingTeam(
   combatants: readonly CombatantState[],
@@ -230,11 +114,11 @@ function clearIndependentCombatantEffects(
   combatants: readonly CombatantState[],
 ): readonly CombatantState[] {
   return combatants.map((combatant) =>
-    combatant.controls.length === 0
+    combatant.statuses.length === 0
       ? combatant
       : {
           ...combatant,
-          controls: [],
+          statuses: [],
         }
   )
 }
@@ -254,26 +138,68 @@ export function advanceBattleStep(
   }
 
   const events: BattleEvent[] = []
-  const timedCombatants = state.combatants.map(
+  const advancedStatuses = advanceBattleStatuses({
+    battleConfig,
+    battleId: state.encounterId,
+    combatants: state.combatants,
+    effectExecutionBudget:
+      battleConfig.maximumSkillEffectExecutionsPerStep,
+    elapsedSeconds: battleConfig.fixedStepSeconds,
+    nextEffectSequence: state.nextEffectSequence,
+  })
+  const previousCombatantsById = new Map(
+    state.combatants.map((combatant) => [
+      combatant.instanceId,
+      combatant,
+    ]),
+  )
+  const statusTriggerResult = executeStatusLifecycleTriggers({
+    battleConfig,
+    battleId: state.encounterId,
+    combatants: advancedStatuses.combatants,
+    effectExecutionBudget:
+      advancedStatuses.remainingEffectExecutions,
+    nextEffectSequence:
+      advancedStatuses.nextEffectSequence,
+    triggers: advancedStatuses.triggers,
+  })
+  const areaResult = advanceAreaEffects({
+    areas: state.areas,
+    battleConfig,
+    battleId: state.encounterId,
+    combatants: statusTriggerResult.combatants,
+    effectExecutionBudget:
+      statusTriggerResult.remainingEffectExecutions,
+    elapsedSeconds: battleConfig.fixedStepSeconds,
+    nextEffectSequence:
+      statusTriggerResult.nextEffectSequence,
+  })
+  const timedCombatants = areaResult.combatants.map(
     (combatant) =>
       state.phase === 'settling'
         ? advanceSettlementCombatantEffects(
             combatant,
-            battleConfig,
           )
-        : advanceCombatantTimers(combatant, battleConfig),
-  )
-  const timedModifiers = advanceCombatModifiers(
-    state.modifiers,
-    battleConfig.fixedStepSeconds,
+        : advanceCombatantTimers(
+            combatant,
+            battleConfig,
+            hasControlStatus(
+              previousCombatantsById.get(
+                combatant.instanceId,
+              )?.statuses ?? [],
+            )
+            && !hasControlStatus(combatant.statuses),
+          ),
   )
   const projectileResult = advanceProjectiles(
     timedCombatants,
-    timedModifiers,
     state.projectiles,
     battleConfig.fixedStepSeconds,
-    state.nextEffectSequence,
+    areaResult.nextEffectSequence,
     battleConfig,
+    state.encounterId,
+    state.simulationTimeSeconds,
+    areaResult.remainingEffectExecutions,
   )
   const canResolveActions =
     state.phase === 'fighting'
@@ -282,21 +208,27 @@ export function advanceBattleStep(
   const skillResult = canResolveActions
     ? resolveCompletedActiveSkills(
         projectileResult.combatants,
-        projectileResult.modifiers,
         projectileResult.projectiles,
         projectileResult.nextEffectSequence,
         battleConfig,
+        state.encounterId,
+        state.simulationTimeSeconds,
+        projectileResult.remainingSkillEffectExecutions,
       )
     : {
         combatants: projectileResult.combatants,
-        modifiers: projectileResult.modifiers,
         projectiles: projectileResult.projectiles,
         events: [],
         nextEffectSequence:
           projectileResult.nextEffectSequence,
+        remainingSkillEffectExecutions:
+          projectileResult.remainingSkillEffectExecutions,
       }
 
   events.push(
+    ...advancedStatuses.events,
+    ...statusTriggerResult.events,
+    ...areaResult.events,
     ...projectileResult.events,
     ...skillResult.events,
   )
@@ -305,7 +237,10 @@ export function advanceBattleStep(
     skillResult.combatants,
   )
   let projectiles = skillResult.projectiles
-  let modifiers = skillResult.modifiers
+  let areas = [
+    ...areaResult.areas,
+    ...projectileResult.spawnedAreas,
+  ]
   let nextEffectSequence = skillResult.nextEffectSequence
   let phase: BattleState['phase'] = state.phase
   let settlementElapsedSeconds =
@@ -325,29 +260,17 @@ export function advanceBattleStep(
       (combatant) =>
         assignBasicAttackTarget(combatant, combatants),
     )
-    const targetedById = new Map(
-      targetedCombatants.map((combatant) => [
-        combatant.instanceId,
-        combatant,
-      ]),
+    const movement = advanceAutonomousMovement(
+      targetedCombatants,
+      battleConfig,
     )
-    const autonomouslyMovedIds = new Set<string>()
-    const movedCombatants = targetedCombatants.map((combatant) => {
-      const moved = advanceMovement(
-        combatant,
-        targetedCombatants,
-        targetedById,
-        battleConfig,
-      )
-
-      if (moved.positionX !== combatant.positionX) {
-        autonomouslyMovedIds.add(combatant.instanceId)
-      }
-
-      return moved
-    })
+    const autonomouslyMovedIds = new Set(
+      [...movement.distanceByCombatantId]
+        .filter(([, distance]) => distance > 0)
+        .map(([instanceId]) => instanceId),
+    )
     const separatedPlayers = separateTeamCombatants(
-      movedCombatants,
+      movement.combatants,
       'player',
       battleConfig,
       autonomouslyMovedIds,
@@ -365,16 +288,34 @@ export function advanceBattleStep(
           separatedCombatants,
         ),
     )
+    const movementPassives =
+      executeAutonomousMovementPassives({
+        battleConfig,
+        battleId: state.encounterId,
+        combatants: actionTargetedCombatants,
+        distanceByCombatantId:
+          movement.distanceByCombatantId,
+        effectExecutionBudget:
+          skillResult.remainingSkillEffectExecutions,
+        nextEffectSequence,
+        simulationTimeSeconds:
+          state.simulationTimeSeconds,
+      })
+    nextEffectSequence =
+      movementPassives.nextEffectSequence
     const skillStartResult = tryStartActiveSkills(
-      actionTargetedCombatants,
+      movementPassives.combatants,
       battleConfig,
     )
     const basicAttackResult = resolveBasicAttacks(
       skillStartResult.combatants,
-      modifiers,
       projectiles,
       nextEffectSequence,
       battleConfig,
+      state.encounterId,
+      state.simulationTimeSeconds,
+      skillResult.remainingSkillEffectExecutions
+        - movementPassives.effectExecutions,
     )
 
     combatants = cancelDefeatedActions(
@@ -384,6 +325,7 @@ export function advanceBattleStep(
     nextEffectSequence =
       basicAttackResult.nextEffectSequence
     events.push(
+      ...movementPassives.events,
       ...skillStartResult.events,
       ...basicAttackResult.events,
     )
@@ -402,10 +344,10 @@ export function advanceBattleStep(
 
   const pendingIndependentEffects =
     projectiles.length > 0
-    || modifiers.length > 0
+    || areas.length > 0
     || combatants.some(
       (combatant) =>
-        combatant.isAlive && combatant.controls.length > 0,
+        combatant.statuses.length > 0,
     )
   const settlementHasEnded =
     phase === 'settling'
@@ -422,7 +364,7 @@ export function advanceBattleStep(
     phase = 'finished'
     combatants = clearIndependentCombatantEffects(combatants)
     projectiles = []
-    modifiers = []
+    areas = []
     events.push({
       type: 'battle_finished',
       outcome: outcome ?? 'player_defeat',
@@ -440,7 +382,7 @@ export function advanceBattleStep(
       nextEffectSequence,
       combatants,
       projectiles,
-      modifiers,
+      areas,
     },
     events,
   }

@@ -101,6 +101,11 @@ export interface PendingRosterFusionResult {
   readonly settledLifetimeFusionExperienceReceived: number
 }
 
+export interface PendingRosterFusionBranchResult {
+  readonly preview: RosterFusionPreview
+  readonly settledMainCharacter: RosterCharacter
+}
+
 export type ConfirmRosterFusionResult =
   | {
       readonly ok: false
@@ -118,10 +123,37 @@ export type ConfirmRosterFusionResult =
       readonly pendingResult: PendingRosterFusionResult
       readonly roster: readonly RosterCharacter[]
     }
+  | {
+      readonly ok: true
+      readonly status: 'awaiting_active_skill_branch_choice'
+      readonly pendingResult: PendingRosterFusionBranchResult
+      readonly roster: readonly RosterCharacter[]
+    }
 
 export type FusionNewSkillChoice = 'keep_original' | 'accept_new'
 
 export type ResolvePendingRosterFusionResult =
+  | {
+      readonly ok: true
+      readonly status: 'completed'
+      readonly roster: readonly RosterCharacter[]
+    }
+  | {
+      readonly ok: true
+      readonly status: 'awaiting_active_skill_branch_choice'
+      readonly pendingResult: PendingRosterFusionBranchResult
+      readonly roster: readonly RosterCharacter[]
+    }
+  | {
+      readonly ok: false
+      readonly reason:
+        | 'main_character_not_found'
+        | 'material_not_found'
+        | 'candidate_batch_not_found'
+        | 'candidate_not_found'
+    }
+
+export type ResolvePendingRosterFusionBranchResult =
   | {
       readonly ok: true
       readonly roster: readonly RosterCharacter[]
@@ -146,6 +178,16 @@ export type FusionPhase =
   | {
       readonly status: 'awaiting_new_skill_choice'
       readonly pendingResult: PendingRosterFusionResult
+    }
+  | {
+      readonly status: 'awaiting_active_skill_branch_choice'
+      readonly source: 'fusion'
+      readonly pendingResult: PendingRosterFusionBranchResult
+    }
+  | {
+      readonly status: 'awaiting_active_skill_branch_choice'
+      readonly source: 'existing_character'
+      readonly characterId: string
     }
 
 export interface FusionProfessionConfig {

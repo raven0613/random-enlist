@@ -24,6 +24,7 @@ const mainCharacter = createRosterCharacter('main', {
   activeSkillProgress: {
     level: 1,
     experience: 20,
+    branch: null,
   },
 })
 const firstMaterial = createRosterCharacter('material-1', {
@@ -94,7 +95,10 @@ test('limits an active target discovery to active skills and preserves materials
 
   assert.deepEqual(
     completed.roster[0]?.activeSkillProgress,
-    result.pendingResult.preview.projectedSkillProgress,
+    {
+      ...result.pendingResult.preview.projectedSkillProgress,
+      branch: mainCharacter.activeSkillProgress.branch,
+    },
   )
   assert.equal(
     completed.roster[0]?.activeSkillId,
@@ -127,6 +131,7 @@ test('limits an active target discovery to active skills and preserves materials
     level:
       result.pendingResult.preview.projectedSkillProgress.level,
     experience: 0,
+    branch: null,
   })
   assert.deepEqual(
     accepted.roster[0]?.passiveAbilityProgress,

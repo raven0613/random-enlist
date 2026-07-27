@@ -32,6 +32,7 @@ const mainCharacter = createRosterCharacter('main', {
   activeSkillProgress: {
     level: 1,
     experience: 20,
+    branch: null,
   },
 })
 const firstMaterial = createRosterCharacter('material-1', {
@@ -229,6 +230,7 @@ test('rejects duplicate, missing, self, locked, and maximum-level selections', (
           activeSkillProgress: {
             level: FUSION_CONFIG.activeSkillProgression.maximumLevel,
             experience: 0,
+            branch: 'B',
           },
         },
         firstMaterial,
@@ -292,7 +294,10 @@ test('completes immediately and rolls discovery once when no skill appears', () 
   )
   assert.deepEqual(
     result.roster[0]?.activeSkillProgress,
-    result.preview.projectedSkillProgress,
+    {
+      ...result.preview.projectedSkillProgress,
+      branch: mainCharacter.activeSkillProgress.branch,
+    },
   )
   assert.equal(
     result.roster[0]?.lifetimeFusionExperienceReceived,

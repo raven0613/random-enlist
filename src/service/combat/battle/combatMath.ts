@@ -7,6 +7,9 @@ import type {
 import type {
   CombatantState,
 } from './combatTypes.ts'
+import {
+  getStatusAttributeMultiplier,
+} from '../statuses/statusQueries.ts'
 
 export function getDistanceBetweenCombatantEdges(
   first: Pick<CombatantState, 'positionX' | 'unitWidth'>,
@@ -75,7 +78,18 @@ export function calculateFinalDamage(
 
   const mitigation =
     target.stats.defense
-    / (target.stats.defense + battleConfig.defenseScale)
+      * getStatusAttributeMultiplier(
+        target.statuses,
+        'defense',
+      )
+    / (
+      target.stats.defense
+        * getStatusAttributeMultiplier(
+          target.statuses,
+          'defense',
+        )
+      + battleConfig.defenseScale
+    )
   const mitigatedDamage = rawDamage * (1 - mitigation)
 
   return Math.max(

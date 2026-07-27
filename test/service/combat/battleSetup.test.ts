@@ -32,6 +32,7 @@ function createRosterCharacter(id: string): RosterCharacter {
   return {
     id,
     name: id,
+    portraitId: 'ember',
     professionId: 'engineer',
     stats: {
       health: 100,
@@ -45,12 +46,14 @@ function createRosterCharacter(id: string): RosterCharacter {
     activeSkillProgress: {
       level: 1,
       experience: 0,
+      branch: null,
     },
     passiveAbilityId: 'precision_calibration',
     passiveAbilityProgress: {
       level: 1,
       experience: 0,
     },
+    lifetimeFusionExperienceReceived: 0,
     status: 'idle',
     recruitedAtRoundSeconds: 0,
     idleSinceRoundSeconds: 0,
@@ -108,12 +111,23 @@ test('converts available current formation members into shared battle input', ()
       + deploymentWidth * positionX,
   )
   assert.deepEqual(
-    playerTeam[0]?.passiveAbilityIds,
-    [character.passiveAbilityId],
+    playerTeam[0]?.passiveAbilities,
+    [{
+      id: character.passiveAbilityId,
+      level: character.passiveAbilityProgress.level,
+    }],
+  )
+  assert.equal(
+    playerTeam[0]?.activeSkillLevel,
+    character.activeSkillProgress.level,
+  )
+  assert.equal(
+    playerTeam[0]?.activeSkillBranch,
+    character.activeSkillProgress.branch,
   )
 })
 
-test('keeps battle input unchanged when only permanent skill levels differ', () => {
+test('carries permanent active skill level and branch into battle input', () => {
   const character = createRosterCharacter('character-level-test')
   const emptyFormation = createEmptyFormation({
     config: FORMATION_CONFIG,
@@ -145,6 +159,7 @@ test('keeps battle input unchanged when only permanent skill levels differ', () 
       activeSkillProgress: {
         level: FUSION_CONFIG.activeSkillProgression.maximumLevel,
         experience: 0,
+        branch: 'C',
       },
       passiveAbilityProgress: {
         level: FUSION_CONFIG.passiveAbilityProgression.maximumLevel,
@@ -153,7 +168,74 @@ test('keeps battle input unchanged when only permanent skill levels differ', () 
     }],
   })
 
-  assert.deepEqual(maximumLevelTeam, initialLevelTeam)
+  assert.equal(initialLevelTeam[0]?.activeSkillLevel, 1)
+  assert.equal(initialLevelTeam[0]?.activeSkillBranch, null)
+  assert.equal(
+    maximumLevelTeam[0]?.activeSkillLevel,
+    FUSION_CONFIG.activeSkillProgression.maximumLevel,
+  )
+  assert.equal(maximumLevelTeam[0]?.activeSkillBranch, 'C')
+  assert.deepEqual(
+    initialLevelTeam[0]?.passiveAbilities,
+    [{
+      id: character.passiveAbilityId,
+      level: character.passiveAbilityProgress.level,
+    }],
+  )
+  assert.deepEqual(
+    maximumLevelTeam[0]?.passiveAbilities,
+    [{
+      id: character.passiveAbilityId,
+      level:
+        FUSION_CONFIG.passiveAbilityProgression.maximumLevel,
+    }],
+  )
+  assert.deepEqual(
+    {
+      ...maximumLevelTeam[0],
+      activeSkillLevel: initialLevelTeam[0]?.activeSkillLevel,
+      activeSkillBranch: initialLevelTeam[0]?.activeSkillBranch,
+      passiveAbilities:
+        initialLevelTeam[0]?.passiveAbilities,
+    },
+    initialLevelTeam[0],
+  )
+})
+
+test('blocks a legacy level-five character until an active skill branch is selected', () => {
+  const character = {
+    ...createRosterCharacter('legacy-branchless-character'),
+    activeSkillProgress: {
+      level: 5,
+      experience: 0,
+      branch: null,
+    },
+  } satisfies RosterCharacter
+  const emptyFormation = createEmptyFormation({
+    config: FORMATION_CONFIG,
+    formationId: 'current-formation',
+    formationName: '待補選分支隊伍',
+  })
+  const assignedResult = assignFormationMember({
+    characterId: character.id,
+    config: FORMATION_CONFIG,
+    formation: emptyFormation,
+  })
+
+  assert.equal(assignedResult.ok, true)
+
+  if (!assignedResult.ok) {
+    return
+  }
+
+  assert.throws(
+    () => createPlayerBattleTeam({
+      battleConfig: BATTLE_CONFIG,
+      formation: assignedResult.formation,
+      roster: [character],
+    }),
+    /legacy-branchless-character.*active skill branch/i,
+  )
 })
 
 test('creates every configured enemy including duplicates beyond five members', () => {
@@ -184,7 +266,42 @@ test('creates every configured enemy including duplicates beyond five members', 
     )
 
     assert.equal(combatant.displayName, monster?.displayName)
+    assert.equal(
+      combatant.activeSkillLevel,
+      monster?.activeSkillLevel,
+    )
+    assert.equal(
+      combatant.activeSkillBranch,
+      monster?.activeSkillBranch,
+    )
+    assert.deepEqual(
+      combatant.passiveAbilities,
+      monster?.passiveAbilities,
+    )
   }
+})
+
+test('carries configured monster passive ids and levels into battle input', () => {
+  const monster = MONSTERS.find(
+    ({ passiveAbilities }) =>
+      passiveAbilities.length > 0,
+  )
+  assert.ok(monster)
+
+  const enemyTeam = createEnemyBattleTeam({
+    battleConfig: BATTLE_CONFIG,
+    encounter: {
+      id: 'monster-passive-level-test',
+      displayName: '怪物被動等級測試',
+      monsterIds: [monster.id],
+    },
+    monsters: MONSTERS,
+  })
+
+  assert.deepEqual(
+    enemyTeam[0]?.passiveAbilities,
+    monster.passiveAbilities,
+  )
 })
 
 test('reports an encounter monster id that has no matching config', () => {

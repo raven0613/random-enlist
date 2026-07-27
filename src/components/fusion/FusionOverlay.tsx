@@ -4,6 +4,9 @@ import {
   useState,
 } from 'react'
 import type {
+  ActiveSkillBranch,
+} from '../../configs/combat/activeSkills.ts'
+import type {
   FusionNewSkillChoice,
   RosterFusionFailureReason,
 } from '../../service/fusion/fusionTypes.ts'
@@ -13,6 +16,9 @@ import {
 import {
   useRoundStore,
 } from '../../store/useRoundStore.ts'
+import {
+  ActiveSkillBranchChoice,
+} from './ActiveSkillBranchChoice.tsx'
 import {
   FusionPreview,
 } from './FusionPreview.tsx'
@@ -29,7 +35,11 @@ function getFailureMessage(
     | RosterFusionFailureReason
     | 'fusion_not_configuring'
     | 'new_skill_choice_pending'
-    | 'no_new_skill_choice_pending',
+    | 'active_skill_branch_choice_pending'
+    | 'no_new_skill_choice_pending'
+    | 'no_active_skill_branch_choice_pending'
+    | 'character_not_found'
+    | 'active_skill_branch_not_required',
 ): string {
   switch (reason) {
     case 'main_character_not_selected':
@@ -60,8 +70,16 @@ function getFailureMessage(
       return '目前不在可確認的合成階段。'
     case 'new_skill_choice_pending':
       return '新技能結果已固定，請完成二選一。'
+    case 'active_skill_branch_choice_pending':
+      return '主動技能分支尚未選定。'
     case 'no_new_skill_choice_pending':
       return '目前沒有待處理的新技能選擇。'
+    case 'no_active_skill_branch_choice_pending':
+      return '目前沒有待處理的主動技能分支。'
+    case 'character_not_found':
+      return '待選分支的角色已不存在。'
+    case 'active_skill_branch_not_required':
+      return '這名角色目前不需要選擇主動技能分支。'
   }
 }
 
@@ -98,6 +116,9 @@ export function FusionOverlay() {
   )
   const resolveFusionNewSkill = useRoundStore(
     (state) => state.resolveFusionNewSkill,
+  )
+  const resolveFusionActiveSkillBranch = useRoundStore(
+    (state) => state.resolveFusionActiveSkillBranch,
   )
 
   useEffect(() => {
@@ -170,6 +191,29 @@ export function FusionOverlay() {
     setInteractionMessage('')
   }
 
+  const handleActiveSkillBranchChoice = (
+    branch: ActiveSkillBranch,
+  ) => {
+    const result = resolveFusionActiveSkillBranch(branch)
+
+    if (!result.ok) {
+      setInteractionMessage(getFailureMessage(result.reason))
+      return
+    }
+
+    setInteractionMessage('')
+  }
+
+  const branchChoiceCharacter =
+    fusionPhase.status
+      === 'awaiting_active_skill_branch_choice'
+      ? fusionPhase.source === 'fusion'
+        ? fusionPhase.pendingResult.settledMainCharacter
+        : roster.find(
+            ({ id }) => id === fusionPhase.characterId,
+          ) ?? null
+      : null
+
   return (
     <div className="fusion-overlay">
       <section
@@ -186,13 +230,18 @@ export function FusionOverlay() {
             <h2 id="fusion-overlay-heading">
               {fusionPhase.status === 'configuring'
                 ? '正式角色合成'
-                : '新技能選擇'}
+                : fusionPhase.status === 'awaiting_new_skill_choice'
+                  ? '新技能選擇'
+                  : '主動技能分支'}
             </h2>
           </div>
           <p>
             {fusionPhase.status === 'configuring'
               ? '保留一名主體，投入多名正式角色，將通用技能經驗集中到一項技能。'
-              : '合成結果已鎖定，完成選擇後才會移除材料並提交。'}
+              : fusionPhase.status === 'awaiting_new_skill_choice'
+                || fusionPhase.source === 'fusion'
+                ? '合成結果已鎖定，完成選擇後才會移除材料並提交。'
+                : '這名既有角色需要完成一次分支補選，完成前不能進入戰鬥。'}
           </p>
           {fusionPhase.status === 'configuring' ? (
             <button
@@ -254,7 +303,17 @@ export function FusionOverlay() {
             interactionMessage={interactionMessage}
             onChoose={handleNewSkillChoice}
           />
-        ) : null}
+        ) : branchChoiceCharacter ? (
+          <ActiveSkillBranchChoice
+            character={branchChoiceCharacter}
+            interactionMessage={interactionMessage}
+            onChoose={handleActiveSkillBranchChoice}
+          />
+        ) : (
+          <p role="alert" className="fusion-overlay__missing-result">
+            待選分支的角色已不存在，無法完成選擇。
+          </p>
+        )}
       </section>
     </div>
   )

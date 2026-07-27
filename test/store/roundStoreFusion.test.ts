@@ -147,6 +147,57 @@ test('preserves materials and locks fusion controls until a discovered skill is 
   })
 })
 
+test('keeps a level-five fusion atomic until its active branch is selected', () => {
+  const store = createTestRoundStore(() =>
+    FUSION_CONFIG.maximumNewSkillDiscoveryChance)
+  const branchMain = createRosterCharacter('branch-main', {
+    activeSkillProgress: {
+      level: 4,
+      experience:
+        FUSION_CONFIG.activeSkillProgression
+          .experienceRequiredByLevel[3]
+        - FUSION_CONFIG.rosterMaterialBaseSkillExperience,
+      branch: null,
+    },
+  })
+  const branchRoster = [branchMain, firstMaterial]
+  store.setState({
+    roster: branchRoster,
+  })
+  store.getState().openFusion()
+  store.getState().selectFusionMainCharacter(branchMain.id)
+  store.getState().toggleFusionRosterMaterial(firstMaterial.id)
+  store.getState().selectFusionTargetSkill('active')
+
+  assert.deepEqual(store.getState().confirmFusion(), {
+    ok: true,
+    status: 'awaiting_active_skill_branch_choice',
+  })
+  assert.equal(store.getState().roster, branchRoster)
+
+  store.getState().closeFusion()
+
+  assert.equal(
+    store.getState().fusionPhase.status,
+    'awaiting_active_skill_branch_choice',
+  )
+  assert.equal(store.getState().roster, branchRoster)
+  assert.deepEqual(
+    store.getState().resolveFusionActiveSkillBranch('C'),
+    {
+      ok: true,
+    },
+  )
+  assert.deepEqual(
+    store.getState().roster.map(({ id }) => id),
+    [branchMain.id],
+  )
+  assert.equal(
+    store.getState().roster[0]?.activeSkillProgress.branch,
+    'C',
+  )
+})
+
 test('rejects a fighting formation member without consuming any character', () => {
   const store = createTestRoundStore(() =>
     FUSION_CONFIG.maximumNewSkillDiscoveryChance)
@@ -200,4 +251,76 @@ test('resetting the round closes any fusion state', () => {
   assert.deepEqual(store.getState().fusionPhase, {
     status: 'closed',
   })
+})
+
+test('lets an existing level-five branchless character complete a one-time branch choice', () => {
+  const store = createTestRoundStore()
+  const legacyCharacter = createRosterCharacter('legacy', {
+    activeSkillProgress: {
+      level: 5,
+      experience: 0,
+      branch: null,
+    },
+  })
+  store.setState({
+    roster: [legacyCharacter],
+  })
+
+  assert.deepEqual(
+    store.getState().openActiveSkillBranchChoice(
+      legacyCharacter.id,
+    ),
+    {
+      ok: true,
+    },
+  )
+  assert.deepEqual(store.getState().fusionPhase, {
+    status: 'awaiting_active_skill_branch_choice',
+    source: 'existing_character',
+    characterId: legacyCharacter.id,
+  })
+
+  assert.deepEqual(
+    store.getState().resolveFusionActiveSkillBranch('A'),
+    {
+      ok: true,
+    },
+  )
+  assert.equal(
+    store.getState().roster[0]?.activeSkillProgress.branch,
+    'A',
+  )
+  assert.deepEqual(store.getState().fusionPhase, {
+    status: 'closed',
+  })
+})
+
+test('does not begin battle with an assigned character who still needs a branch', () => {
+  const store = createTestRoundStore()
+  const legacyCharacter = createRosterCharacter('legacy-fighter', {
+    activeSkillProgress: {
+      level: 5,
+      experience: 0,
+      branch: null,
+    },
+  })
+  store.setState({
+    roster: [legacyCharacter],
+  })
+  const assignment = assignFormationMember({
+    characterId: legacyCharacter.id,
+    config: FORMATION_CONFIG,
+    formation: store.getState().currentFormation,
+  })
+
+  assert.equal(assignment.ok, true)
+
+  if (!assignment.ok) {
+    return
+  }
+
+  store.getState().commitCurrentFormation(assignment.formation)
+  store.getState().beginBattle()
+
+  assert.equal(store.getState().battleStatus, 'preparing')
 })

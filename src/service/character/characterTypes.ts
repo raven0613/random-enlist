@@ -1,4 +1,5 @@
 import type {
+  ActiveSkillBranch,
   ActiveSkillId,
 } from '../../configs/combat/activeSkills.ts'
 import type {
@@ -42,6 +43,10 @@ export interface SkillProgress {
   readonly experience: number
 }
 
+export interface ActiveSkillProgress extends SkillProgress {
+  readonly branch: ActiveSkillBranch | null
+}
+
 export interface CharacterData {
   readonly id: string
   readonly name: string
@@ -50,7 +55,7 @@ export interface CharacterData {
   readonly stats: CharacterStats
   readonly basicAttackId: BasicAttackId
   readonly activeSkillId: ActiveSkillId
-  readonly activeSkillProgress: SkillProgress
+  readonly activeSkillProgress: ActiveSkillProgress
   readonly passiveAbilityId: PassiveAbilityId
   readonly passiveAbilityProgress: SkillProgress
   readonly lifetimeFusionExperienceReceived: number

@@ -5,6 +5,9 @@ import type {
   RosterCharacter,
 } from '../../service/character/characterTypes.ts'
 import {
+  requiresActiveSkillBranch,
+} from '../../service/character/activeSkillBranch.ts'
+import {
   CHARACTER_STATUS_LABELS,
 } from '../character/characterStatusLabels.ts'
 import {
@@ -17,10 +20,14 @@ import './RosterMemberCard.scss'
 
 interface RosterMemberCardProps {
   readonly character: RosterCharacter
+  readonly onSelectActiveSkillBranch?: (
+    characterId: string,
+  ) => void
 }
 
 export function RosterMemberCard({
   character,
+  onSelectActiveSkillBranch,
 }: RosterMemberCardProps) {
   const profession = PROFESSIONS.find(
     ({ id }) => id === character.professionId,
@@ -87,6 +94,17 @@ export function RosterMemberCard({
           </dd>
         </div>
       </dl>
+      {requiresActiveSkillBranch(character.activeSkillProgress)
+        && onSelectActiveSkillBranch ? (
+          <button
+            className="roster-member-card__branch-action"
+            type="button"
+            onClick={() =>
+              onSelectActiveSkillBranch(character.id)}
+          >
+            選擇主動技能分支
+          </button>
+        ) : null}
     </article>
   )
 }

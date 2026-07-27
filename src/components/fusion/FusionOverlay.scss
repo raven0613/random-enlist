@@ -357,11 +357,17 @@
 }
 
 .fusion-preview__message,
-.new-skill-choice__message {
+.new-skill-choice__message,
+.active-skill-branch-choice__message {
   min-height: 1.4em;
   margin-bottom: 8px !important;
   color: var(--color-accent-dark);
   font: 700 0.63rem/1.4 var(--font-mono);
+}
+
+.fusion-overlay__missing-result {
+  padding: 24px;
+  color: var(--color-accent-dark);
 }
 
 .fusion-preview .fusion-preview__confirm,

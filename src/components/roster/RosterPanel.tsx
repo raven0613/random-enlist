@@ -19,6 +19,9 @@ export function RosterPanel() {
     (state) => state.openFormationOverlay,
   )
   const openFusion = useRoundStore((state) => state.openFusion)
+  const openActiveSkillBranchChoice = useRoundStore(
+    (state) => state.openActiveSkillBranchChoice,
+  )
   const battleStatus = useRoundStore(
     (state) => state.battleStatus,
   )
@@ -85,7 +88,12 @@ export function RosterPanel() {
           <ul className="roster-panel__list" id={memberListId}>
             {roster.map((character) => (
               <li key={character.id}>
-                <RosterMemberCard character={character} />
+                <RosterMemberCard
+                  character={character}
+                  onSelectActiveSkillBranch={
+                    openActiveSkillBranchChoice
+                  }
+                />
               </li>
             ))}
           </ul>

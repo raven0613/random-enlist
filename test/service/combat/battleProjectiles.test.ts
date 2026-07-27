@@ -133,7 +133,6 @@ test('ignore-intervening projectile mode only collides with its designated targe
   )
   const result = advanceProjectiles(
     state.combatants,
-    [],
     [{
       id: 'designated-projectile',
       sourceId: 'caster',
@@ -149,13 +148,16 @@ test('ignore-intervening projectile mode only collides with its designated targe
       elapsedSeconds: 0,
       interception: 'ignore_intervening_units',
       payload: {
-        type: 'damage',
+        type: 'basic_attack_damage',
+        actionId: 'designated-projectile-action',
         rawDamage: 100,
       },
     }],
     BATTLE_CONFIG.fixedStepSeconds,
     1,
     BATTLE_CONFIG,
+    'test-battle',
+    0,
   )
   const interceptor = result.combatants.find(
     ({ instanceId }) => instanceId === 'interceptor',

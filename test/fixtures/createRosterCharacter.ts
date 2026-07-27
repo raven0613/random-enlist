@@ -66,6 +66,7 @@ export function createRosterCharacter(
     activeSkillProgress: overrides.activeSkillProgress ?? {
       level: 1,
       experience: 0,
+      branch: null,
     },
     passiveAbilityId:
       overrides.passiveAbilityId ?? passiveAbility.id,

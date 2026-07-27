@@ -16,6 +16,7 @@ export interface BattleConfig {
   readonly minimumActionIntervalSeconds: number
   readonly controlRecoveryActionIntervalSeconds: number
   readonly settlementMaximumSeconds: number
+  readonly maximumSkillEffectExecutionsPerStep: number
 }
 
 export const BATTLE_CONFIG = {
@@ -36,4 +37,5 @@ export const BATTLE_CONFIG = {
   minimumActionIntervalSeconds: 0.12,
   controlRecoveryActionIntervalSeconds: 0.18,
   settlementMaximumSeconds: 1.5,
+  maximumSkillEffectExecutionsPerStep: 256,
 } as const satisfies BattleConfig

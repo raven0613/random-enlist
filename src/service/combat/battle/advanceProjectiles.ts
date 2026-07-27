@@ -3,20 +3,21 @@ import type {
 } from '../../../configs/combat/battleConfig.ts'
 import type {
   BattleEvent,
+  BattleAreaEffect,
   BattleProjectile,
-  CombatModifierEffect,
   CombatantState,
 } from './combatTypes.ts'
 import {
-  resolveProjectilePayload,
-} from './resolveCombatEffects.ts'
+  resolveProjectileImpact,
+} from './resolveProjectileImpact.ts'
 
 interface ProjectileAdvanceResult {
   readonly combatants: readonly CombatantState[]
-  readonly modifiers: readonly CombatModifierEffect[]
   readonly projectiles: readonly BattleProjectile[]
   readonly events: readonly BattleEvent[]
   readonly nextEffectSequence: number
+  readonly remainingSkillEffectExecutions: number
+  readonly spawnedAreas: readonly BattleAreaEffect[]
 }
 
 function getCollisionDistance(
@@ -88,17 +89,22 @@ function selectCollisionTarget(
 
 export function advanceProjectiles(
   combatants: readonly CombatantState[],
-  modifiers: readonly CombatModifierEffect[],
   projectiles: readonly BattleProjectile[],
   elapsedSeconds: number,
   nextEffectSequence: number,
   battleConfig: BattleConfig,
+  battleId: string,
+  simulationTimeSeconds: number,
+  remainingSkillEffectExecutions:
+    number = battleConfig.maximumSkillEffectExecutionsPerStep,
 ): ProjectileAdvanceResult {
   let nextCombatants = combatants
-  let nextModifiers = modifiers
   let sequence = nextEffectSequence
+  let remainingEffectExecutions =
+    remainingSkillEffectExecutions
   const nextProjectiles: BattleProjectile[] = []
   const events: BattleEvent[] = []
+  const spawnedAreas: BattleAreaEffect[] = []
 
   for (const projectile of projectiles) {
     const maximumTravelThisStep = projectile.speed * elapsedSeconds
@@ -115,24 +121,29 @@ export function advanceProjectiles(
     )
 
     if (target) {
-      const resolution = resolveProjectilePayload(
-        nextCombatants,
-        nextModifiers,
-        projectile,
-        target.instanceId,
-        sequence,
+      const resolution = resolveProjectileImpact({
         battleConfig,
-      )
+        battleId,
+        combatants: nextCombatants,
+        effectExecutionBudget: remainingEffectExecutions,
+        impactTargetId: target.instanceId,
+        nextEffectSequence: sequence,
+        projectile,
+        simulationTimeSeconds,
+      })
 
       nextCombatants = resolution.combatants
-      nextModifiers = resolution.modifiers
       sequence = resolution.nextEffectSequence
+      remainingEffectExecutions -=
+        resolution.effectExecutions
       events.push({
         type: 'projectile_hit',
         projectileId: projectile.id,
         targetId: target.instanceId,
       })
       events.push(...resolution.events)
+      nextProjectiles.push(...resolution.spawnedProjectiles)
+      spawnedAreas.push(...resolution.spawnedAreas)
       continue
     }
 
@@ -162,9 +173,11 @@ export function advanceProjectiles(
 
   return {
     combatants: nextCombatants,
-    modifiers: nextModifiers,
     projectiles: nextProjectiles,
     events,
     nextEffectSequence: sequence,
+    remainingSkillEffectExecutions:
+      remainingEffectExecutions,
+    spawnedAreas,
   }
 }

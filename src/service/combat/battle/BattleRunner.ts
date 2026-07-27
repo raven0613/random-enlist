@@ -22,9 +22,46 @@ function cloneBattleState(state: BattleState): BattleState {
       stats: {
         ...combatant.stats,
       },
-      passiveAbilityIds: [...combatant.passiveAbilityIds],
-      controls: combatant.controls.map((control) => ({
-        ...control,
+      passiveAbilities: combatant.passiveAbilities.map(
+        (passiveAbility) => ({
+          ...passiveAbility,
+        }),
+      ),
+      resolvedPassiveAbilities:
+        combatant.resolvedPassiveAbilities.map(
+          (passiveAbility) => ({
+            ...passiveAbility,
+            effects: passiveAbility.effects.map(
+              (effect) => ({
+                ...effect,
+              }),
+            ),
+          }),
+        ),
+      passiveRuntimeState: {
+        countersByEffectId: {
+          ...combatant.passiveRuntimeState.countersByEffectId,
+        },
+        armedEffectIds: [
+          ...combatant.passiveRuntimeState.armedEffectIds,
+        ],
+        consumedEffectIds: [
+          ...combatant.passiveRuntimeState.consumedEffectIds,
+        ],
+        lastTriggeredGroupIdByEffectId: {
+          ...combatant.passiveRuntimeState
+            .lastTriggeredGroupIdByEffectId,
+        },
+      },
+      statuses: combatant.statuses.map((status) => ({
+        ...status,
+        tags: [...status.tags],
+        snapshot: {
+          ...status.snapshot,
+        },
+        payload: {
+          ...status.payload,
+        },
       })),
       currentAction: combatant.currentAction === null
         ? null
@@ -38,8 +75,8 @@ function cloneBattleState(state: BattleState): BattleState {
         ...projectile.payload,
       },
     })),
-    modifiers: state.modifiers.map((modifier) => ({
-      ...modifier,
+    areas: state.areas.map((area) => ({
+      ...area,
     })),
   }
 }

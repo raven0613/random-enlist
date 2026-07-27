@@ -57,6 +57,9 @@ export function NewSkillChoice({
   const names = getSkillNames(pendingResult)
   const settledProgress =
     pendingResult.preview.projectedSkillProgress
+  const requiresBranchAfterChoice =
+    pendingResult.newSkill.type === 'active'
+    && settledProgress.level >= 5
 
   return (
     <div className="new-skill-choice">
@@ -64,6 +67,9 @@ export function NewSkillChoice({
       <h3>發現新的{names.typeName}</h3>
       <p>
         結果已固定，現在必須二選一。此階段不可取消或重新抽取。
+        {requiresBranchAfterChoice
+          ? ' 最終採用的技能若沒有既有分支，接著必須完成 A／B／C 選擇。'
+          : ''}
       </p>
 
       <div className="new-skill-choice__options">

@@ -7,6 +7,19 @@ import type {
   BattleSetup,
   BattleState,
 } from './combatTypes.ts'
+import {
+  resolveActiveSkillConfig,
+} from '../skills/resolveActiveSkillConfig.ts'
+import {
+  resolvePassiveAbilityConfig,
+} from '../passives/resolvePassiveAbilityConfig.ts'
+import {
+  applyPassiveStatModifiers,
+  createPassiveCombatProfile,
+} from '../passives/passiveModifiers.ts'
+import {
+  createPassiveRuntimeState,
+} from '../passives/passiveRuntimeState.ts'
 
 function validateCombatant(
   combatant: BattleCombatantSetup,
@@ -98,23 +111,55 @@ export function createBattleState(
     settlementElapsedSeconds: 0,
     nextEffectSequence: 1,
     projectiles: [],
-    modifiers: [],
-    combatants: allCombatants.map((combatant) => ({
-      ...combatant,
-      stats: {
-        ...combatant.stats,
-      },
-      passiveAbilityIds: [...combatant.passiveAbilityIds],
-      currentHealth: combatant.stats.health,
-      basicAttackProgress: 0,
-      activeSkillProgress: 0,
-      targetId: null,
-      persistentSkillTargetId: null,
-      facing: combatant.side === 'left' ? 'right' : 'left',
-      controls: [],
-      currentAction: null,
-      actionLockRemainingSeconds: 0,
-      isAlive: true,
-    })),
+    areas: [],
+    combatants: allCombatants.map((combatant) => {
+      const resolvedPassiveAbilities =
+        combatant.passiveAbilities.map(
+          ({ id, level }) =>
+            resolvePassiveAbilityConfig({
+              level,
+              passiveAbilityId: id,
+            }),
+        )
+      const passiveCombatProfile =
+        createPassiveCombatProfile(
+          resolvedPassiveAbilities,
+        )
+      const stats = applyPassiveStatModifiers(
+        combatant.stats,
+        passiveCombatProfile,
+      )
+
+      return {
+        ...combatant,
+        resolvedActiveSkill: resolveActiveSkillConfig({
+          branch: combatant.activeSkillBranch,
+          level: combatant.activeSkillLevel,
+          skillId: combatant.activeSkillId,
+        }),
+        resolvedPassiveAbilities,
+        passiveCombatProfile,
+        passiveRuntimeState: createPassiveRuntimeState(),
+        stats,
+        passiveAbilities: combatant.passiveAbilities.map(
+          (passiveAbility) => ({
+            ...passiveAbility,
+          }),
+        ),
+        currentHealth: stats.health,
+        basicAttackProgress: 0,
+        activeSkillProgress:
+          passiveCombatProfile.activeSkillProgressFloor,
+        targetId: null,
+        persistentSkillTargetId: null,
+        facing:
+          combatant.side === 'left' ? 'right' : 'left',
+        statuses: [],
+        consumedBattleMechanicIds: [],
+        currentAction: null,
+        actionLockRemainingSeconds: 0,
+        isAlive: true,
+      }
+    }),
   }
 }

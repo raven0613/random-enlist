@@ -10,9 +10,42 @@ import {
   createBattleState,
 } from '../../../src/service/combat/battle/createBattleState.ts'
 import {
+  applyStatus,
+} from '../../../src/service/combat/statuses/applyStatus.ts'
+import {
   createBattleSetup,
   createCombatantSetup,
 } from './battleTestFixtures.ts'
+import type {
+  BattleState,
+  CombatantState,
+} from '../../../src/service/combat/battle/combatTypes.ts'
+
+function applySettlementStun(
+  target: CombatantState,
+  durationSeconds: number,
+): CombatantState {
+  return applyStatus({
+    definition: {
+      statusId: 'settlement_stun',
+      tags: ['control', 'debuff'],
+      durationSeconds,
+      maximumStacks: 1,
+      stackingGroup: 'settlement_stun',
+      stackingScope: 'per_source_target',
+      stackingPolicy: 'independent',
+      sourceDeathPolicy: 'persist',
+      payload: {
+        type: 'control',
+        controlType: 'stun',
+      },
+    },
+    instanceId: 'status:settlement-stun',
+    sourceAttackPower: 1,
+    sourceId: 'defeated-enemy',
+    target,
+  }).combatant
+}
 
 test('an already generated projectile survives its source and can change settlement to player defeat', () => {
   const baseState = createBattleState(
@@ -60,12 +93,13 @@ test('an already generated projectile survives its source and can change settlem
       elapsedSeconds: 0,
       interception: 'first_valid_unit' as const,
       payload: {
-        type: 'damage' as const,
+        type: 'basic_attack_damage' as const,
+        actionId: 'existing-projectile-action',
         rawDamage: 10_000,
       },
     }],
   }
-  let state = stateWithGeneratedProjectile
+  let state: BattleState = stateWithGeneratedProjectile
   const events = []
 
   for (
@@ -158,17 +192,11 @@ test('settlement advances existing controls without accumulating new actions', (
             currentHealth: 0,
             isAlive: false,
           }
-        : {
+        : applySettlementStun({
             ...combatant,
             basicAttackProgress: 0.5,
             activeSkillProgress: 0.5,
-            controls: [{
-              id: 'settlement-stun',
-              type: 'stun' as const,
-              sourceId: 'defeated-enemy',
-              remainingSeconds: controlDuration,
-            }],
-          }
+          }, controlDuration)
     ),
   }
   const survivorBefore = settlingState.combatants.find(
@@ -193,7 +221,7 @@ test('settlement advances existing controls without accumulating new actions', (
     survivorBefore.activeSkillProgress,
   )
   assert.equal(
-    survivorAfter.controls[0]?.remainingSeconds,
+    survivorAfter.statuses[0]?.remainingSeconds,
     controlDuration - BATTLE_CONFIG.fixedStepSeconds,
   )
 })
@@ -228,15 +256,7 @@ test('settlement limit clears every unfinished independent effect', () => {
             currentHealth: 0,
             isAlive: false,
           }
-        : {
-            ...combatant,
-            controls: [{
-              id: 'long-stun',
-              type: 'stun' as const,
-              sourceId: 'defeated-enemy',
-              remainingSeconds: effectDuration,
-            }],
-          }
+        : applySettlementStun(combatant, effectDuration)
     ),
     projectiles: [{
       id: 'long-projectile',
@@ -255,18 +275,10 @@ test('settlement limit clears every unfinished independent effect', () => {
       elapsedSeconds: 0,
       interception: 'first_valid_unit' as const,
       payload: {
-        type: 'damage' as const,
+        type: 'basic_attack_damage' as const,
+        actionId: 'long-projectile-action',
         rawDamage: BATTLE_CONFIG.minimumDamage,
       },
-    }],
-    modifiers: [{
-      id: 'long-modifier',
-      sourceId: 'defeated-enemy',
-      targetId: 'survivor',
-      type: 'attack_ratio' as const,
-      layer: 'settlement-test',
-      ratio: 1,
-      remainingSeconds: effectDuration,
     }],
   }
   const result = advanceBattleStep(settlingState, BATTLE_CONFIG)
@@ -274,10 +286,9 @@ test('settlement limit clears every unfinished independent effect', () => {
   assert.equal(result.state.phase, 'finished')
   assert.equal(result.state.outcome, 'player_victory')
   assert.deepEqual(result.state.projectiles, [])
-  assert.deepEqual(result.state.modifiers, [])
   assert.ok(
     result.state.combatants.every(
-      ({ controls }) => controls.length === 0,
+      ({ statuses }) => statuses.length === 0,
     ),
   )
 })
@@ -378,7 +389,8 @@ test('death immediately cancels an unresolved action while its team keeps fighti
       elapsedSeconds: 0,
       interception: 'first_valid_unit' as const,
       payload: {
-        type: 'damage' as const,
+        type: 'basic_attack_damage' as const,
+        actionId: 'unresolved-projectile-action',
         rawDamage: BATTLE_CONFIG.defenseScale * 100,
       },
     }],

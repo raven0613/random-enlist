@@ -1,3 +1,7 @@
+import {
+  PASSIVE_ABILITY_MAX_LEVEL,
+} from '../combat/passiveAbilities.ts'
+
 export interface SkillProgressionConfig {
   readonly maximumLevel: number
   readonly experienceRequiredByLevel: readonly number[]
@@ -28,7 +32,7 @@ export const FUSION_CONFIG = {
     ],
   },
   passiveAbilityProgression: {
-    maximumLevel: 5,
+    maximumLevel: PASSIVE_ABILITY_MAX_LEVEL,
     experienceRequiredByLevel: [
       100,
       160,

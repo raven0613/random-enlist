@@ -1,8 +1,5 @@
-import {
-  ACTIVE_SKILLS,
-} from '../../../configs/combat/activeSkills.ts'
 import type {
-  ActiveSkillConfig,
+  ResolvedActiveSkillConfig,
 } from '../../../configs/combat/activeSkills.ts'
 import {
   BASIC_ATTACKS,
@@ -16,18 +13,8 @@ import type {
 
 export function getActiveSkillConfig(
   combatant: CombatantState,
-): ActiveSkillConfig {
-  const activeSkill = ACTIVE_SKILLS.find(
-    ({ id }) => id === combatant.activeSkillId,
-  )
-
-  if (!activeSkill) {
-    throw new Error(
-      `Combatant ${combatant.instanceId} references unknown active skill ${combatant.activeSkillId}`,
-    )
-  }
-
-  return activeSkill
+): ResolvedActiveSkillConfig {
+  return combatant.resolvedActiveSkill
 }
 
 export function getBasicAttackConfig(

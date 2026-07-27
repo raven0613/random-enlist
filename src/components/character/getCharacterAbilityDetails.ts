@@ -1,11 +1,11 @@
 import {
-  ACTIVE_SKILLS,
+  ACTIVE_SKILL_DEFINITIONS,
 } from '../../configs/combat/activeSkills.ts'
 import {
   BASIC_ATTACKS,
 } from '../../configs/combat/basicAttacks.ts'
 import {
-  PASSIVE_ABILITIES,
+  PASSIVE_ABILITY_DEFINITIONS,
 } from '../../configs/combat/passiveAbilities.ts'
 import {
   FUSION_CONFIG,
@@ -15,11 +15,22 @@ import type {
 } from '../../configs/fusion/fusionConfig.ts'
 import type {
   CharacterData,
+  ActiveSkillProgress,
   SkillProgress,
 } from '../../service/character/characterTypes.ts'
 import {
+  ACTIVE_SKILL_BRANCH_UNLOCK_LEVEL,
+  requiresActiveSkillBranch,
+} from '../../service/character/activeSkillBranch.ts'
+import {
   getExperienceRequiredForNextLevel,
 } from '../../service/fusion/calculateSkillExperience.ts'
+import {
+  resolveActiveSkillConfig,
+} from '../../service/combat/skills/resolveActiveSkillConfig.ts'
+import {
+  resolvePassiveAbilityConfig,
+} from '../../service/combat/passives/resolvePassiveAbilityConfig.ts'
 import {
   formatActiveSkill,
   formatBasicAttack,
@@ -90,6 +101,23 @@ function formatSkillProgress(
   return `${levelText} · ${progress.experience}/${experienceRequiredForNextLevel} EXP`
 }
 
+function formatActiveSkillProgress(
+  progress: ActiveSkillProgress,
+): string {
+  const baseProgress = formatSkillProgress(
+    progress,
+    FUSION_CONFIG.activeSkillProgression,
+  )
+
+  if (requiresActiveSkillBranch(progress)) {
+    return `${baseProgress} · 待選分支`
+  }
+
+  return progress.branch === null
+    ? baseProgress
+    : `${baseProgress} · 分支 ${progress.branch}`
+}
+
 export function getCharacterAbilityDetails({
   activeSkillId,
   activeSkillProgress,
@@ -102,16 +130,28 @@ export function getCharacterAbilityDetails({
     basicAttackId,
     'basic attack',
   )
-  const activeSkill = findRequiredConfig(
-    ACTIVE_SKILLS,
+  const activeSkillDefinition = findRequiredConfig(
+    ACTIVE_SKILL_DEFINITIONS,
     activeSkillId,
     'active skill',
   )
+  const activeSkill = resolveActiveSkillConfig({
+    branch: activeSkillProgress.branch,
+    level: requiresActiveSkillBranch(activeSkillProgress)
+      ? ACTIVE_SKILL_BRANCH_UNLOCK_LEVEL - 1
+      : activeSkillProgress.level,
+    skillId: activeSkillDefinition.id,
+  })
   const passiveAbility = findRequiredConfig(
-    PASSIVE_ABILITIES,
+    PASSIVE_ABILITY_DEFINITIONS,
     passiveAbilityId,
     'passive ability',
   )
+  const resolvedPassiveAbility =
+    resolvePassiveAbilityConfig({
+      level: passiveAbilityProgress.level,
+      passiveAbilityId: passiveAbility.id,
+    })
 
   return [
     {
@@ -130,9 +170,8 @@ export function getCharacterAbilityDetails({
       displayName: activeSkill.displayName,
       description: formatActiveSkill(activeSkill),
       level: activeSkillProgress.level,
-      progressText: formatSkillProgress(
+      progressText: formatActiveSkillProgress(
         activeSkillProgress,
-        FUSION_CONFIG.activeSkillProgression,
       ),
     },
     {
@@ -140,7 +179,9 @@ export function getCharacterAbilityDetails({
       label: '被動能力',
       iconId: passiveAbility.iconId,
       displayName: passiveAbility.displayName,
-      description: formatPassiveAbility(passiveAbility),
+      description: formatPassiveAbility(
+        resolvedPassiveAbility,
+      ),
       level: passiveAbilityProgress.level,
       progressText: formatSkillProgress(
         passiveAbilityProgress,

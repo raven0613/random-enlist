@@ -186,15 +186,19 @@ export class BattleScene {
     )
     const attackRatioByTargetId = new Map<string, number>()
 
-    for (const modifier of frame.current.modifiers) {
-      if (modifier.type !== 'attack_ratio') {
-        continue
-      }
+    for (const combatant of frame.current.combatants) {
+      const attackRatio = combatant.statuses.reduce(
+        (total, status) =>
+          status.payload.type === 'attribute_modifier'
+          && status.payload.attribute === 'attack'
+            ? total + status.payload.ratio * status.stacks
+            : total,
+        0,
+      )
 
       attackRatioByTargetId.set(
-        modifier.targetId,
-        (attackRatioByTargetId.get(modifier.targetId) ?? 0)
-          + modifier.ratio,
+        combatant.instanceId,
+        attackRatio,
       )
     }
     const baselineY = viewportHeight * 0.72

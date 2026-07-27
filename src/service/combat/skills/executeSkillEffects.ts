@@ -1,0 +1,499 @@
+import {
+  applyDamageWithPassiveEffects,
+} from '../passives/executePassiveEffects.ts'
+import type { BattleAreaEffect, BattleEvent, BattleProjectile, CombatDamageResult } from '../battle/combatTypes.ts'
+import { evaluateSkillEffectCondition } from './evaluateSkillEffectCondition.ts'
+import { selectSkillEffectTargets } from './selectSkillEffectTargets.ts'
+import type { ExecuteSkillEffectsInput, SkillEffectExecutionResult } from './skillEffectTypes.ts'
+import { getSkillDamageMultiplier } from './getSkillDamageMultiplier.ts'
+import { applySkillForcedDisplacement, moveSkillSourceToTarget } from './applySkillMovementEffect.ts'
+import { createQueuedSkillEffects } from './createQueuedSkillEffects.ts'
+import { createSkillDamageArea, createSpawnedSkillProjectile } from './createSkillPersistentEffect.ts'
+import { applySkillHealingEffect } from './applySkillHealingEffect.ts'
+import {
+  applySkillStatusEffect,
+  getStatusApplicationCount,
+} from './applySkillStatusEffect.ts'
+import {
+  consumeStatusesForDamage,
+  transferStatuses,
+} from './applySkillStatusCollectionEffect.ts'
+import {
+  createSkillEffectLimitError,
+} from './createSkillEffectLimitError.ts'
+import { executeSkillDamageGroupPassives } from './executeSkillDamageGroupPassives.ts'
+
+export function executeSkillEffects(
+  input: ExecuteSkillEffectsInput,
+): SkillEffectExecutionResult {
+  const effectExecutionBudget =
+    input.effectExecutionBudget
+    ?? input.battleConfig.maximumSkillEffectExecutionsPerStep
+  let combatants = input.combatants
+  const initialCombatants = input.combatants
+  const projectileStage = input.projectileStage ?? 'main'
+  const sourceStatusStacks =
+    input.sourceStatusStacks
+    ?? Object.fromEntries(
+      input.combatants
+        .find(
+          ({ instanceId }) => instanceId === input.sourceId,
+        )
+        ?.statuses.map((status) => [
+          status.statusId,
+          status.stacks,
+        ]) ?? [],
+    )
+  let nextEffectSequence = input.nextEffectSequence
+  let effectExecutions = 0
+  const events: BattleEvent[] = []
+  const damageResults: CombatDamageResult[] = []
+  const spawnedAreas: BattleAreaEffect[] = []
+  const spawnedProjectiles: BattleProjectile[] = []
+  const defeatedTargetIds = new Set<string>()
+  const hitTargetIds = new Set(input.hitTargetIds)
+  const queue = [...createQueuedSkillEffects(
+    input.resolvedSkill.effects,
+    input.trigger,
+    input.hitTargetIds,
+    [],
+    [],
+    input.triggerStatusId,
+    projectileStage,
+  )]
+  const impactTargetId = input.hitTargetIds[0] ?? null
+  const initialImpactTarget = initialCombatants.find(
+    ({ instanceId }) => instanceId === impactTargetId,
+  ) ?? null
+  let queuedAfterSkillDamage =
+    input.trigger !== 'cast_complete'
+    && input.trigger !== 'projectile_hit'
+  let queueIndex = 0
+  while (
+    queueIndex < queue.length
+    || !queuedAfterSkillDamage
+  ) {
+    if (queueIndex >= queue.length) {
+      queuedAfterSkillDamage = true
+      queue.push(
+        ...createQueuedSkillEffects(
+          input.resolvedSkill.effects,
+          'after_skill_damage',
+          [...hitTargetIds],
+          damageResults,
+          [],
+          undefined,
+          projectileStage,
+        ),
+      )
+      continue
+    }
+    const queuedEffect = queue[queueIndex]
+    queueIndex += 1
+    if (!queuedEffect) {
+      continue
+    }
+    const targets = selectSkillEffectTargets({
+      combatants,
+      initialCombatants,
+      hitTargetIds: queuedEffect.hitTargetIds,
+      allHitTargetIds: [...hitTargetIds],
+      impactTargetId,
+      selectedTargetId: input.selectedTargetId,
+      sourceId: input.sourceId,
+      target: queuedEffect.effect.target,
+    })
+    for (
+      const [targetIndex, originalTarget]
+      of targets.entries()
+    ) {
+      const target = combatants.find(
+        ({ instanceId }) =>
+          instanceId === originalTarget.instanceId,
+      )
+      const initialTarget = initialCombatants.find(
+        ({ instanceId }) =>
+          instanceId === originalTarget.instanceId,
+      )
+      const source = combatants.find(
+        ({ instanceId }) =>
+          instanceId === input.sourceId,
+      ) ?? null
+      const initialSource = initialCombatants.find(
+        ({ instanceId }) =>
+          instanceId === input.sourceId,
+      ) ?? null
+      if (
+        !target
+        || !initialTarget
+        || (
+          queuedEffect.effect.condition
+          && !evaluateSkillEffectCondition({
+            condition: queuedEffect.effect.condition,
+            damageResults: queuedEffect.damageResults,
+            hitTargetIds: queuedEffect.hitTargetIds,
+            source,
+            initialSource,
+            sourceStatusStacks,
+            target,
+            initialTarget,
+          })
+        )
+      ) {
+        continue
+      }
+      if (
+        effectExecutions
+        >= effectExecutionBudget
+      ) {
+        throw createSkillEffectLimitError(
+          input,
+          queuedEffect.effectChain,
+        )
+      }
+      effectExecutions += 1
+      switch (queuedEffect.effect.type) {
+        case 'damage': {
+          const result = applyDamageWithPassiveEffects({
+            battleConfig: input.battleConfig,
+            battleId: input.battleId,
+            combatants,
+            effectExecutionBudget:
+              effectExecutionBudget - effectExecutions,
+            nextEffectSequence,
+            request: {
+              actionId: input.actionId,
+              sourceId: input.sourceId,
+              targetId: target.instanceId,
+              kind: 'active_skill',
+              rawDamage:
+                input.sourceAttackPower
+                * getSkillDamageMultiplier(
+                  queuedEffect.effect,
+                  target,
+                  input.sourceId,
+                  hitTargetIds.size,
+                  targetIndex,
+                  sourceStatusStacks,
+                  initialImpactTarget,
+                ),
+            },
+          })
+
+          combatants = result.combatants
+          nextEffectSequence = result.nextEffectSequence
+          effectExecutions += result.effectExecutions
+          events.push(...result.events)
+
+          if (!result.damageResult) {
+            break
+          }
+
+          const currentDamageResults = [result.damageResult]
+
+          damageResults.push(result.damageResult)
+          hitTargetIds.add(target.instanceId)
+
+          if (result.damageResult.defeated) {
+            defeatedTargetIds.add(target.instanceId)
+          }
+
+          queue.push(
+            ...createQueuedSkillEffects(
+              input.resolvedSkill.effects,
+              'after_hit',
+              [target.instanceId],
+              currentDamageResults,
+              queuedEffect.effectChain,
+              undefined,
+              projectileStage,
+            ),
+            ...createQueuedSkillEffects(
+              input.resolvedSkill.effects,
+              'after_damage',
+              [target.instanceId],
+              currentDamageResults,
+              queuedEffect.effectChain,
+              undefined,
+              projectileStage,
+            ),
+          )
+
+          if (result.damageResult.defeated) {
+            queue.push(
+              ...createQueuedSkillEffects(
+                input.resolvedSkill.effects,
+                'target_defeated',
+                [target.instanceId],
+                currentDamageResults,
+                queuedEffect.effectChain,
+                undefined,
+                projectileStage,
+              ),
+            )
+          }
+          break
+        }
+        case 'heal_max_health_ratio':
+        case 'heal':
+        case 'heal_from_damage': {
+          const result = applySkillHealingEffect({
+            combatants,
+            damageResults: queuedEffect.damageResults,
+            effect: queuedEffect.effect,
+            sourceAttackPower: input.sourceAttackPower,
+            sourceHealingPower: input.sourceHealingPower,
+            sourceId: input.sourceId,
+            target,
+          })
+          combatants = result.combatants
+          events.push(...result.events)
+          break
+        }
+        case 'apply_status': {
+          if (!target.isAlive) {
+            break
+          }
+
+          const applicationCount = getStatusApplicationCount(
+            queuedEffect.effect,
+            queuedEffect.hitTargetIds.length,
+          )
+
+          if (
+            effectExecutions + applicationCount - 1
+            > effectExecutionBudget
+          ) {
+            throw createSkillEffectLimitError(
+              input,
+              queuedEffect.effectChain,
+            )
+          }
+
+          const result = applySkillStatusEffect({
+            combatants,
+            effect: queuedEffect.effect,
+            executeInput: input,
+            hitTargetCount: queuedEffect.hitTargetIds.length,
+            nextEffectSequence,
+            targetId: target.instanceId,
+          })
+
+          combatants = result.combatants
+          events.push(...result.events)
+          nextEffectSequence = result.nextEffectSequence
+          effectExecutions += result.applicationCount - 1
+
+          for (const statusId of result.maximumStackStatusIds) {
+            queue.push(
+              ...createQueuedSkillEffects(
+                input.resolvedSkill.effects,
+                'status_reaches_max_stacks',
+                [target.instanceId],
+                [],
+                queuedEffect.effectChain,
+                statusId,
+                projectileStage,
+              ),
+            )
+          }
+          break
+        }
+        case 'forced_displacement': {
+          const result = applySkillForcedDisplacement({
+            actionId: input.actionId,
+            battleConfig: input.battleConfig,
+            battleId: input.battleId,
+            combatants,
+            deliveryDirection: input.deliveryDirection,
+            effect: queuedEffect.effect,
+            effectExecutionBudget:
+              effectExecutionBudget - effectExecutions,
+            impactTarget: initialImpactTarget,
+            source,
+            sourceAttackPower: input.sourceAttackPower,
+            sourceId: input.sourceId,
+            target,
+            nextEffectSequence,
+          })
+
+          combatants = result.combatants
+          effectExecutions += result.effectExecutions
+          nextEffectSequence = result.nextEffectSequence
+          events.push(...result.events)
+          damageResults.push(...result.damageResults)
+
+          for (const damageResult of result.damageResults) {
+            hitTargetIds.add(damageResult.targetId)
+
+            if (damageResult.defeated) {
+              defeatedTargetIds.add(damageResult.targetId)
+            }
+          }
+          break
+        }
+        case 'refund_active_skill_cooldown': {
+          const refundRatio =
+            queuedEffect.effect.refund.type === 'seconds'
+              ? queuedEffect.effect.refund.seconds
+                / input.resolvedSkill.cooldownSeconds
+              : queuedEffect.effect.refund.ratio
+
+          combatants = combatants.map((combatant) =>
+            combatant.instanceId === target.instanceId
+              ? {
+                  ...combatant,
+                  activeSkillProgress: Math.min(
+                    1,
+                    combatant.activeSkillProgress
+                      + refundRatio,
+                  ),
+                }
+              : combatant
+          )
+          break
+        }
+        case 'move_source_to_target': {
+          combatants = moveSkillSourceToTarget(
+            combatants,
+            source,
+            target,
+            input.battleConfig,
+          )
+          break
+        }
+        case 'remove_status': {
+          const statusId = queuedEffect.effect.statusId
+
+          combatants = combatants.map((combatant) =>
+            combatant.instanceId === target.instanceId
+              ? {
+                  ...combatant,
+                  statuses: combatant.statuses.filter(
+                    (status) =>
+                      status.statusId !== statusId,
+                  ),
+                }
+              : combatant
+          )
+          break
+        }
+        case 'launch_projectile': {
+          const projectile = createSpawnedSkillProjectile(
+            input,
+            combatants,
+            queuedEffect.effect,
+            source,
+            target,
+            nextEffectSequence,
+          )
+
+          if (projectile) {
+            spawnedProjectiles.push(projectile)
+            events.push({
+              type: 'projectile_created',
+              projectileId: projectile.id,
+              sourceId: input.sourceId,
+            })
+            nextEffectSequence += 1
+          }
+          break
+        }
+        case 'create_damage_area': {
+          const area = createSkillDamageArea(
+            input,
+            queuedEffect.effect,
+            source,
+            target,
+            nextEffectSequence,
+          )
+
+          if (area) {
+            spawnedAreas.push(area)
+            events.push({
+              type: 'area_created',
+              areaId: area.id,
+              sourceId: input.sourceId,
+            })
+            nextEffectSequence += 1
+          }
+          break
+        }
+        case 'consume_statuses_for_damage': {
+          const result = consumeStatusesForDamage(
+            {
+              ...input,
+              combatants,
+              effectExecutionBudget:
+                effectExecutionBudget - effectExecutions,
+              hitTargetIds: queuedEffect.hitTargetIds,
+              nextEffectSequence,
+            },
+            queuedEffect.effect,
+            target,
+          )
+
+          combatants = result.combatants
+          effectExecutions += result.effectExecutions
+          nextEffectSequence = result.nextEffectSequence
+          events.push(...result.events)
+          damageResults.push(...result.damageResults)
+          result.damageResults.forEach((damageResult) =>
+            hitTargetIds.add(damageResult.targetId)
+          )
+          break
+        }
+        case 'transfer_statuses': {
+          const result = transferStatuses(
+            {
+              ...input,
+              combatants,
+              hitTargetIds: queuedEffect.hitTargetIds,
+            },
+            queuedEffect.effect,
+            target,
+            nextEffectSequence,
+          )
+
+          combatants = result.combatants
+          events.push(...result.events)
+          nextEffectSequence = result.nextEffectSequence
+          break
+        }
+      }
+    }
+  }
+
+  const passiveResult = executeSkillDamageGroupPassives({
+    combatants,
+    damageResults,
+    effectExecutionBudget:
+      effectExecutionBudget - effectExecutions,
+    executeInput: input,
+    initialCombatants,
+    nextEffectSequence,
+  })
+  combatants = passiveResult.combatants
+  nextEffectSequence = passiveResult.nextEffectSequence
+  effectExecutions += passiveResult.effectExecutions
+  events.push(...passiveResult.events)
+  return {
+    combatants,
+    events,
+    nextEffectSequence,
+    effectExecutions,
+    spawnedAreas,
+    spawnedProjectiles,
+    context: {
+      actionId: input.actionId,
+      castId: input.castId,
+      sourceId: input.sourceId,
+      selectedTargetId: input.selectedTargetId,
+      hitTargetIds: [...hitTargetIds],
+      damageResults,
+      defeatedTargetIds: [...defeatedTargetIds],
+      resolvedSkill: input.resolvedSkill,
+      simulationTimeSeconds: input.simulationTimeSeconds,
+    },
+  }
+}

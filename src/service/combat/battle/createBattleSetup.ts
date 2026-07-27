@@ -10,6 +10,9 @@ import type {
 import type {
   RosterCharacter,
 } from '../../character/characterTypes.ts'
+import {
+  requiresActiveSkillBranch,
+} from '../../character/activeSkillBranch.ts'
 import type {
   FormationData,
 } from '../formation/formationTypes.ts'
@@ -82,6 +85,12 @@ export function createPlayerBattleTeam({
       return []
     }
 
+    if (requiresActiveSkillBranch(character.activeSkillProgress)) {
+      throw new Error(
+        `Character ${character.id} cannot enter battle: active skill branch is required at level ${character.activeSkillProgress.level}`,
+      )
+    }
+
     return [{
       instanceId: `player:${character.id}`,
       sourceId: character.id,
@@ -98,7 +107,12 @@ export function createPlayerBattleTeam({
       },
       basicAttackId: character.basicAttackId,
       activeSkillId: character.activeSkillId,
-      passiveAbilityIds: [character.passiveAbilityId],
+      activeSkillLevel: character.activeSkillProgress.level,
+      activeSkillBranch: character.activeSkillProgress.branch,
+      passiveAbilities: [{
+        id: character.passiveAbilityId,
+        level: character.passiveAbilityProgress.level,
+      }],
     }]
   })
 }
@@ -147,7 +161,13 @@ export function createEnemyBattleTeam({
       },
       basicAttackId: monster.basicAttackId,
       activeSkillId: monster.activeSkillId,
-      passiveAbilityIds: [...monster.passiveAbilityIds],
+      activeSkillLevel: monster.activeSkillLevel,
+      activeSkillBranch: monster.activeSkillBranch,
+      passiveAbilities: monster.passiveAbilities.map(
+        (passiveAbility) => ({
+          ...passiveAbility,
+        }),
+      ),
     }
   })
 }

@@ -5,12 +5,9 @@ import {
   getActiveSkillConfig,
 } from './combatConfigLookup.ts'
 import {
-  getActiveSkillCooldownMultiplier,
-} from './combatPassives.ts'
-import {
-  advanceControlEffects,
-  hasControlEffect,
-} from './controlEffects.ts'
+  getStatusAttributeMultiplier,
+  getStatusStackCount,
+} from '../statuses/statusQueries.ts'
 import type {
   CombatantState,
 } from './combatTypes.ts'
@@ -20,16 +17,18 @@ function shouldPauseActiveSkill(
 ): boolean {
   const activeSkill = getActiveSkillConfig(combatant)
 
-  return combatant.controls.some(
-    (control) =>
-      activeSkill.controlAccumulation[control.type]
-      === 'reset_and_pause',
+  return combatant.statuses.some(
+    ({ payload }) =>
+      payload.type === 'control'
+      && activeSkill.controlAccumulation[payload.controlType]
+        === 'reset_and_pause',
   )
 }
 
 export function advanceCombatantTimers(
   combatant: CombatantState,
   battleConfig: BattleConfig,
+  controlEnded = false,
 ): CombatantState {
   if (!combatant.isAlive) {
     return combatant.currentAction === null
@@ -40,23 +39,25 @@ export function advanceCombatantTimers(
         }
   }
 
-  const hadControl = hasControlEffect(combatant.controls)
-  const controls = advanceControlEffects(
-    combatant.controls,
-    battleConfig.fixedStepSeconds,
-  )
-  const controlEnded =
-    hadControl && !hasControlEffect(controls)
-  const withAdvancedControls = {
-    ...combatant,
-    controls,
-  }
   const activeSkill = getActiveSkillConfig(combatant)
   const activeSkillCooldownSeconds =
-    activeSkill.cooldownSeconds
-    * getActiveSkillCooldownMultiplier(combatant)
+    Math.max(
+      Number.EPSILON,
+      activeSkill.cooldownSeconds
+      + (
+        activeSkill.cooldownStatusModifier
+          ? getStatusStackCount(
+              combatant.statuses,
+              activeSkill.cooldownStatusModifier.statusId,
+            )
+            * activeSkill.cooldownStatusModifier.secondsPerStack
+          : 0
+      ),
+    )
+    * combatant.passiveCombatProfile
+      .activeSkillCooldownMultiplier
   const activeSkillProgress = shouldPauseActiveSkill(
-    withAdvancedControls,
+    combatant,
   )
     ? combatant.activeSkillProgress
     : (() => {
@@ -72,10 +73,14 @@ export function advanceCombatantTimers(
   const nextBasicAttackProgress =
     combatant.basicAttackProgress
     + combatant.stats.attacksPerSecond
+      * getStatusAttributeMultiplier(
+        combatant.statuses,
+        'attacks_per_second',
+      )
       * battleConfig.fixedStepSeconds
 
   return {
-    ...withAdvancedControls,
+    ...combatant,
     basicAttackProgress:
       nextBasicAttackProgress >= 1 - Number.EPSILON
         ? 1
@@ -104,29 +109,20 @@ export function advanceCombatantTimers(
 
 export function advanceSettlementCombatantEffects(
   combatant: CombatantState,
-  battleConfig: BattleConfig,
 ): CombatantState {
   if (!combatant.isAlive) {
-    if (
-      combatant.currentAction === null
-      && combatant.controls.length === 0
-    ) {
+    if (combatant.currentAction === null) {
       return combatant
     }
 
     return {
       ...combatant,
-      controls: [],
       currentAction: null,
     }
   }
 
   return {
     ...combatant,
-    controls: advanceControlEffects(
-      combatant.controls,
-      battleConfig.fixedStepSeconds,
-    ),
     currentAction: null,
   }
 }

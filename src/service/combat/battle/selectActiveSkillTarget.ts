@@ -1,5 +1,5 @@
 import type {
-  ActiveSkillConfig,
+  ResolvedActiveSkillConfig,
 } from '../../../configs/combat/activeSkills.ts'
 import type {
   BattleConfig,
@@ -20,6 +20,7 @@ import {
 function selectLowestHealthAlly(
   source: CombatantState,
   combatants: readonly CombatantState[],
+  maximumTargetHealthRatio: number | undefined,
 ): CombatantState | null {
   let selected: CombatantState | null = null
 
@@ -28,6 +29,11 @@ function selectLowestHealthAlly(
       candidate.teamId !== source.teamId
       || !candidate.isAlive
       || candidate.currentHealth >= candidate.stats.health
+      || (
+        maximumTargetHealthRatio !== undefined
+        && candidate.currentHealth / candidate.stats.health
+          >= maximumTargetHealthRatio
+      )
     ) {
       continue
     }
@@ -54,12 +60,168 @@ function selectLowestHealthAlly(
   return selected
 }
 
+function getMaximumCastDistance(
+  skill: ResolvedActiveSkillConfig,
+  battleConfig: BattleConfig,
+): number {
+  return (
+    battleConfig.battlefieldMaximumX
+    - battleConfig.battlefieldMinimumX
+  ) * skill.targeting.castRangeRatio
+}
+
+function selectEnemyNearestLowestHealthAlly(
+  source: CombatantState,
+  combatants: readonly CombatantState[],
+  skill: ResolvedActiveSkillConfig,
+  battleConfig: BattleConfig,
+): CombatantState | null {
+  const otherAllies = combatants.filter(
+    (candidate) =>
+      candidate.isAlive
+      && candidate.teamId === source.teamId
+      && candidate.instanceId !== source.instanceId,
+  )
+  const protectedAlly = (
+    otherAllies.length > 0 ? otherAllies : [source]
+  ).sort(
+    (first, second) =>
+      first.currentHealth / first.stats.health
+      - second.currentHealth / second.stats.health
+      || first.instanceId.localeCompare(second.instanceId),
+  )[0]
+
+  if (!protectedAlly) {
+    return null
+  }
+
+  const maximumDistance = getMaximumCastDistance(
+    skill,
+    battleConfig,
+  )
+
+  return combatants
+    .filter(
+      (candidate) =>
+        candidate.isAlive
+        && candidate.teamId !== source.teamId
+        && getDistanceBetweenCombatantEdges(
+          source,
+          candidate,
+        ) <= maximumDistance,
+    )
+    .sort(
+      (first, second) =>
+        getDistanceBetweenCombatantEdges(
+          protectedAlly,
+          first,
+        )
+        - getDistanceBetweenCombatantEdges(
+          protectedAlly,
+          second,
+        )
+        || first.instanceId.localeCompare(second.instanceId),
+    )[0] ?? null
+}
+
+function selectMostEnemiesInPath(
+  source: CombatantState,
+  combatants: readonly CombatantState[],
+  skill: ResolvedActiveSkillConfig,
+  battleConfig: BattleConfig,
+): CombatantState | null {
+  const maximumDistance = getMaximumCastDistance(
+    skill,
+    battleConfig,
+  )
+  const enemies = combatants.filter(
+    (candidate) =>
+      candidate.isAlive
+      && candidate.teamId !== source.teamId
+      && getDistanceBetweenCombatantEdges(
+        source,
+        candidate,
+      ) <= maximumDistance,
+  )
+  const countPathEnemies = (target: CombatantState) =>
+    enemies.filter(
+      (candidate) =>
+        candidate.instanceId !== target.instanceId
+        && candidate.positionX
+          > Math.min(source.positionX, target.positionX)
+        && candidate.positionX
+          < Math.max(source.positionX, target.positionX),
+    ).length
+  const maximumPathCount = Math.max(
+    0,
+    ...enemies.map(countPathEnemies),
+  )
+
+  if (maximumPathCount === 0) {
+    return [...enemies].sort(
+      (first, second) =>
+        getDistanceBetweenCombatantEdges(source, first)
+        - getDistanceBetweenCombatantEdges(source, second)
+        || first.instanceId.localeCompare(second.instanceId),
+    )[0] ?? null
+  }
+
+  return [...enemies].sort((first, second) => {
+    const firstCount = countPathEnemies(first)
+    const secondCount = countPathEnemies(second)
+
+    return secondCount - firstCount
+      || getDistanceBetweenCombatantEdges(source, second)
+        - getDistanceBetweenCombatantEdges(source, first)
+      || first.instanceId.localeCompare(second.instanceId)
+  })[0] ?? null
+}
+
+function selectMostEnemiesInArea(
+  source: CombatantState,
+  combatants: readonly CombatantState[],
+  skill: ResolvedActiveSkillConfig,
+  battleConfig: BattleConfig,
+): CombatantState | null {
+  const maximumDistance = getMaximumCastDistance(
+    skill,
+    battleConfig,
+  )
+  const radius = skill.targeting.areaTargetRadius ?? 0
+  const enemies = combatants.filter(
+    (candidate) =>
+      candidate.isAlive
+      && candidate.teamId !== source.teamId,
+  )
+  const candidates = enemies.filter(
+    (candidate) =>
+      getDistanceBetweenCombatantEdges(source, candidate)
+      <= maximumDistance,
+  )
+
+  return [...candidates].sort((first, second) => {
+    const countNearby = (center: CombatantState) =>
+      enemies.filter(
+        (candidate) =>
+          Math.abs(
+            candidate.positionX - center.positionX,
+          ) <= radius,
+      ).length
+
+    return countNearby(second) - countNearby(first)
+      || getDistanceBetweenCombatantEdges(source, first)
+        - getDistanceBetweenCombatantEdges(source, second)
+      || first.instanceId.localeCompare(second.instanceId)
+  })[0] ?? null
+}
+
 export function selectActiveSkillTarget(
   source: CombatantState,
   combatants: readonly CombatantState[],
-  skill: ActiveSkillConfig,
+  skill: ResolvedActiveSkillConfig,
+  battleConfig: BattleConfig,
 ): CombatantState | null {
-  switch (skill.targetPriority) {
+  switch (skill.targeting.priority) {
     case TARGET_PRIORITIES.nearestEnemy:
       return selectCombatTarget(
         {
@@ -67,20 +229,45 @@ export function selectActiveSkillTarget(
           targetId: source.persistentSkillTargetId,
         },
         combatants,
-        skill.targetPriority,
-        skill.targetLockStrategy,
+        skill.targeting.priority,
+        skill.targeting.lockStrategy,
       )
     case TARGET_PRIORITIES.lowestHealthAlly:
-      return selectLowestHealthAlly(source, combatants)
+      return selectLowestHealthAlly(
+        source,
+        combatants,
+        skill.targeting.maximumTargetHealthRatio,
+      )
     case TARGET_PRIORITIES.self:
       return source.isAlive ? source : null
+    case TARGET_PRIORITIES.enemyNearestLowestHealthAlly:
+      return selectEnemyNearestLowestHealthAlly(
+        source,
+        combatants,
+        skill,
+        battleConfig,
+      )
+    case TARGET_PRIORITIES.mostEnemiesInPath:
+      return selectMostEnemiesInPath(
+        source,
+        combatants,
+        skill,
+        battleConfig,
+      )
+    case TARGET_PRIORITIES.mostEnemiesInArea:
+      return selectMostEnemiesInArea(
+        source,
+        combatants,
+        skill,
+        battleConfig,
+      )
   }
 }
 
 export function isTargetInActiveSkillRange(
   source: CombatantState,
   target: CombatantState,
-  skill: ActiveSkillConfig,
+  skill: ResolvedActiveSkillConfig,
   battleConfig: BattleConfig,
 ): boolean {
   if (source.instanceId === target.instanceId) {
@@ -92,5 +279,5 @@ export function isTargetInActiveSkillRange(
     - battleConfig.battlefieldMinimumX
 
   return getDistanceBetweenCombatantEdges(source, target)
-    <= battlefieldWidth * skill.castRangeRatio
+    <= battlefieldWidth * skill.targeting.castRangeRatio
 }

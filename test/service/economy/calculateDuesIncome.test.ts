@@ -66,6 +66,7 @@ function createRosterCharacter(
     activeSkillProgress: {
       level: 1,
       experience: 0,
+      branch: null,
     },
     passiveAbilityId: passiveAbility.id,
     passiveAbilityProgress: {

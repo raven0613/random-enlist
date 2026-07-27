@@ -22,12 +22,24 @@ export class ProjectileView {
       context: PROJECTILE_CONTEXT,
       label: `projectile-${projectile.id}`,
     })
-    this.graphic.tint =
-      projectile.payload.type === 'area_damage'
-        ? 0xff714b
-        : projectile.payload.type === 'damage_and_knockback'
-          ? 0x91d7ff
-          : 0xffe08a
+    const activeSkillEffects =
+      projectile.payload.type === 'active_skill'
+        ? projectile.payload.resolvedSkill.effects
+        : []
+    const hasAreaDamage = activeSkillEffects.some(
+      (effect) =>
+        effect.type === 'damage'
+        && effect.target.type === 'nearby_enemies',
+    )
+    const hasForcedDisplacement = activeSkillEffects.some(
+      ({ type }) => type === 'forced_displacement',
+    )
+
+    this.graphic.tint = hasAreaDamage
+      ? 0xff714b
+      : hasForcedDisplacement
+        ? 0x91d7ff
+        : 0xffe08a
   }
 
   public sync(positionX: number, positionY: number): void {

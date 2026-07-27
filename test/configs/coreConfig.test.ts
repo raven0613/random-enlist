@@ -11,7 +11,11 @@ import {
 } from '../../src/configs/combat/battleConfig.ts'
 import {
   PASSIVE_ABILITIES,
+  PASSIVE_ABILITY_DEFINITIONS,
 } from '../../src/configs/combat/passiveAbilities.ts'
+import {
+  TARGET_PRIORITIES,
+} from '../../src/configs/combat/targeting.ts'
 import {
   FORMATION_CONFIG,
 } from '../../src/configs/combat/formationConfig.ts'
@@ -45,6 +49,9 @@ import {
 import {
   FUSION_CONFIG,
 } from '../../src/configs/fusion/fusionConfig.ts'
+import {
+  validatePassiveAbilityDefinitions,
+} from '../../src/service/combat/passives/validatePassiveAbilityDefinitions.ts'
 
 interface IdentifiableConfig {
   readonly id: string
@@ -123,6 +130,38 @@ test('provides non-empty character content pools with valid identifiers', () => 
   assertUniqueIdentifiers(PASSIVE_ABILITIES, 'Passive ability')
 })
 
+test('makes the two distinct melee active skills available to character generation', () => {
+  const exposeThrust = ACTIVE_SKILLS.find(
+    ({ id }) => id === 'expose_thrust',
+  )
+  const whirlwindSlash = ACTIVE_SKILLS.find(
+    ({ id }) => id === 'whirlwind_slash',
+  )
+
+  assert.ok(exposeThrust)
+  assert.ok(whirlwindSlash)
+  assert.ok(CHARACTER_GENERATION_CONFIG.activeSkills.includes(exposeThrust))
+  assert.ok(
+    CHARACTER_GENERATION_CONFIG.activeSkills.includes(whirlwindSlash),
+  )
+  assert.ok(
+    exposeThrust.base.effects.some(
+      ({ type }) => type === 'damage',
+    ),
+  )
+  assert.ok(
+    whirlwindSlash.base.effects.some(
+      (effect) =>
+        effect.type === 'damage'
+        && effect.target.type === 'nearby_enemies',
+    ),
+  )
+  assert.ok(
+    exposeThrust.base.targeting.castRangeRatio
+    < whirlwindSlash.base.targeting.castRangeRatio,
+  )
+})
+
 test('provides reachable stat ranges with positive steps', () => {
   for (const [statName, range] of Object.entries(CHARACTER_STAT_RANGES)) {
     assert.ok(Number.isFinite(range.min), `${statName}.min must be finite`)
@@ -158,11 +197,9 @@ test('provides valid tunable values for professions and combat content', () => {
     assertPositiveFiniteNumbers(basicAttack, basicAttack.id)
   }
 
-  const activeSkillTargetPriorities = new Set([
-    'nearest_enemy',
-    'lowest_health_ally',
-    'self',
-  ])
+  const activeSkillTargetPriorities = new Set(
+    Object.values(TARGET_PRIORITIES),
+  )
   const controlAccumulationModes = new Set([
     'continue',
     'reset_and_pause',
@@ -171,30 +208,40 @@ test('provides valid tunable values for professions and combat content', () => {
   for (const activeSkill of ACTIVE_SKILLS) {
     assert.ok(activeSkill.displayName.length > 0)
     assert.ok(activeSkill.iconId.length > 0)
-    assert.ok(activeSkill.castRangeRatio > 0)
-    assert.ok(activeSkill.castRangeRatio <= 1)
+    assert.ok(activeSkill.base.targeting.castRangeRatio > 0)
+    assert.ok(activeSkill.base.targeting.castRangeRatio <= 1)
     assert.ok(
-      activeSkillTargetPriorities.has(activeSkill.targetPriority),
+      activeSkillTargetPriorities.has(
+        activeSkill.base.targeting.priority,
+      ),
     )
-    assert.equal(activeSkill.targetLockStrategy, 'per_action')
+    assert.equal(
+      activeSkill.base.targeting.lockStrategy,
+      'per_action',
+    )
     assert.ok(
       controlAccumulationModes.has(
-        activeSkill.controlAccumulation.stun,
+        activeSkill.base.controlAccumulation.stun,
       ),
     )
     assert.ok(
       controlAccumulationModes.has(
-        activeSkill.controlAccumulation.sleep,
+        activeSkill.base.controlAccumulation.sleep,
       ),
     )
-    assertPositiveFiniteNumbers(activeSkill, activeSkill.id)
+    assertPositiveFiniteNumbers(activeSkill.base, activeSkill.id)
   }
 
-  for (const passiveAbility of PASSIVE_ABILITIES) {
+  for (const passiveAbility of PASSIVE_ABILITY_DEFINITIONS) {
     assert.ok(passiveAbility.displayName.length > 0)
     assert.ok(passiveAbility.iconId.length > 0)
-    assertPositiveFiniteNumbers(passiveAbility, passiveAbility.id)
   }
+
+  assert.doesNotThrow(() =>
+    validatePassiveAbilityDefinitions(
+      PASSIVE_ABILITY_DEFINITIONS,
+    )
+  )
 })
 
 test('provides a playable initial recruitment configuration', () => {
@@ -367,7 +414,7 @@ test('connects monster and encounter ids to existing combat config', () => {
   const basicAttackIds = new Set(BASIC_ATTACKS.map(({ id }) => id))
   const activeSkillIds = new Set(ACTIVE_SKILLS.map(({ id }) => id))
   const passiveAbilityIds = new Set(
-    PASSIVE_ABILITIES.map(({ id }) => id),
+    PASSIVE_ABILITY_DEFINITIONS.map(({ id }) => id),
   )
   const monsterIds = new Set(MONSTERS.map(({ id }) => id))
 
@@ -378,9 +425,13 @@ test('connects monster and encounter ids to existing combat config', () => {
     assert.ok(basicAttackIds.has(monster.basicAttackId))
     assert.ok(activeSkillIds.has(monster.activeSkillId))
     assert.ok(
-      monster.passiveAbilityIds.every(
-        (passiveAbilityId) =>
-          passiveAbilityIds.has(passiveAbilityId),
+      monster.passiveAbilities.every(
+        ({ id, level }) =>
+          passiveAbilityIds.has(id)
+          && Number.isInteger(level)
+          && level >= 1
+          && level <= FUSION_CONFIG
+            .passiveAbilityProgression.maximumLevel,
       ),
     )
   }

@@ -3,6 +3,9 @@ import test from 'node:test'
 import {
   ACTIVE_SKILLS,
 } from '../../../src/configs/combat/activeSkills.ts'
+import type {
+  ActiveSkillId,
+} from '../../../src/configs/combat/activeSkills.ts'
 import {
   BATTLE_CONFIG,
 } from '../../../src/configs/combat/battleConfig.ts'
@@ -13,13 +16,27 @@ import {
   createBattleSetup,
   createCombatantSetup,
 } from './battleTestFixtures.ts'
+import {
+  resolveActiveSkillConfig,
+} from '../../../src/service/combat/skills/resolveActiveSkillConfig.ts'
 
-function getSkill(skillId: 'shield_bash' | 'emergency_heal') {
-  const skill = ACTIVE_SKILLS.find(({ id }) => id === skillId)
+function getSkill<SkillId extends ActiveSkillId>(
+  skillId: SkillId,
+) {
+  const skillDefinition = ACTIVE_SKILLS.find(
+    ({ id }) => id === skillId,
+  )
 
-  assert.ok(skill)
+  assert.ok(skillDefinition)
 
-  return skill
+  return {
+    ...resolveActiveSkillConfig({
+      branch: null,
+      level: 1,
+      skillId: skillDefinition.id,
+    }),
+    id: skillId,
+  }
 }
 
 test('living combatants fill their active skill gauge and cast before a ready basic attack', () => {

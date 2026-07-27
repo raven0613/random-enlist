@@ -74,6 +74,18 @@ export function FusionPreview({
     style: 'percent',
     maximumFractionDigits: 2,
   })
+  const currentActiveSkillBranch =
+    preview.targetSkillType === 'active'
+      ? preview.mainCharacter.activeSkillProgress.branch
+      : null
+  const willRequireActiveSkillBranch =
+    preview.targetSkillType === 'active'
+    && preview.projectedSkillProgress.level >= 5
+    && currentActiveSkillBranch === null
+  const acceptingNewActiveSkillWouldRequireBranch =
+    preview.targetSkillType === 'active'
+    && preview.projectedSkillProgress.level >= 5
+    && currentActiveSkillBranch !== null
 
   return (
     <aside className="fusion-preview">
@@ -123,6 +135,9 @@ export function FusionPreview({
             preview.maximumSkillLevel,
             preview.currentExperienceRequiredForNextLevel,
           )}
+          {currentActiveSkillBranch
+            ? ` · 分支 ${currentActiveSkillBranch}`
+            : ''}
         </span>
         <b aria-hidden="true">↓</b>
         <span>
@@ -155,7 +170,11 @@ export function FusionPreview({
       </ul>
 
       <p className="fusion-preview__warning">
-        確認後不可取消。若發現新技能，需完成二選一才會結算。
+        {willRequireActiveSkillBranch
+          ? '這次會到達主動技能 Lv5；確認後必須完成 A／B／C 分支選擇，材料才會結算。'
+          : acceptingNewActiveSkillWouldRequireBranch
+            ? '若發現並接受 Lv5 以上的新主動技能，新技能不繼承原分支，需再完成 A／B／C 選擇。'
+          : '確認後不可取消。若發現新技能，需完成二選一才會結算。'}
       </p>
       <p className="fusion-preview__message" aria-live="polite">
         {interactionMessage}

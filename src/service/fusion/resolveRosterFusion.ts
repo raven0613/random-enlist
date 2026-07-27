@@ -1,4 +1,7 @@
 import type {
+  ActiveSkillBranch,
+} from '../../configs/combat/activeSkills.ts'
+import type {
   ActiveSkillConfig,
 } from '../../configs/combat/activeSkills.ts'
 import type {
@@ -12,6 +15,9 @@ import type {
   RosterCharacter,
 } from '../character/characterTypes.ts'
 import {
+  requiresActiveSkillBranch,
+} from '../character/activeSkillBranch.ts'
+import {
   createRosterFusionPreview,
 } from './createRosterFusionPreview.ts'
 import type {
@@ -20,7 +26,9 @@ import type {
   FusionNewSkillChoice,
   FusionCandidateBatch,
   FusionProfessionConfig,
+  PendingRosterFusionBranchResult,
   PendingRosterFusionResult,
+  ResolvePendingRosterFusionBranchResult,
   ResolvePendingRosterFusionResult,
   RosterFusionPreview,
   RosterFusionSelection,
@@ -42,6 +50,13 @@ interface ResolvePendingRosterFusionOptions {
   readonly candidateBatch: FusionCandidateBatch
   readonly choice: FusionNewSkillChoice
   readonly pendingResult: PendingRosterFusionResult
+  readonly roster: readonly RosterCharacter[]
+}
+
+interface ResolvePendingRosterFusionBranchOptions {
+  readonly branch: ActiveSkillBranch
+  readonly candidateBatch: FusionCandidateBatch
+  readonly pendingResult: PendingRosterFusionBranchResult
   readonly roster: readonly RosterCharacter[]
 }
 
@@ -119,7 +134,10 @@ function applySettledFusionExperience(
   const settledCharacter = preview.targetSkillType === 'active'
     ? {
         ...character,
-        activeSkillProgress: preview.projectedSkillProgress,
+        activeSkillProgress: {
+          ...preview.projectedSkillProgress,
+          branch: character.activeSkillProgress.branch,
+        },
       }
     : {
         ...character,
@@ -187,6 +205,27 @@ export function confirmRosterFusion({
   )
 
   if (discoveryRoll >= preview.newSkillDiscoveryChance) {
+    const settledMainCharacter = applySettledFusionExperience(
+      preview.mainCharacter,
+      preview,
+    )
+
+    if (
+      requiresActiveSkillBranch(
+        settledMainCharacter.activeSkillProgress,
+      )
+    ) {
+      return {
+        ok: true,
+        status: 'awaiting_active_skill_branch_choice',
+        pendingResult: {
+          preview,
+          settledMainCharacter,
+        },
+        roster,
+      }
+    }
+
     return {
       ok: true,
       status: 'completed',
@@ -220,6 +259,78 @@ export function confirmRosterFusion({
   }
 }
 
+function validatePendingFusionReferences(
+  candidateBatch: FusionCandidateBatch,
+  preview: RosterFusionPreview,
+  roster: readonly RosterCharacter[],
+):
+  | {
+      readonly ok: true
+    }
+  | {
+      readonly ok: false
+      readonly reason:
+        | 'main_character_not_found'
+        | 'material_not_found'
+        | 'candidate_batch_not_found'
+        | 'candidate_not_found'
+    } {
+  const mainCharacterExists = roster.some(
+    ({ id }) => id === preview.mainCharacter.id,
+  )
+
+  if (!mainCharacterExists) {
+    return {
+      ok: false,
+      reason: 'main_character_not_found',
+    }
+  }
+
+  const availableCharacterIds = new Set(
+    roster.map(({ id }) => id),
+  )
+  const materialExists =
+    preview.selection.rosterMaterialCharacterIds.every(
+      (materialCharacterId) =>
+        availableCharacterIds.has(materialCharacterId),
+    )
+
+  if (!materialExists) {
+    return {
+      ok: false,
+      reason: 'material_not_found',
+    }
+  }
+
+  const candidateMaterialId = preview.selection.candidateMaterialId
+
+  if (candidateMaterialId === null) {
+    return {
+      ok: true,
+    }
+  }
+
+  if (!candidateBatch) {
+    return {
+      ok: false,
+      reason: 'candidate_batch_not_found',
+    }
+  }
+
+  const candidateExists = candidateBatch.candidates.some(
+    ({ id }) => id === candidateMaterialId,
+  )
+
+  return candidateExists
+    ? {
+        ok: true,
+      }
+    : {
+        ok: false,
+        reason: 'candidate_not_found',
+      }
+}
+
 function acceptNewSkill(
   character: RosterCharacter,
   pendingResult: PendingRosterFusionResult,
@@ -238,6 +349,7 @@ function acceptNewSkill(
       activeSkillProgress: {
         level: settledLevel,
         experience: 0,
+        branch: null,
       },
       lifetimeFusionExperienceReceived:
         settledLifetimeFusionExperienceReceived,
@@ -262,58 +374,46 @@ export function resolvePendingRosterFusion({
   pendingResult,
   roster,
 }: ResolvePendingRosterFusionOptions): ResolvePendingRosterFusionResult {
-  const mainCharacterExists = roster.some(
-    ({ id }) => id === pendingResult.preview.mainCharacter.id,
+  const validationResult = validatePendingFusionReferences(
+    candidateBatch,
+    pendingResult.preview,
+    roster,
   )
 
-  if (!mainCharacterExists) {
-    return {
-      ok: false,
-      reason: 'main_character_not_found',
-    }
+  if (!validationResult.ok) {
+    return validationResult
   }
 
-  const availableCharacterIds = new Set(
-    roster.map(({ id }) => id),
-  )
-  const materialExists =
-    pendingResult.preview.selection.rosterMaterialCharacterIds.every(
-      (materialCharacterId) =>
-        availableCharacterIds.has(materialCharacterId),
-    )
+  const settledMainCharacter =
+    choice === 'keep_original'
+      ? applySettledFusionExperience(
+          pendingResult.preview.mainCharacter,
+          pendingResult.preview,
+        )
+      : acceptNewSkill(
+          pendingResult.preview.mainCharacter,
+          pendingResult,
+        )
 
-  if (!materialExists) {
+  if (
+    requiresActiveSkillBranch(
+      settledMainCharacter.activeSkillProgress,
+    )
+  ) {
     return {
-      ok: false,
-      reason: 'material_not_found',
-    }
-  }
-
-  const candidateMaterialId =
-    pendingResult.preview.selection.candidateMaterialId
-
-  if (candidateMaterialId !== null) {
-    if (!candidateBatch) {
-      return {
-        ok: false,
-        reason: 'candidate_batch_not_found',
-      }
-    }
-
-    const candidateExists = candidateBatch.candidates.some(
-      ({ id }) => id === candidateMaterialId,
-    )
-
-    if (!candidateExists) {
-      return {
-        ok: false,
-        reason: 'candidate_not_found',
-      }
+      ok: true,
+      status: 'awaiting_active_skill_branch_choice',
+      pendingResult: {
+        preview: pendingResult.preview,
+        settledMainCharacter,
+      },
+      roster,
     }
   }
 
   return {
     ok: true,
+    status: 'completed',
     roster: removeMaterialsAndUpdateMain(
       roster,
       pendingResult.preview,
@@ -324,6 +424,50 @@ export function resolvePendingRosterFusion({
               pendingResult.preview,
             )
         : (character) => acceptNewSkill(character, pendingResult),
+    ),
+  }
+}
+
+export function resolvePendingRosterFusionBranch({
+  branch,
+  candidateBatch,
+  pendingResult,
+  roster,
+}: ResolvePendingRosterFusionBranchOptions):
+  ResolvePendingRosterFusionBranchResult {
+  const validationResult = validatePendingFusionReferences(
+    candidateBatch,
+    pendingResult.preview,
+    roster,
+  )
+
+  if (!validationResult.ok) {
+    return validationResult
+  }
+
+  return {
+    ok: true,
+    roster: removeMaterialsAndUpdateMain(
+      roster,
+      pendingResult.preview,
+      (character) => ({
+        ...character,
+        activeSkillId:
+          pendingResult.settledMainCharacter.activeSkillId,
+        activeSkillProgress: {
+          ...pendingResult.settledMainCharacter
+            .activeSkillProgress,
+          branch,
+        },
+        passiveAbilityId:
+          pendingResult.settledMainCharacter.passiveAbilityId,
+        passiveAbilityProgress:
+          pendingResult.settledMainCharacter
+            .passiveAbilityProgress,
+        lifetimeFusionExperienceReceived:
+          pendingResult.settledMainCharacter
+            .lifetimeFusionExperienceReceived,
+      }),
     ),
   }
 }

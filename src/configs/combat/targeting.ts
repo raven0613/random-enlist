@@ -2,6 +2,10 @@ export const TARGET_PRIORITIES = {
   nearestEnemy: 'nearest_enemy',
   lowestHealthAlly: 'lowest_health_ally',
   self: 'self',
+  enemyNearestLowestHealthAlly:
+    'enemy_nearest_lowest_health_ally',
+  mostEnemiesInPath: 'most_enemies_in_path',
+  mostEnemiesInArea: 'most_enemies_in_area',
 } as const
 
 export type TargetPriority =

@@ -1,11 +1,12 @@
 import type {
+  ActiveSkillBranch,
   ActiveSkillId,
 } from './activeSkills.ts'
 import type {
   BasicAttackId,
 } from './basicAttacks.ts'
 import type {
-  PassiveAbilityId,
+  PassiveAbilityLoadout,
 } from './passiveAbilities.ts'
 import type {
   CharacterStats,
@@ -18,7 +19,9 @@ export interface MonsterConfig {
   readonly unitWidth: number
   readonly basicAttackId: BasicAttackId
   readonly activeSkillId: ActiveSkillId
-  readonly passiveAbilityIds: readonly PassiveAbilityId[]
+  readonly activeSkillLevel: number
+  readonly activeSkillBranch: ActiveSkillBranch | null
+  readonly passiveAbilities: readonly PassiveAbilityLoadout[]
 }
 
 export const MONSTERS = [
@@ -35,7 +38,9 @@ export const MONSTERS = [
     unitWidth: 4.4,
     basicAttackId: 'slash',
     activeSkillId: 'shield_bash',
-    passiveAbilityIds: [],
+    activeSkillLevel: 1,
+    activeSkillBranch: null,
+    passiveAbilities: [],
   },
   {
     id: 'iron_tusk',
@@ -50,7 +55,12 @@ export const MONSTERS = [
     unitWidth: 7,
     basicAttackId: 'heavy_hammer',
     activeSkillId: 'shield_bash',
-    passiveAbilityIds: ['robust_physique'],
+    activeSkillLevel: 1,
+    activeSkillBranch: null,
+    passiveAbilities: [{
+      id: 'robust_physique',
+      level: 1,
+    }],
   },
   {
     id: 'ruin_archer',
@@ -65,7 +75,12 @@ export const MONSTERS = [
     unitWidth: 4,
     basicAttackId: 'piercing_shot',
     activeSkillId: 'gale_arrow',
-    passiveAbilityIds: ['light_step'],
+    activeSkillLevel: 1,
+    activeSkillBranch: null,
+    passiveAbilities: [{
+      id: 'light_step',
+      level: 1,
+    }],
   },
   {
     id: 'ember_shaman',
@@ -80,7 +95,12 @@ export const MONSTERS = [
     unitWidth: 4.6,
     basicAttackId: 'magic_bolt',
     activeSkillId: 'explosive_fireball',
-    passiveAbilityIds: ['calm_focus'],
+    activeSkillLevel: 1,
+    activeSkillBranch: null,
+    passiveAbilities: [{
+      id: 'calm_focus',
+      level: 1,
+    }],
   },
 ] as const satisfies readonly MonsterConfig[]
 
