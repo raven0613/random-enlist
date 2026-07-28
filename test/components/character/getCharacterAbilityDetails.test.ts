@@ -21,6 +21,11 @@ import {
   getCharacterAbilityDetails,
 } from '../../../src/components/character/getCharacterAbilityDetails.ts'
 import {
+  INITIAL_ABILITY_TOOLTIP_STATE,
+  isAbilityTooltipVisible,
+  reduceAbilityTooltipState,
+} from '../../../src/components/character/abilityTooltipState.ts'
+import {
   resolveActiveSkillConfig,
 } from '../../../src/service/combat/skills/resolveActiveSkillConfig.ts'
 import {
@@ -109,6 +114,77 @@ test('returns the three configured character abilities with shared display text'
     details[2]?.progressText,
     `Lv.1/${FUSION_CONFIG.passiveAbilityProgression.maximumLevel} · 0/${FUSION_CONFIG.passiveAbilityProgression.experienceRequiredByLevel[0]} EXP`,
   )
+})
+
+test('keeps a clicked ability open until the same trigger or an outside action dismisses it', () => {
+  const pinnedState = reduceAbilityTooltipState(
+    INITIAL_ABILITY_TOOLTIP_STATE,
+    {
+      type: 'toggle_pin',
+    },
+  )
+
+  assert.equal(isAbilityTooltipVisible(pinnedState), true)
+
+  const toggledClosedState = reduceAbilityTooltipState(
+    pinnedState,
+    {
+      type: 'toggle_pin',
+    },
+  )
+
+  assert.equal(
+    isAbilityTooltipVisible(toggledClosedState),
+    false,
+  )
+
+  const focusedState = reduceAbilityTooltipState(
+    INITIAL_ABILITY_TOOLTIP_STATE,
+    {
+      type: 'focus',
+    },
+  )
+  const dismissedState = reduceAbilityTooltipState(
+    focusedState,
+    {
+      type: 'dismiss',
+    },
+  )
+
+  assert.equal(isAbilityTooltipVisible(focusedState), true)
+  assert.equal(isAbilityTooltipVisible(dismissedState), false)
+})
+
+test('shows tooltip transiently for hover and focus after leaving a dismissed trigger', () => {
+  const hoveredState = reduceAbilityTooltipState(
+    INITIAL_ABILITY_TOOLTIP_STATE,
+    {
+      type: 'pointer_enter',
+    },
+  )
+  const dismissedState = reduceAbilityTooltipState(
+    hoveredState,
+    {
+      type: 'dismiss',
+    },
+  )
+  const leftState = reduceAbilityTooltipState(
+    dismissedState,
+    {
+      type: 'pointer_leave',
+    },
+  )
+  const focusedState = reduceAbilityTooltipState(
+    leftState,
+    {
+      type: 'focus',
+    },
+  )
+
+  assert.equal(isAbilityTooltipVisible(hoveredState), true)
+  assert.equal(isAbilityTooltipVisible(dismissedState), false)
+  assert.equal(isAbilityTooltipVisible(leftState), false)
+  assert.equal(isAbilityTooltipVisible(focusedState), true)
 })
 
 test('shows MAX instead of a next-level requirement at the skill cap', () => {

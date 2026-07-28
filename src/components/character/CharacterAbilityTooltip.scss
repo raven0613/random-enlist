@@ -1,0 +1,56 @@
+.character-ability-tooltip {
+  position: relative;
+}
+
+.character-ability-tooltip__content {
+  position: absolute;
+  z-index: 20;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  display: grid;
+  gap: 3px;
+  width: min(240px, 72vw);
+  padding: 10px 11px;
+  visibility: hidden;
+  border: 1px solid var(--color-ink);
+  background: var(--color-paper);
+  box-shadow: 4px 5px 0 rgba(67, 58, 44, 0.2);
+  color: var(--color-ink);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 3px);
+  transition:
+    opacity 100ms ease,
+    transform 100ms ease,
+    visibility 0s linear 100ms;
+
+  span {
+    color: var(--color-accent);
+    font: 800 0.54rem/1.25 var(--font-mono);
+  }
+
+  strong {
+    font: 700 0.78rem/1.25 var(--font-display);
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-ink-soft);
+    font-size: 0.66rem;
+    line-height: 1.4;
+  }
+}
+
+.character-ability-tooltip--visible {
+  z-index: 20;
+
+  .character-ability-tooltip__content {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, 0);
+    transition:
+      opacity 100ms ease,
+      transform 100ms ease;
+  }
+}

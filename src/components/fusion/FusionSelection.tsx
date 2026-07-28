@@ -17,6 +17,7 @@ import {
 } from './FusionCharacterCard.tsx'
 
 interface FusionSelectionProps {
+  readonly assignedCharacterIds: ReadonlySet<string>
   readonly candidates: readonly CandidateCharacter[]
   readonly roster: readonly RosterCharacter[]
   readonly selection: RosterFusionSelection
@@ -43,6 +44,7 @@ function isEverySkillAtMaximumLevel(
 }
 
 export function FusionSelection({
+  assignedCharacterIds,
   candidates,
   roster,
   selection,
@@ -90,6 +92,9 @@ export function FusionSelection({
                 disabled={isDisabled}
                 detail="正式角色 · 合成後保留"
                 inputName="fusion-main-character"
+                isInCurrentFormation={
+                  assignedCharacterIds.has(character.id)
+                }
                 key={character.id}
                 onChange={() =>
                   onMainCharacterChange(character.id)}
@@ -129,6 +134,9 @@ export function FusionSelection({
                 controlType="checkbox"
                 disabled={isMain || isUnavailable}
                 detail="正式角色 · 合成後消失"
+                isInCurrentFormation={
+                  assignedCharacterIds.has(character.id)
+                }
                 key={character.id}
                 onChange={() => onMaterialToggle(character.id)}
                 statusMessage={

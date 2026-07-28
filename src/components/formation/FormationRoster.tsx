@@ -12,13 +12,13 @@ import './FormationRoster.scss'
 interface FormationRosterProps {
   readonly assignedCharacterIds: ReadonlySet<string>
   readonly roster: readonly RosterCharacter[]
-  readonly onAddMember: (characterId: string) => void
+  readonly onToggleMember: (characterId: string) => void
 }
 
 export function FormationRoster({
   assignedCharacterIds,
   roster,
-  onAddMember,
+  onToggleMember,
 }: FormationRosterProps) {
   return (
     <aside
@@ -55,13 +55,17 @@ export function FormationRoster({
                     character.id,
                   )}
               >
-                <RosterMemberCard character={character} />
+                <RosterMemberCard
+                  character={character}
+                  isInCurrentFormation={isAssigned}
+                />
                 <button
                   type="button"
-                  disabled={isAssigned}
-                  onClick={() => onAddMember(character.id)}
+                  onClick={() => onToggleMember(character.id)}
                 >
-                  {isAssigned ? '已在現正編隊' : '加入現正編隊'}
+                  {isAssigned
+                    ? '移出現正編隊'
+                    : '加入現正編隊'}
                 </button>
               </li>
             )

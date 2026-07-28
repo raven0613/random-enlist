@@ -11,53 +11,56 @@ import {
   CHARACTER_STATUS_LABELS,
 } from '../character/characterStatusLabels.ts'
 import {
-  getCharacterAbilityDetails,
-} from '../character/getCharacterAbilityDetails.ts'
+  CharacterAbilityTooltip,
+} from '../character/CharacterAbilityTooltip.tsx'
 import {
   CharacterPortrait,
 } from '../character/CharacterPortrait.tsx'
 import {
   CharacterRarityBadge,
 } from '../character/CharacterRarityBadge.tsx'
+import {
+  getCharacterAbilityDetails,
+} from '../character/getCharacterAbilityDetails.ts'
+import type {
+  CharacterAbilityDetail,
+} from '../character/getCharacterAbilityDetails.ts'
 import './RosterMemberCard.scss'
 
 interface RosterMemberCardProps {
   readonly character: RosterCharacter
+  readonly isInCurrentFormation?: boolean
   readonly onSelectActiveSkillBranch?: (
     characterId: string,
   ) => void
 }
 
+function getCompactAbilityLabel(
+  kind: CharacterAbilityDetail['kind'],
+): string {
+  switch (kind) {
+    case 'basic_attack':
+      return '普攻'
+    case 'active_skill':
+      return '主動'
+    case 'passive_ability':
+      return '被動'
+  }
+}
+
 export function RosterMemberCard({
   character,
+  isInCurrentFormation = false,
   onSelectActiveSkillBranch,
 }: RosterMemberCardProps) {
   const profession = PROFESSIONS.find(
     ({ id }) => id === character.professionId,
   )
   const abilityDetails = getCharacterAbilityDetails(character)
-  const activeSkill = abilityDetails.find(
-    ({ kind }) => kind === 'active_skill',
-  )
-  const passiveAbility = abilityDetails.find(
-    ({ kind }) => kind === 'passive_ability',
-  )
 
   if (!profession) {
     throw new Error(
       `Cannot render roster member: profession config "${character.professionId}" was not found`,
-    )
-  }
-
-  if (!activeSkill) {
-    throw new Error(
-      `Cannot render roster member: active skill detail for "${character.activeSkillId}" was not found`,
-    )
-  }
-
-  if (!passiveAbility) {
-    throw new Error(
-      `Cannot render roster member: passive ability detail for "${character.passiveAbilityId}" was not found`,
     )
   }
 
@@ -75,42 +78,54 @@ export function RosterMemberCard({
         <div className="roster-member-card__classification">
           <span>{profession.displayName}</span>
           <CharacterRarityBadge rarityId={character.rarity} />
+          {isInCurrentFormation ? (
+            <span className="roster-member-card__formation-badge">
+              編隊中
+            </span>
+          ) : null}
         </div>
         <h3>{character.name}</h3>
         <p>{CHARACTER_STATUS_LABELS[character.status]}</p>
+        {requiresActiveSkillBranch(character.activeSkillProgress)
+          && onSelectActiveSkillBranch ? (
+            <button
+              className="roster-member-card__branch-action"
+              type="button"
+              onClick={() =>
+                onSelectActiveSkillBranch(character.id)}
+            >
+              選分支
+            </button>
+          ) : null}
       </div>
 
-      <dl>
-        <div>
+      <div className="roster-member-card__details">
+        <dl>
           <dt>會費</dt>
           <dd>+${profession.baseDuesPerSecond}/秒</dd>
-        </div>
-        <div>
-          <dt>主動技能</dt>
-          <dd>
-            <span>{activeSkill.displayName}</span>
-            <small>{activeSkill.progressText}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>被動能力</dt>
-          <dd>
-            <span>{passiveAbility.displayName}</span>
-            <small>{passiveAbility.progressText}</small>
-          </dd>
-        </div>
-      </dl>
-      {requiresActiveSkillBranch(character.activeSkillProgress)
-        && onSelectActiveSkillBranch ? (
-          <button
-            className="roster-member-card__branch-action"
-            type="button"
-            onClick={() =>
-              onSelectActiveSkillBranch(character.id)}
-          >
-            選擇主動技能分支
-          </button>
-        ) : null}
+        </dl>
+
+        <ul
+          className="roster-member-card__abilities"
+          aria-label={`${character.name}的能力`}
+        >
+          {abilityDetails.map((ability) => (
+            <li key={ability.kind}>
+              <CharacterAbilityTooltip
+                ability={ability}
+                className="roster-member-card__ability-tooltip"
+                triggerClassName="roster-member-card__ability-trigger"
+              >
+                <span>{getCompactAbilityLabel(ability.kind)}</span>
+                <strong>{ability.displayName}</strong>
+                {ability.level === null ? null : (
+                  <small>Lv.{ability.level}</small>
+                )}
+              </CharacterAbilityTooltip>
+            </li>
+          ))}
+        </ul>
+      </div>
     </article>
   )
 }

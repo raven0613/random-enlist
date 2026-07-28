@@ -264,6 +264,75 @@ test('locks formation editing during battle and returns to preparation', () => {
   assert.equal(store.getState().currentFormation, currentFormation)
 })
 
+test('immediately saves a preparation preview position without changing templates', () => {
+  const store = createTestRoundStore()
+  const characterId = 'preview-character'
+  const assignment = assignFormationMember({
+    characterId,
+    config: FORMATION_CONFIG,
+    formation: store.getState().currentFormation,
+  })
+
+  assert.equal(assignment.ok, true)
+
+  if (!assignment.ok) {
+    return
+  }
+
+  assert.equal(
+    store.getState().commitCurrentFormation(assignment.formation).ok,
+    true,
+  )
+  assert.equal(
+    store
+      .getState()
+      .saveCurrentFormationAsTemplate(assignment.formation)
+      .ok,
+    true,
+  )
+  const templatesBeforeMove = store.getState().formationTemplates
+
+  assert.deepEqual(
+    store.getState().moveCurrentFormationMember(
+      characterId,
+      FORMATION_CONFIG.maximumPositionX,
+    ),
+    {
+      ok: true,
+      formation: store.getState().currentFormation,
+    },
+  )
+  assert.equal(
+    store.getState().currentFormation.slots.find(
+      (slot) => slot.characterId === characterId,
+    )?.positionX,
+    FORMATION_CONFIG.maximumPositionX,
+  )
+  assert.equal(
+    store.getState().formationTemplates,
+    templatesBeforeMove,
+  )
+})
+
+test('rejects a preparation preview position update during battle', () => {
+  const store = createTestRoundStore()
+  const currentFormation = store.getState().currentFormation
+
+  store.getState().beginBattle()
+
+  assert.deepEqual(
+    store.getState().moveCurrentFormationMember(
+      'preview-character',
+      FORMATION_CONFIG.maximumPositionX,
+    ),
+    {
+      ok: false,
+      reason: 'formation_locked',
+    },
+  )
+  assert.equal(store.getState().currentFormation, currentFormation)
+})
+
 test('round reset clears formation, templates, and completed battle data', () => {
   const store = createTestRoundStore()
   const roundSequence = store.getState().roundSequence

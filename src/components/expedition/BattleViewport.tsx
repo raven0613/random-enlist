@@ -38,6 +38,9 @@ export function BattleViewport() {
   const battleOutcome = useRoundStore((state) => state.battleOutcome)
   const battleSession = useRoundStore((state) => state.battleSession)
   const beginBattle = useRoundStore((state) => state.beginBattle)
+  const moveCurrentFormationMember = useRoundStore(
+    (state) => state.moveCurrentFormationMember,
+  )
   const finishBattle = useRoundStore((state) => state.finishBattle)
   const returnToBattlePreparation = useRoundStore(
     (state) => state.returnToBattlePreparation,
@@ -119,6 +122,7 @@ export function BattleViewport() {
             <FormationPreview
               formation={currentFormation}
               roster={roster}
+              onMoveMember={moveCurrentFormationMember}
             />
             <div className="battle-viewport__start-panel">
               <span>遭遇</span>

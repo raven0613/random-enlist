@@ -252,10 +252,20 @@
   }
 }
 
+.fusion-character-card__identity
+  > .fusion-character-card__formation-badge {
+  width: fit-content;
+  margin-block: 2px;
+  padding: 2px 4px;
+  border: 1px solid var(--color-success);
+  color: var(--color-success);
+  font: 800 0.48rem/1 var(--font-mono);
+}
+
 .fusion-character-card__abilities {
   justify-content: flex-end;
 
-  .character-ability-icons__item > button {
+  .character-ability-icons__trigger {
     width: 34px;
     min-height: 34px;
     padding: 3px;

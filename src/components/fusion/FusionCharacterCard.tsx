@@ -22,6 +22,7 @@ interface FusionCharacterCardProps {
   readonly disabled?: boolean
   readonly detail: string
   readonly inputName?: string
+  readonly isInCurrentFormation?: boolean
   readonly onChange: () => void
   readonly statusMessage?: string
 }
@@ -33,6 +34,7 @@ export function FusionCharacterCard({
   disabled = false,
   detail,
   inputName,
+  isInCurrentFormation = false,
   onChange,
   statusMessage,
 }: FusionCharacterCardProps) {
@@ -68,6 +70,11 @@ export function FusionCharacterCard({
             <small>{profession.displayName}</small>
             <CharacterRarityBadge rarityId={character.rarity} />
           </span>
+          {isInCurrentFormation ? (
+            <span className="fusion-character-card__formation-badge">
+              編隊中
+            </span>
+          ) : null}
           <strong>{character.name}</strong>
           <span>{detail}</span>
           {statusMessage ? <em>{statusMessage}</em> : null}

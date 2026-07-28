@@ -14,8 +14,8 @@ import {
   getDraggedFormationCharacter,
 } from './formationDragData.ts'
 import {
-  FormationMemberAbilities,
-} from './FormationMemberAbilities.tsx'
+  CharacterAbilityIcons,
+} from '../character/CharacterAbilityIcons.tsx'
 import './CurrentFormationEditor.scss'
 
 interface CurrentFormationEditorProps {
@@ -266,7 +266,7 @@ export function CurrentFormationEditor({
 
               return (
                 <li key={slot.slotId}>
-                  <div>
+                  <div className="current-formation-editor__member-identity">
                     <span aria-hidden="true">
                       {character?.name.slice(0, 1) ?? '!'}
                     </span>
@@ -276,8 +276,9 @@ export function CurrentFormationEditor({
                   </div>
 
                   {character ? (
-                    <FormationMemberAbilities
+                    <CharacterAbilityIcons
                       character={character}
+                      className="current-formation-editor__abilities"
                     />
                   ) : (
                     <span className="current-formation-editor__abilities-missing">

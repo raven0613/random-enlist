@@ -37,8 +37,10 @@
   }
 
   .roster-member-card {
+    width: 100%;
+    max-width: none;
     height: auto;
-    min-height: 112px;
+    min-height: 82px;
   }
 }
 

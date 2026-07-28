@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -10,6 +11,9 @@ import type {
   FusionNewSkillChoice,
   RosterFusionFailureReason,
 } from '../../service/fusion/fusionTypes.ts'
+import {
+  getFormationCharacterIds,
+} from '../../service/combat/formation/formationOperations.ts'
 import {
   getUnavailableFusionCharacterIds,
 } from '../../service/fusion/getUnavailableFusionCharacterIds.ts'
@@ -119,6 +123,12 @@ export function FusionOverlay() {
   )
   const resolveFusionActiveSkillBranch = useRoundStore(
     (state) => state.resolveFusionActiveSkillBranch,
+  )
+  const assignedCharacterIds = useMemo(
+    () => new Set(
+      getFormationCharacterIds(currentFormation),
+    ),
+    [currentFormation],
   )
 
   useEffect(() => {
@@ -261,6 +271,7 @@ export function FusionOverlay() {
         {fusionPhase.status === 'configuring' && previewResult ? (
           <div className="fusion-overlay__body">
             <FusionSelection
+              assignedCharacterIds={assignedCharacterIds}
               candidates={candidates}
               roster={roster}
               selection={fusionPhase.selection}

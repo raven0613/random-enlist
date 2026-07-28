@@ -5,6 +5,12 @@ import type {
   RosterCharacter,
 } from '../../service/character/characterTypes.ts'
 import {
+  removeFormationMembers,
+} from '../../service/combat/formation/formationOperations.ts'
+import type {
+  FormationData,
+} from '../../service/combat/formation/formationTypes.ts'
+import {
   requiresActiveSkillBranch,
 } from '../../service/character/activeSkillBranch.ts'
 import type {
@@ -21,6 +27,7 @@ import {
 } from './getFusionCandidateBatch.ts'
 
 interface ActiveSkillBranchStoreSnapshot {
+  readonly currentFormation: FormationData
   readonly roster: readonly RosterCharacter[]
   readonly fusionPhase: FusionPhase
   readonly recruitmentPhase: RecruitmentPhase
@@ -194,6 +201,11 @@ export function createActiveSkillBranchStoreActions({
       }
 
       set({
+        currentFormation: removeFormationMembers(
+          state.currentFormation,
+          state.fusionPhase.pendingResult.preview.selection
+            .rosterMaterialCharacterIds,
+        ),
         roster: result.roster,
         recruitmentPhase:
           state.fusionPhase.pendingResult.preview.selection

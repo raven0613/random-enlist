@@ -163,30 +163,6 @@
     border: 1px solid var(--color-ink-muted);
     background: var(--color-paper-deep);
 
-    & > div {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      min-width: 0;
-
-      span {
-        display: grid;
-        flex: 0 0 28px;
-        place-items: center;
-        height: 32px;
-        border: 1px solid var(--color-ink);
-        background: var(--color-paper);
-        font: 800 0.75rem/1 var(--font-display);
-      }
-
-      strong {
-        overflow: hidden;
-        font: 700 0.66rem/1.2 var(--font-body);
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-    }
-
     & > button {
       min-height: 28px;
       padding: 4px 7px;
@@ -194,9 +170,43 @@
   }
 }
 
+.current-formation-editor__member-identity {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+
+  span {
+    display: grid;
+    flex: 0 0 28px;
+    place-items: center;
+    height: 32px;
+    border: 1px solid var(--color-ink);
+    background: var(--color-paper);
+    font: 800 0.75rem/1 var(--font-display);
+  }
+
+  strong {
+    overflow: hidden;
+    font: 700 0.66rem/1.2 var(--font-body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .current-formation-editor__abilities-missing {
   color: var(--color-ink-muted);
   font: 700 0.55rem/1.2 var(--font-mono);
+}
+
+.current-formation-editor__abilities {
+  gap: 6px;
+
+  .character-ability-icons__trigger {
+    width: 34px;
+    min-height: 34px;
+    padding: 3px;
+  }
 }
 
 .current-formation-editor__member-heading {

@@ -11,6 +11,7 @@ import {
   removeFormationMember,
   renameFormation,
   saveFormationTemplate,
+  toggleFormationMember,
 } from '../../../../src/service/combat/formation/formationOperations.ts'
 import type {
   FormationData,
@@ -152,6 +153,45 @@ test('moves and removes a member while preserving other slots', () => {
       (slot) => slot.slotId === movedSlot?.slotId,
     )?.positionX,
     targetPositionX,
+  )
+})
+
+test('toggles a member into and back out of the current formation', () => {
+  const initialFormation = createCurrentFormation()
+  const addedResult = toggleFormationMember({
+    characterId: 'character-1',
+    config: FORMATION_CONFIG,
+    formation: initialFormation,
+  })
+
+  assert.equal(addedResult.ok, true)
+
+  if (!addedResult.ok) {
+    return
+  }
+
+  assert.ok(
+    addedResult.formation.slots.some(
+      ({ characterId }) => characterId === 'character-1',
+    ),
+  )
+
+  const removedResult = toggleFormationMember({
+    characterId: 'character-1',
+    config: FORMATION_CONFIG,
+    formation: addedResult.formation,
+  })
+
+  assert.equal(removedResult.ok, true)
+
+  if (!removedResult.ok) {
+    return
+  }
+
+  assert.ok(
+    removedResult.formation.slots.every(
+      ({ characterId }) => characterId !== 'character-1',
+    ),
   )
 })
 

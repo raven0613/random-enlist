@@ -1,7 +1,11 @@
 import {
   useId,
+  useMemo,
   useState,
 } from 'react'
+import {
+  getFormationCharacterIds,
+} from '../../service/combat/formation/formationOperations.ts'
 import {
   useRoundStore,
 } from '../../store/useRoundStore.ts'
@@ -15,6 +19,9 @@ export function RosterPanel() {
   const [isExpanded, setIsExpanded] = useState(false)
   const roster = useRoundStore((state) => state.roster)
   const rosterCapacity = useRoundStore((state) => state.rosterCapacity)
+  const currentFormation = useRoundStore(
+    (state) => state.currentFormation,
+  )
   const openFormationOverlay = useRoundStore(
     (state) => state.openFormationOverlay,
   )
@@ -24,6 +31,12 @@ export function RosterPanel() {
   )
   const battleStatus = useRoundStore(
     (state) => state.battleStatus,
+  )
+  const assignedCharacterIds = useMemo(
+    () => new Set(
+      getFormationCharacterIds(currentFormation),
+    ),
+    [currentFormation],
   )
 
   return (
@@ -90,6 +103,9 @@ export function RosterPanel() {
               <li key={character.id}>
                 <RosterMemberCard
                   character={character}
+                  isInCurrentFormation={
+                    assignedCharacterIds.has(character.id)
+                  }
                   onSelectActiveSkillBranch={
                     openActiveSkillBranchChoice
                   }

@@ -101,6 +101,12 @@ import type {
   BattleSessionStatus,
   BattleStoreActions,
 } from './battle/battleStoreActions.ts'
+import {
+  createCurrentFormationPositionStoreActions,
+} from './formation/currentFormationPositionStoreActions.ts'
+import type {
+  CurrentFormationPositionStoreActions,
+} from './formation/currentFormationPositionStoreActions.ts'
 
 export interface RoundStoreDependencies {
   readonly battleConfig?: BattleConfig
@@ -113,7 +119,10 @@ export interface RoundStoreDependencies {
 }
 
 export interface RoundStoreState
-  extends FusionStoreActions, BattleStoreActions {
+  extends
+    FusionStoreActions,
+    BattleStoreActions,
+    CurrentFormationPositionStoreActions {
   readonly roundSequence: number
   readonly money: number
   readonly roundElapsedSeconds: number
@@ -210,6 +219,11 @@ export function createRoundStore({
       characterGenerationConfig,
       championConfig,
       formationConfig,
+      get,
+      set: (state) => set(state),
+    }),
+    ...createCurrentFormationPositionStoreActions({
+      config: formationConfig,
       get,
       set: (state) => set(state),
     }),

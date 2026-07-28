@@ -17,6 +17,7 @@ import {
   moveFormationMember,
   removeFormationMember,
   renameFormation,
+  toggleFormationMember,
 } from '../../service/combat/formation/formationOperations.ts'
 import type {
   FormationData,
@@ -170,9 +171,9 @@ function FormationDialog({
     setInteractionMessage('')
   }
 
-  const handleAddMember = (characterId: string) => {
+  const handleToggleMember = (characterId: string) => {
     updateFormationFromResult(
-      assignFormationMember({
+      toggleFormationMember({
         characterId,
         config: FORMATION_CONFIG,
         formation: draftFormation,
@@ -378,7 +379,7 @@ function FormationDialog({
           <FormationRoster
             assignedCharacterIds={assignedCharacterIds}
             roster={roster}
-            onAddMember={handleAddMember}
+            onToggleMember={handleToggleMember}
           />
         </div>
 

@@ -130,7 +130,7 @@
 
 .roster-panel__list {
   display: grid;
-  grid-auto-columns: minmax(260px, 0.72fr);
+  grid-auto-columns: minmax(244px, 300px);
   grid-auto-flow: column;
   gap: 11px;
   height: 100%;
@@ -151,16 +151,13 @@
   }
 
   .roster-panel__list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(244px, 300px)
+    );
     grid-auto-columns: auto;
     grid-auto-flow: row;
     height: auto;
     padding-right: 5px;
-  }
-}
-
-@media (max-width: 1180px) {
-  .roster-panel--expanded .roster-panel__list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

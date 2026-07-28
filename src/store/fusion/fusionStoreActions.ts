@@ -11,6 +11,9 @@ import type {
 import type {
   FormationData,
 } from '../../service/combat/formation/formationTypes.ts'
+import {
+  removeFormationMembers,
+} from '../../service/combat/formation/formationOperations.ts'
 import type {
   RecruitmentPhase,
 } from '../../service/recruitment/recruitmentTypes.ts'
@@ -48,7 +51,6 @@ interface FusionStoreSnapshot {
   readonly currentFormation: FormationData
   readonly recruitmentPhase: RecruitmentPhase
 }
-
 type ConfirmFusionActionResult =
   | {
       readonly ok: true
@@ -125,7 +127,10 @@ interface CreateFusionStoreActionsOptions {
     state: Partial<
       Pick<
         FusionStoreSnapshot,
-        'fusionPhase' | 'recruitmentPhase' | 'roster'
+        | 'currentFormation'
+        | 'fusionPhase'
+        | 'recruitmentPhase'
+        | 'roster'
       >
     >,
   ) => void
@@ -384,14 +389,18 @@ export function createFusionStoreActions({
       }
 
       if (result.status === 'completed') {
-        const recruitmentPhase =
-          state.fusionPhase.selection.candidateMaterialId === null
+        const recruitmentPhase = state.fusionPhase.selection
+          .candidateMaterialId === null
             ? state.recruitmentPhase
             : {
                 status: 'closed' as const,
               }
-
         set({
+          currentFormation: removeFormationMembers(
+            state.currentFormation,
+            state.fusionPhase.selection
+              .rosterMaterialCharacterIds,
+          ),
           roster: result.roster,
           recruitmentPhase,
           fusionPhase: {
@@ -464,6 +473,11 @@ export function createFusionStoreActions({
       }
 
       set({
+        currentFormation: removeFormationMembers(
+          state.currentFormation,
+          state.fusionPhase.pendingResult.preview.selection
+            .rosterMaterialCharacterIds,
+        ),
         roster: result.roster,
         recruitmentPhase:
           state.fusionPhase.pendingResult.preview.selection

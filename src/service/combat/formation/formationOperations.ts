@@ -242,6 +242,29 @@ export function assignFormationMember({
   }
 }
 
+export function toggleFormationMember({
+  characterId,
+  config,
+  formation,
+}: AssignFormationMemberInput): FormationMutationResult {
+  if (
+    formation.slots.some(
+      (slot) => slot.characterId === characterId,
+    )
+  ) {
+    return {
+      ok: true,
+      formation: removeFormationMember(formation, characterId),
+    }
+  }
+
+  return assignFormationMember({
+    characterId,
+    config,
+    formation,
+  })
+}
+
 export function moveFormationMember({
   characterId,
   config,
@@ -288,10 +311,34 @@ export function removeFormationMember(
   formation: FormationData,
   characterId: string,
 ): FormationData {
+  return removeFormationMembers(formation, [characterId])
+}
+
+export function removeFormationMembers(
+  formation: FormationData,
+  characterIds: readonly string[],
+): FormationData {
+  if (characterIds.length === 0) {
+    return formation
+  }
+
+  const characterIdSet = new Set(characterIds)
+
+  if (
+    !formation.slots.some(
+      ({ characterId }) =>
+        characterId !== null
+        && characterIdSet.has(characterId),
+    )
+  ) {
+    return formation
+  }
+
   return {
     ...formation,
     slots: formation.slots.map((slot) =>
-      slot.characterId === characterId
+      slot.characterId !== null
+      && characterIdSet.has(slot.characterId)
         ? {
             ...slot,
             characterId: null,
@@ -301,6 +348,14 @@ export function removeFormationMember(
           },
     ),
   }
+}
+
+export function getFormationCharacterIds(
+  formation: FormationData,
+): readonly string[] {
+  return formation.slots.flatMap(({ characterId }) =>
+    characterId === null ? [] : [characterId],
+  )
 }
 
 export function renameFormation(

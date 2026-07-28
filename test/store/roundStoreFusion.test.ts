@@ -35,6 +35,45 @@ function configureFusion(
   store.getState().selectFusionTargetSkill('active')
 }
 
+function assignFormationCharacters(
+  store: ReturnType<typeof createTestRoundStore>,
+  characterIds: readonly string[],
+) {
+  let formation = store.getState().currentFormation
+
+  for (const characterId of characterIds) {
+    const assignment = assignFormationMember({
+      characterId,
+      config: FORMATION_CONFIG,
+      formation,
+    })
+
+    assert.equal(assignment.ok, true)
+
+    if (assignment.ok) {
+      formation = assignment.formation
+    }
+  }
+
+  assert.deepEqual(
+    store.getState().commitCurrentFormation(formation),
+    {
+      ok: true,
+    },
+  )
+
+  return formation
+}
+
+function getAssignedCharacterIds(
+  store: ReturnType<typeof createTestRoundStore>,
+): readonly string[] {
+  return store.getState().currentFormation.slots.flatMap(
+    ({ characterId }) =>
+      characterId === null ? [] : [characterId],
+  )
+}
+
 test('opens and cancels a formal-character fusion without changing roster', () => {
   const store = createTestRoundStore()
   store.setState({
@@ -68,6 +107,19 @@ test('atomically applies experience and removes all formal materials', () => {
   store.setState({
     roster,
   })
+  const assignedFormation = assignFormationCharacters(
+    store,
+    [firstMaterial.id, secondMaterial.id],
+  )
+  assert.equal(
+    store
+      .getState()
+      .saveCurrentFormationAsTemplate(assignedFormation)
+      .ok,
+    true,
+  )
+  const templatesBeforeFusion =
+    store.getState().formationTemplates
   configureFusion(store)
 
   const result = store.getState().confirmFusion()
@@ -93,6 +145,18 @@ test('atomically applies experience and removes all formal materials', () => {
     mainCharacter.lifetimeFusionExperienceReceived
       + FUSION_CONFIG.rosterMaterialBaseSkillExperience * 2,
   )
+  assert.deepEqual(getAssignedCharacterIds(store), [])
+  assert.equal(
+    store.getState().formationTemplates,
+    templatesBeforeFusion,
+  )
+  assert.deepEqual(
+    templatesBeforeFusion[0]?.slots.flatMap(
+      ({ characterId }) =>
+        characterId === null ? [] : [characterId],
+    ),
+    [firstMaterial.id, secondMaterial.id],
+  )
 })
 
 test('preserves materials and locks fusion controls until a discovered skill is resolved', () => {
@@ -100,6 +164,10 @@ test('preserves materials and locks fusion controls until a discovered skill is 
   store.setState({
     roster,
   })
+  assignFormationCharacters(
+    store,
+    [firstMaterial.id, secondMaterial.id],
+  )
   configureFusion(store)
 
   const result = store.getState().confirmFusion()
@@ -113,6 +181,10 @@ test('preserves materials and locks fusion controls until a discovered skill is 
     'awaiting_new_skill_choice',
   )
   assert.equal(store.getState().roster, roster)
+  assert.deepEqual(
+    getAssignedCharacterIds(store),
+    [firstMaterial.id, secondMaterial.id],
+  )
 
   store.getState().closeFusion()
   store.getState().toggleFusionRosterMaterial(firstMaterial.id)
@@ -145,6 +217,7 @@ test('preserves materials and locks fusion controls until a discovered skill is 
   assert.deepEqual(store.getState().fusionPhase, {
     status: 'closed',
   })
+  assert.deepEqual(getAssignedCharacterIds(store), [])
 })
 
 test('keeps a level-five fusion atomic until its active branch is selected', () => {
@@ -164,6 +237,7 @@ test('keeps a level-five fusion atomic until its active branch is selected', () 
   store.setState({
     roster: branchRoster,
   })
+  assignFormationCharacters(store, [firstMaterial.id])
   store.getState().openFusion()
   store.getState().selectFusionMainCharacter(branchMain.id)
   store.getState().toggleFusionRosterMaterial(firstMaterial.id)
@@ -174,6 +248,10 @@ test('keeps a level-five fusion atomic until its active branch is selected', () 
     status: 'awaiting_active_skill_branch_choice',
   })
   assert.equal(store.getState().roster, branchRoster)
+  assert.deepEqual(
+    getAssignedCharacterIds(store),
+    [firstMaterial.id],
+  )
 
   store.getState().closeFusion()
 
@@ -196,6 +274,7 @@ test('keeps a level-five fusion atomic until its active branch is selected', () 
     store.getState().roster[0]?.activeSkillProgress.branch,
     'C',
   )
+  assert.deepEqual(getAssignedCharacterIds(store), [])
 })
 
 test('rejects a fighting formation member without consuming any character', () => {

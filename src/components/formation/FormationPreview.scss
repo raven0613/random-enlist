@@ -21,12 +21,26 @@
   }
 }
 
+.formation-preview__track {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8%;
+  width: 52%;
+}
+
 .formation-preview__unit {
   position: absolute;
   bottom: 15%;
   display: grid;
   justify-items: center;
   width: 72px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: grab;
+  touch-action: none;
   transform: translateX(-50%);
 
   & > span {
@@ -52,10 +66,24 @@
   }
 
   &--missing {
+    cursor: default;
     opacity: 0.48;
 
     & > span {
       border-style: dashed;
+    }
+  }
+
+  &:active:not(&--missing) {
+    cursor: grabbing;
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    & > span {
+      outline: 2px solid var(--color-accent-dark);
+      outline-offset: 2px;
     }
   }
 }
