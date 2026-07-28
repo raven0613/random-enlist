@@ -12,6 +12,7 @@ import {
   getConditionalPassiveDamageMultiplier,
 } from '../passives/passiveModifiers.ts'
 import type {
+  BattleDamageEvent,
   BattleEvent,
   CombatDamageRequest,
   CombatDamageResult,
@@ -26,6 +27,22 @@ interface FinalDamageApplication {
   readonly shieldAbsorbed: number
   readonly actualHealthDamage: number
   readonly defeated: boolean
+}
+
+export function createDamageEvent(
+  result: CombatDamageResult,
+): BattleDamageEvent {
+  return {
+    ...result,
+    type: 'damage',
+    damage: result.finalDamage,
+    damageSource:
+      result.damageSource
+      ?? {
+        type: 'system',
+        sourceId: result.actionId,
+      },
+  }
 }
 
 export function applyFinalDamageToCombatant(
@@ -185,12 +202,7 @@ export function applyDamage(
     return {
       combatants,
       damageResult,
-      event: {
-        type: 'damage',
-        sourceId: request.sourceId,
-        targetId: request.targetId,
-        damage: 0,
-      },
+      event: createDamageEvent(damageResult),
     }
   }
 
@@ -201,12 +213,7 @@ export function applyDamage(
         : combatant
     ),
     damageResult,
-    event: {
-      type: 'damage',
-      sourceId: request.sourceId,
-      targetId: request.targetId,
-      damage,
-    },
+    event: createDamageEvent(damageResult),
   }
 }
 

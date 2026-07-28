@@ -110,7 +110,7 @@ CharacterData
 
 新生成候選人的兩種技能都從 1 級、零經驗開始，主動分支為 `null`，`lifetimeFusionExperienceReceived` 也從零開始。錄用、替換與加入戰鬥時沿用同一份角色資料，不建立轉換用的第二份技能成長狀態。
 
-`portraitId` 由既有角色生成流程寫入並解析至 `src/assets/` 的角色圖片。角色圖片清單與分配資料屬角色設定，不得放在合成 service；候選人錄用後沿用同一個 `portraitId`。
+`portraitId` 與 `rarity` 由既有角色生成流程寫入。角色圖片清單、分配資料及稀有度設定不得放在合成 service；候選人錄用後沿用同一個 `portraitId` 與 `rarity`，稀有度不修改材料技能經驗。
 
 ## 4.2 合成 Config
 

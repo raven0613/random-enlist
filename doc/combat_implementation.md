@@ -8,6 +8,8 @@
 >
 > 技能效果架構：[主動技能效果系統實作規格](./skill_effect_implementation.md)
 >
+> 傷害跳字改版：[戰鬥傷害跳字實作規劃](./combat_floating_text_implementation.md)
+>
 > 目前 UI 配置：[核心遊戲介面配置實作規劃](./ui_layout_implementation.md)
 >
 > 本文件記錄架構、分段實作與驗收邊界；各階段依使用者指示開始。

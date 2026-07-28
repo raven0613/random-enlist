@@ -42,7 +42,7 @@
 
 - `RecruitmentAction`：位於頂部狀態列，顯示費用、禁用狀態與不可操作原因。
 - `RecruitmentOverlay`：只在候選或替換流程進行中顯示，沿用既有 store action。
-- `CandidateCard`：顯示候選資料並提供明確的「錄用某某」按鈕。
+- `CandidateCard`：顯示含文字稀有度的候選資料，並提供明確的「錄用某某」按鈕。
 - `ReplacementPanel`：沿用既有替換確認規則。
 
 候選人直接合成尚未實作，本次不加入拖曳或假合成入口。

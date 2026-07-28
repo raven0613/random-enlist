@@ -1,35 +1,49 @@
-export interface CharacterStatRange {
-  readonly min: number
+export interface AllocatableCharacterStatConfig {
+  readonly base: number
   readonly max: number
   readonly step: number
+  readonly pointCost: number
+  readonly allocationWeight: number
 }
 
-export const CHARACTER_STAT_RANGES = {
+export const CHARACTER_ALLOCATABLE_STATS = {
   health: {
-    min: 90,
+    base: 90,
     max: 120,
     step: 1,
+    pointCost: 1,
+    allocationWeight: 1,
   },
   attack: {
-    min: 8,
+    base: 8,
     max: 14,
     step: 1,
+    pointCost: 5,
+    allocationWeight: 1,
   },
   defense: {
-    min: 4,
+    base: 4,
     max: 9,
     step: 1,
+    pointCost: 5,
+    allocationWeight: 1,
   },
   attacksPerSecond: {
-    min: 0.8,
+    base: 0.8,
     max: 1.2,
     step: 0.05,
+    pointCost: 4,
+    allocationWeight: 1,
   },
-  movementSpeed: {
-    min: 80,
-    max: 110,
-    step: 1,
-  },
-} as const satisfies Readonly<Record<string, CharacterStatRange>>
+} as const satisfies Readonly<
+  Record<string, AllocatableCharacterStatConfig>
+>
 
-export type CharacterStatName = keyof typeof CHARACTER_STAT_RANGES
+export type AllocatableCharacterStatName =
+  keyof typeof CHARACTER_ALLOCATABLE_STATS
+
+export type CharacterStatConfigs = Readonly<
+  Record<AllocatableCharacterStatName, AllocatableCharacterStatConfig>
+>
+
+export const PLAYER_CHARACTER_BASE_MOVEMENT_SPEED = 100

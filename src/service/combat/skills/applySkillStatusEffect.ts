@@ -76,6 +76,10 @@ export function applySkillStatusEffect({
 
     const application = applyStatus({
       definition: effect.status,
+      damageSource: {
+        type: 'active_skill',
+        activeSkillId: executeInput.resolvedSkill.id,
+      },
       instanceId: `status:${sequence}`,
       sourceAttackAttribute:
         executeInput.sourceAttackAttribute,

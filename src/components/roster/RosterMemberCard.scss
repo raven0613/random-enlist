@@ -52,6 +52,24 @@
   }
 }
 
+.roster-member-card__classification {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .character-rarity-badge {
+    flex: 0 0 auto;
+    font-size: 0.5rem;
+  }
+}
+
 .roster-member-card dl {
   display: grid;
   grid-column: 2;

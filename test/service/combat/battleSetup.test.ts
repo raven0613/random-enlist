@@ -10,6 +10,12 @@ import {
   FUSION_CONFIG,
 } from '../../../src/configs/fusion/fusionConfig.ts'
 import {
+  CHARACTER_RARITIES,
+} from '../../../src/configs/character/characterRarities.ts'
+import {
+  PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
+} from '../../../src/configs/character/characterStats.ts'
+import {
   MONSTERS,
 } from '../../../src/configs/combat/monsters.ts'
 import {
@@ -34,12 +40,13 @@ function createRosterCharacter(id: string): RosterCharacter {
     name: id,
     portraitId: 'ember',
     professionId: 'engineer',
+    rarity: CHARACTER_RARITIES[0].id,
     stats: {
       health: 100,
       attack: 10,
       defense: 5,
       attacksPerSecond: 1,
-      movementSpeed: 100,
+      movementSpeed: PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
     },
     basicAttackId: 'slash',
     activeSkillId: 'arc_cannon',

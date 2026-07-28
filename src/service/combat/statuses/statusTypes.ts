@@ -9,8 +9,12 @@ import type {
 import type {
   ResolvedActiveSkillConfig,
 } from '../../../configs/combat/activeSkills.ts'
+import type {
+  CombatDamageSource,
+} from '../battle/combatTypes.ts'
 
 export interface StatusSnapshot {
+  readonly damageSource: CombatDamageSource
   readonly sourceAttackAttribute?: number
   readonly sourceAttackPower: number
   readonly sourceDefensePower: number
@@ -49,6 +53,7 @@ export interface StatusInstance {
 
 export interface ApplyStatusInput {
   readonly definition: StatusDefinition
+  readonly damageSource?: CombatDamageSource
   readonly instanceId: string
   readonly sourceAttackAttribute?: number
   readonly sourceAttackPower: number

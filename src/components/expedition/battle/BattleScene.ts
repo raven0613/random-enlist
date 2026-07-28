@@ -7,10 +7,16 @@ import type {
   BattleConfig,
 } from '../../../configs/combat/battleConfig.ts'
 import type {
+  CombatFeedbackConfig,
+} from '../../../configs/combat/combatFeedback.ts'
+import type {
   BattleEvent,
   BattleRenderFrame,
   CombatantState,
 } from '../../../service/combat/battle/combatTypes.ts'
+import {
+  CombatTextLayer,
+} from './CombatTextLayer.ts'
 import {
   CombatantView,
 } from './CombatantView.ts'
@@ -31,6 +37,7 @@ export class BattleScene {
   readonly #projectileLayer = new Container({
     label: 'projectiles',
   })
+  readonly #combatTextLayer: CombatTextLayer
   readonly #playerLabel = new Text({
     text: '我方',
     style: {
@@ -71,13 +78,18 @@ export class BattleScene {
   public constructor(
     stage: Container,
     battleConfig: BattleConfig,
+    combatFeedbackConfig: CombatFeedbackConfig,
   ) {
     this.#battleConfig = battleConfig
+    this.#combatTextLayer = new CombatTextLayer(
+      combatFeedbackConfig,
+    )
     this.#outcomeLabel.anchor.set(0.5)
     this.#root.addChild(
       this.#background,
       this.#combatantLayer,
       this.#projectileLayer,
+      this.#combatTextLayer.container,
       this.#playerLabel,
       this.#enemyLabel,
       this.#outcomeLabel,
@@ -170,11 +182,13 @@ export class BattleScene {
         combatant,
       ]),
     )
-    const currentIds = new Set(
-      frame.current.combatants.map(
-        ({ instanceId }) => instanceId,
-      ),
+    const currentById = new Map(
+      frame.current.combatants.map((combatant) => [
+        combatant.instanceId,
+        combatant,
+      ]),
     )
+    const currentIds = new Set(currentById.keys())
     const previousProjectilesById = new Map(
       frame.previous.projectiles.map((projectile) => [
         projectile.id,
@@ -276,6 +290,8 @@ export class BattleScene {
       }
     }
 
+    this.#combatTextLayer.update(elapsedSeconds)
+
     for (const event of events) {
       if (event.type === 'basic_attack') {
         this.#combatantViews
@@ -285,6 +301,23 @@ export class BattleScene {
         this.#combatantViews
           .get(event.casterId)
           ?.triggerActiveSkill()
+      } else if (event.type === 'damage') {
+        const target = currentById.get(event.targetId)
+        const targetAnchor = this.#combatantViews
+          .get(event.targetId)
+          ?.getCombatTextAnchor()
+        const sourceX = this.#combatantViews
+          .get(event.sourceId)
+          ?.getCombatTextAnchor().x
+
+        if (target && targetAnchor) {
+          this.#combatTextLayer.spawn(
+            event,
+            targetAnchor,
+            sourceX ?? null,
+            target.stats.health,
+          )
+        }
       }
     }
 
@@ -312,6 +345,7 @@ export class BattleScene {
     }
 
     this.#projectileViews.clear()
+    this.#combatTextLayer.destroy()
     this.#root.removeFromParent()
     this.#root.destroy({
       children: true,

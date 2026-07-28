@@ -14,6 +14,7 @@ import {
 import {
   applyFinalDamageToCombatant,
   calculateCombatDamage,
+  createDamageEvent,
 } from './applyCombatDamage.ts'
 import type {
   BattleEvent,
@@ -59,6 +60,7 @@ export function resolveBasicAttacks(
   const receivedMeleeAttacks: {
     readonly actionId: string
     readonly attackerId: string
+    readonly basicAttackId: CombatantState['basicAttackId']
     readonly finalDamage: number
     readonly rawDamage: number
     readonly targetId: string
@@ -138,6 +140,7 @@ export function resolveBasicAttacks(
         payload: {
           type: 'basic_attack_damage',
           actionId,
+          basicAttackId: attack.id,
           rawDamage,
         },
       })
@@ -165,6 +168,10 @@ export function resolveBasicAttacks(
         sourceId: attacker.instanceId,
         targetId: target.instanceId,
         kind: 'basic_attack',
+        damageSource: {
+          type: 'basic_attack',
+          basicAttackId: attack.id,
+        },
         rawDamage,
       },
       battleConfig,
@@ -176,25 +183,18 @@ export function resolveBasicAttacks(
     receivedMeleeAttacks.push({
       actionId,
       attackerId: attacker.instanceId,
+      basicAttackId: attack.id,
       finalDamage: damage,
       rawDamage,
       targetId: target.instanceId,
     })
 
-    events.push(
-      {
-        type: 'basic_attack',
-        attackerId: attacker.instanceId,
-        targetId: target.instanceId,
-        damage,
-      },
-      {
-        type: 'damage',
-        sourceId: attacker.instanceId,
-        targetId: target.instanceId,
-        damage,
-      },
-    )
+    events.push({
+      type: 'basic_attack',
+      attackerId: attacker.instanceId,
+      targetId: target.instanceId,
+      damage,
+    })
   }
 
   const attacksInStableOrder = [...receivedMeleeAttacks].sort(
@@ -220,20 +220,26 @@ export function resolveBasicAttacks(
       attack.finalDamage,
       battleConfig,
     )
-    damageRecordByActionId.set(attack.actionId, {
-      damageResult: {
+    const damageResult = {
         actionId: attack.actionId,
         sourceId: attack.attackerId,
         targetId: attack.targetId,
         kind: 'basic_attack',
+        damageSource: {
+          type: 'basic_attack',
+          basicAttackId: attack.basicAttackId,
+        },
         rawDamage: attack.rawDamage,
         finalDamage: attack.finalDamage,
         shieldAbsorbed: application.shieldAbsorbed,
         actualHealthDamage: application.actualHealthDamage,
         defeated: application.defeated,
-      },
+      } as const
+    damageRecordByActionId.set(attack.actionId, {
+      damageResult,
       targetHealthBeforeDamage: target.currentHealth,
     })
+    events.push(createDamageEvent(damageResult))
     nextCombatants = nextCombatants.map((combatant) =>
       combatant.instanceId === target.instanceId
         ? application.combatant

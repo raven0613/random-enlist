@@ -255,6 +255,7 @@ export function advanceBattleStatuses({
                 sourceId: status.sourceId,
                 targetId: status.targetId,
                 kind: 'periodic',
+                damageSource: status.snapshot.damageSource,
                 rawDamage:
                   status.snapshot.sourceAttackPower
                   * status.payload.damageMultiplierPerTick

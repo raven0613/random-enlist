@@ -194,6 +194,10 @@ test('executes multiple common effects in configured order and records unified d
     sourceId: 'caster',
     targetId: 'target',
     kind: 'active_skill',
+    damageSource: {
+      type: 'active_skill',
+      activeSkillId: skill.id,
+    },
     rawDamage: 100,
     finalDamage: 100,
     shieldAbsorbed: 0,

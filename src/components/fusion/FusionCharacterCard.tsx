@@ -11,6 +11,9 @@ import {
 import {
   CharacterPortrait,
 } from '../character/CharacterPortrait.tsx'
+import {
+  CharacterRarityBadge,
+} from '../character/CharacterRarityBadge.tsx'
 
 interface FusionCharacterCardProps {
   readonly character: CandidateCharacter | RosterCharacter
@@ -61,7 +64,10 @@ export function FusionCharacterCard({
           className="fusion-character-card__portrait"
         />
         <span className="fusion-character-card__identity">
-          <small>{profession.displayName}</small>
+          <span className="fusion-character-card__classification">
+            <small>{profession.displayName}</small>
+            <CharacterRarityBadge rarityId={character.rarity} />
+          </span>
           <strong>{character.name}</strong>
           <span>{detail}</span>
           {statusMessage ? <em>{statusMessage}</em> : null}

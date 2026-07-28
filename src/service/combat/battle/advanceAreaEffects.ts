@@ -109,6 +109,12 @@ export function advanceAreaEffects({
             sourceId: area.sourceId,
             targetId,
             kind: 'area',
+            damageSource:
+              area.damageSource
+              ?? {
+                type: 'system',
+                sourceId: area.actionId,
+              },
             rawDamage: area.rawDamagePerTick,
           },
         })

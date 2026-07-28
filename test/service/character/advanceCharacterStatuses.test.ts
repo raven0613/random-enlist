@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  CHARACTER_STAT_RANGES,
+  CHARACTER_ALLOCATABLE_STATS,
+  PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
 } from '../../../src/configs/character/characterStats.ts'
+import {
+  CHARACTER_RARITIES,
+} from '../../../src/configs/character/characterRarities.ts'
 import {
   ACTIVE_SKILLS,
 } from '../../../src/configs/combat/activeSkills.ts'
@@ -37,12 +41,14 @@ function createRosterCharacter(
     id: 'roster-character',
     name: 'Member',
     professionId: 'engineer',
+    rarity: CHARACTER_RARITIES[0].id,
     stats: {
-      health: CHARACTER_STAT_RANGES.health.min,
-      attack: CHARACTER_STAT_RANGES.attack.min,
-      defense: CHARACTER_STAT_RANGES.defense.min,
-      attacksPerSecond: CHARACTER_STAT_RANGES.attacksPerSecond.min,
-      movementSpeed: CHARACTER_STAT_RANGES.movementSpeed.min,
+      health: CHARACTER_ALLOCATABLE_STATS.health.base,
+      attack: CHARACTER_ALLOCATABLE_STATS.attack.base,
+      defense: CHARACTER_ALLOCATABLE_STATS.defense.base,
+      attacksPerSecond:
+        CHARACTER_ALLOCATABLE_STATS.attacksPerSecond.base,
+      movementSpeed: PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
     },
     basicAttackId: basicAttack.id,
     activeSkillId: activeSkill.id,

@@ -17,8 +17,20 @@ import {
   FORMATION_CONFIG,
 } from '../configs/combat/formationConfig.ts'
 import type {
+  BattleConfig,
+} from '../configs/combat/battleConfig.ts'
+import {
+  BATTLE_CONFIG,
+} from '../configs/combat/battleConfig.ts'
+import type {
   FormationConfig,
 } from '../configs/combat/formationConfig.ts'
+import {
+  CHAMPION_CONFIG,
+} from '../configs/champion/championConfig.ts'
+import type {
+  ChampionConfig,
+} from '../configs/champion/championConfig.ts'
 import type {
   CharacterIdFactory,
   RandomSource,
@@ -28,11 +40,14 @@ import type {
   BattleOutcome,
 } from '../service/combat/battle/combatTypes.ts'
 import {
+  createDefaultChampionSnapshot,
+} from '../service/champion/championBattle.ts'
+import type {
+  ChampionSnapshot,
+} from '../service/champion/championTypes.ts'
+import {
   advanceCharacterStatuses,
 } from '../service/character/advanceCharacterStatuses.ts'
-import {
-  requiresActiveSkillBranch,
-} from '../service/character/activeSkillBranch.ts'
 import {
   calculateDuesIncome,
 } from '../service/economy/calculateDuesIncome.ts'
@@ -76,21 +91,29 @@ import type {
   RecruitmentPhase,
   SelectCandidateResult,
 } from '../service/recruitment/recruitmentTypes.ts'
+import type {
+  RoundBattleSession,
+} from './roundBattleSessionTypes.ts'
+import {
+  createBattleStoreActions,
+} from './battle/battleStoreActions.ts'
+import type {
+  BattleSessionStatus,
+  BattleStoreActions,
+} from './battle/battleStoreActions.ts'
 
 export interface RoundStoreDependencies {
+  readonly battleConfig?: BattleConfig
   readonly characterGenerationConfig: CharacterGenerationConfig
+  readonly championConfig?: ChampionConfig
   readonly formationConfig: FormationConfig
   readonly recruitmentConfig: RecruitmentConfig
   readonly randomSource: RandomSource
   readonly characterIdFactory: CharacterIdFactory
 }
 
-export type BattleSessionStatus =
-  | 'preparing'
-  | 'fighting'
-  | 'finished'
-
-export interface RoundStoreState extends FusionStoreActions {
+export interface RoundStoreState
+  extends FusionStoreActions, BattleStoreActions {
   readonly roundSequence: number
   readonly money: number
   readonly roundElapsedSeconds: number
@@ -104,6 +127,8 @@ export interface RoundStoreState extends FusionStoreActions {
   readonly isFormationOverlayOpen: boolean
   readonly battleStatus: BattleSessionStatus
   readonly battleOutcome: BattleOutcome | null
+  readonly battleSession: RoundBattleSession | null
+  readonly champion: ChampionSnapshot
   readonly fusionPhase: FusionPhase
   readonly advanceRoundTime: (elapsedSeconds: number) => void
   readonly openRecruitment: () => OpenRecruitmentResult
@@ -124,14 +149,13 @@ export interface RoundStoreState extends FusionStoreActions {
     templateId: string,
     name: string,
   ) => RenameFormationTemplateResult
-  readonly beginBattle: () => void
-  readonly finishBattle: (outcome: BattleOutcome) => void
-  readonly returnToBattlePreparation: () => void
   readonly resetRound: () => void
 }
 
 export function createRoundStore({
+  battleConfig = BATTLE_CONFIG,
   characterGenerationConfig,
+  championConfig = CHAMPION_CONFIG,
   formationConfig,
   recruitmentConfig,
   randomSource,
@@ -161,19 +185,32 @@ export function createRoundStore({
       isFormationOverlayOpen: false,
       battleStatus: 'preparing' as const,
       battleOutcome: null,
+      battleSession: null,
       fusionPhase: {
         status: 'closed' as const,
       },
     }
   }
 
+  const initialChampion =
+    createDefaultChampionSnapshot(championConfig)
+
   return create<RoundStoreState>((set, get) => ({
     ...createInitialRoundData(0),
+    champion: initialChampion,
     ...createFusionStoreActions({
       characterGenerationConfig,
       fusionConfig: FUSION_CONFIG,
       get,
       randomSource,
+      set: (state) => set(state),
+    }),
+    ...createBattleStoreActions({
+      battleConfig,
+      characterGenerationConfig,
+      championConfig,
+      formationConfig,
+      get,
       set: (state) => set(state),
     }),
     advanceRoundTime: (elapsedSeconds) => {
@@ -414,57 +451,13 @@ export function createRoundStore({
         ok: true,
       }
     },
-    beginBattle: () => {
-      const state = get()
-      const rosterById = new Map(
-        state.roster.map((character) => [
-          character.id,
-          character,
-        ]),
-      )
-      const hasBranchlessAssignedCharacter =
-        state.currentFormation.slots.some(({ characterId }) => {
-          if (characterId === null) {
-            return false
-          }
-
-          const character = rosterById.get(characterId)
-
-          return character
-            ? requiresActiveSkillBranch(
-                character.activeSkillProgress,
-              )
-            : false
-        })
-
-      if (hasBranchlessAssignedCharacter) {
-        return
-      }
-
-      set({
-        battleStatus: 'fighting',
-        battleOutcome: null,
-        isFormationOverlayOpen: false,
-      })
-    },
-    finishBattle: (outcome) => {
-      if (get().battleStatus !== 'fighting') {
-        return
-      }
-
-      set({
-        battleStatus: 'finished',
-        battleOutcome: outcome,
-      })
-    },
-    returnToBattlePreparation: () => {
-      set({
-        battleStatus: 'preparing',
-        battleOutcome: null,
-      })
-    },
     resetRound: () => {
-      set(createInitialRoundData(get().roundSequence + 1))
+      const state = get()
+
+      set({
+        ...createInitialRoundData(state.roundSequence + 1),
+        champion: state.champion,
+      })
     },
   }))
 }

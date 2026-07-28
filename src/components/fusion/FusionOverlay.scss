@@ -234,6 +234,24 @@
   }
 }
 
+.fusion-character-card__classification {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .character-rarity-badge {
+    flex: 0 0 auto;
+    font-size: 0.48rem;
+  }
+}
+
 .fusion-character-card__abilities {
   justify-content: flex-end;
 

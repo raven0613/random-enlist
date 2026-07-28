@@ -192,6 +192,16 @@ export class CombatantView {
     this.#skillFlashRemainingSeconds = SKILL_FLASH_SECONDS
   }
 
+  public getCombatTextAnchor(): {
+    readonly x: number
+    readonly y: number
+  } {
+    return {
+      x: this.container.x,
+      y: this.container.y - BODY_HEIGHT,
+    }
+  }
+
   public sync(
     combatant: CombatantState,
     positionX: number,

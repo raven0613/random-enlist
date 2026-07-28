@@ -17,7 +17,6 @@ import {
 } from '../../service/combat/battle/createBattleSetup.ts'
 import type {
   BattleOutcome,
-  BattleSetup,
 } from '../../service/combat/battle/combatTypes.ts'
 import {
   useRoundStore,
@@ -30,9 +29,6 @@ import {
 } from '../formation/FormationPreview.tsx'
 
 export function BattleViewport() {
-  const [battleSetup, setBattleSetup] = useState<
-    BattleSetup | null
-  >(null)
   const [startError, setStartError] = useState<string | null>(null)
   const currentFormation = useRoundStore(
     (state) => state.currentFormation,
@@ -40,6 +36,7 @@ export function BattleViewport() {
   const roster = useRoundStore((state) => state.roster)
   const battleStatus = useRoundStore((state) => state.battleStatus)
   const battleOutcome = useRoundStore((state) => state.battleOutcome)
+  const battleSession = useRoundStore((state) => state.battleSession)
   const beginBattle = useRoundStore((state) => state.beginBattle)
   const finishBattle = useRoundStore((state) => state.finishBattle)
   const returnToBattlePreparation = useRoundStore(
@@ -71,8 +68,10 @@ export function BattleViewport() {
       }
 
       setStartError(null)
-      setBattleSetup(setup)
-      beginBattle()
+      beginBattle({
+        kind: 'encounter',
+        setup,
+      })
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : String(error)
@@ -82,7 +81,6 @@ export function BattleViewport() {
   }
 
   function handleReturnToPreparation(): void {
-    setBattleSetup(null)
     setStartError(null)
     returnToBattlePreparation()
   }
@@ -136,17 +134,19 @@ export function BattleViewport() {
               ) : null}
             </div>
           </div>
-        ) : battleSetup ? (
+        ) : battleSession ? (
           <div className="battle-viewport__active-battle">
             <BattleCanvas
-              setup={battleSetup}
+              setup={battleSession.setup}
               onBattleFinished={handleBattleFinished}
             />
             {battleStatus === 'finished' ? (
               <div className="battle-viewport__result">
                 <strong>
                   {battleOutcome === 'player_victory'
-                    ? '我方勝利'
+                    ? battleSession.kind === 'champion'
+                      ? '勝利，新冠軍已誕生'
+                      : '我方勝利'
                     : '我方戰敗'}
                 </strong>
                 <button
@@ -158,7 +158,9 @@ export function BattleViewport() {
               </div>
             ) : (
               <span className="battle-viewport__status">
-                自動戰鬥中
+                {battleSession.kind === 'champion'
+                  ? '冠軍戰・自動戰鬥中'
+                  : '自動戰鬥中'}
               </span>
             )}
           </div>

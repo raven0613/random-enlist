@@ -14,6 +14,9 @@ import type {
 import type {
   CharacterPortraitId,
 } from '../../configs/character/characterPortraits.ts'
+import type {
+  CharacterRarityId,
+} from '../../configs/character/characterRarities.ts'
 
 export type RandomSource = () => number
 export type CharacterIdFactory = () => string
@@ -52,6 +55,7 @@ export interface CharacterData {
   readonly name: string
   readonly portraitId: CharacterPortraitId
   readonly professionId: ProfessionId
+  readonly rarity: CharacterRarityId
   readonly stats: CharacterStats
   readonly basicAttackId: BasicAttackId
   readonly activeSkillId: ActiveSkillId

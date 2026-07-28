@@ -12,12 +12,12 @@ export const PROTOTYPE_ENCOUNTER = {
   id: 'prototype-ruin-patrol',
   displayName: '遺跡巡邏隊',
   monsterIds: [
-    // 'moss_slime',
-    // 'moss_slime',
+    'moss_slime',
+    'moss_slime',
     'iron_tusk',
-    // 'ruin_archer',
-    // 'moss_slime',
-    // 'ember_shaman',
+    'ruin_archer',
+    'moss_slime',
+    'ember_shaman',
     'iron_tusk',
   ] satisfies readonly MonsterId[],
 } as const satisfies EncounterConfig

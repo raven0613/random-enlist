@@ -26,12 +26,20 @@ import type {
   CharacterPortraitConfig,
 } from './characterPortraits.ts'
 import {
-  CHARACTER_STAT_RANGES,
+  CHARACTER_ALLOCATABLE_STATS,
+  PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
 } from './characterStats.ts'
 import type {
-  CharacterStatName,
-  CharacterStatRange,
+  CharacterStatConfigs,
 } from './characterStats.ts'
+import {
+  CHARACTER_RARITIES,
+  CHARACTER_RARITY_SYSTEM_CONFIG,
+} from './characterRarities.ts'
+import type {
+  CharacterRarityConfig,
+  CharacterRaritySystemConfig,
+} from './characterRarities.ts'
 import {
   PROFESSIONS,
 } from './professions.ts'
@@ -42,7 +50,10 @@ import type {
 export interface CharacterGenerationConfig {
   readonly names: readonly string[]
   readonly portraits: readonly CharacterPortraitConfig[]
-  readonly statRanges: Readonly<Record<CharacterStatName, CharacterStatRange>>
+  readonly rarities: readonly CharacterRarityConfig[]
+  readonly raritySystem: CharacterRaritySystemConfig
+  readonly statConfigs: CharacterStatConfigs
+  readonly fixedMovementSpeed: number
   readonly professions: readonly ProfessionConfig[]
   readonly basicAttacks: readonly BasicAttackConfig[]
   readonly activeSkills: readonly ActiveSkillConfig[]
@@ -52,7 +63,10 @@ export interface CharacterGenerationConfig {
 export const CHARACTER_GENERATION_CONFIG = {
   names: CHARACTER_NAMES,
   portraits: CHARACTER_PORTRAITS,
-  statRanges: CHARACTER_STAT_RANGES,
+  rarities: CHARACTER_RARITIES,
+  raritySystem: CHARACTER_RARITY_SYSTEM_CONFIG,
+  statConfigs: CHARACTER_ALLOCATABLE_STATS,
+  fixedMovementSpeed: PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
   professions: PROFESSIONS,
   basicAttacks: BASIC_ATTACKS,
   activeSkills: ACTIVE_SKILLS,

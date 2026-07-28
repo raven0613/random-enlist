@@ -20,6 +20,9 @@ import type {
   BattleCombatantSetup,
   BattleSetup,
 } from './combatTypes.ts'
+import {
+  mapFormationPositionToBattlefield,
+} from './mapFormationPosition.ts'
 
 interface CreatePlayerBattleTeamInput {
   readonly battleConfig: BattleConfig
@@ -35,18 +38,6 @@ interface CreateEnemyBattleTeamInput {
 
 interface CreateBattleSetupInput
   extends CreatePlayerBattleTeamInput, CreateEnemyBattleTeamInput {}
-
-function mapFormationPosition(
-  positionX: number,
-  battleConfig: BattleConfig,
-): number {
-  const deploymentWidth =
-    battleConfig.playerDeploymentMaximumX
-    - battleConfig.playerDeploymentMinimumX
-
-  return battleConfig.playerDeploymentMinimumX
-    + deploymentWidth * positionX
-}
 
 function getEnemyPosition(
   enemyIndex: number,
@@ -97,8 +88,9 @@ export function createPlayerBattleTeam({
       displayName: character.name,
       teamId: 'player',
       side: 'left',
-      positionX: mapFormationPosition(
+      positionX: mapFormationPositionToBattlefield(
         slot.positionX,
+        'player',
         battleConfig,
       ),
       unitWidth: battleConfig.defaultPlayerUnitWidth,

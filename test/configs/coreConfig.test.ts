@@ -10,6 +10,12 @@ import {
   BATTLE_CONFIG,
 } from '../../src/configs/combat/battleConfig.ts'
 import {
+  CHAMPION_CONFIG,
+} from '../../src/configs/champion/championConfig.ts'
+import {
+  COMBAT_FEEDBACK_CONFIG,
+} from '../../src/configs/combat/combatFeedback.ts'
+import {
   PASSIVE_ABILITIES,
   PASSIVE_ABILITY_DEFINITIONS,
 } from '../../src/configs/combat/passiveAbilities.ts'
@@ -32,8 +38,13 @@ import {
   CHARACTER_NAMES,
 } from '../../src/configs/character/characterNames.ts'
 import {
-  CHARACTER_STAT_RANGES,
+  CHARACTER_ALLOCATABLE_STATS,
+  PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
 } from '../../src/configs/character/characterStats.ts'
+import {
+  CHARACTER_RARITIES,
+  CHARACTER_RARITY_SYSTEM_CONFIG,
+} from '../../src/configs/character/characterRarities.ts'
 import {
   PROFESSIONS,
 } from '../../src/configs/character/professions.ts'
@@ -52,6 +63,15 @@ import {
 import {
   validatePassiveAbilityDefinitions,
 } from '../../src/service/combat/passives/validatePassiveAbilityDefinitions.ts'
+import {
+  validateCharacterRarityAndStatsConfig,
+} from '../../src/service/character/stats/validateCharacterRarityAndStatsConfig.ts'
+import {
+  validateCombatFeedbackConfig,
+} from '../../src/configs/combat/validateCombatFeedbackConfig.ts'
+import {
+  validateChampionConfig,
+} from '../../src/service/champion/validateChampionConfig.ts'
 
 interface IdentifiableConfig {
   readonly id: string
@@ -98,8 +118,20 @@ test('keeps every character generation pool connected to its source config', () 
     CHARACTER_PORTRAITS,
   )
   assert.equal(
-    CHARACTER_GENERATION_CONFIG.statRanges,
-    CHARACTER_STAT_RANGES,
+    CHARACTER_GENERATION_CONFIG.rarities,
+    CHARACTER_RARITIES,
+  )
+  assert.equal(
+    CHARACTER_GENERATION_CONFIG.raritySystem,
+    CHARACTER_RARITY_SYSTEM_CONFIG,
+  )
+  assert.equal(
+    CHARACTER_GENERATION_CONFIG.statConfigs,
+    CHARACTER_ALLOCATABLE_STATS,
+  )
+  assert.equal(
+    CHARACTER_GENERATION_CONFIG.fixedMovementSpeed,
+    PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
   )
   assert.equal(CHARACTER_GENERATION_CONFIG.professions, PROFESSIONS)
   assert.equal(CHARACTER_GENERATION_CONFIG.basicAttacks, BASIC_ATTACKS)
@@ -128,6 +160,7 @@ test('provides non-empty character content pools with valid identifiers', () => 
   assertUniqueIdentifiers(BASIC_ATTACKS, 'Basic attack')
   assertUniqueIdentifiers(ACTIVE_SKILLS, 'Active skill')
   assertUniqueIdentifiers(PASSIVE_ABILITIES, 'Passive ability')
+  assertUniqueIdentifiers(CHARACTER_RARITIES, 'Character rarity')
 })
 
 test('makes the two distinct melee active skills available to character generation', () => {
@@ -162,20 +195,54 @@ test('makes the two distinct melee active skills available to character generati
   )
 })
 
-test('provides reachable stat ranges with positive steps', () => {
-  for (const [statName, range] of Object.entries(CHARACTER_STAT_RANGES)) {
-    assert.ok(Number.isFinite(range.min), `${statName}.min must be finite`)
-    assert.ok(Number.isFinite(range.max), `${statName}.max must be finite`)
-    assert.ok(Number.isFinite(range.step), `${statName}.step must be finite`)
-    assert.ok(range.min <= range.max, `${statName}.min must not exceed max`)
-    assert.ok(range.step > 0, `${statName}.step must be positive`)
+test('provides valid rarity budgets and reachable stat allocations', () => {
+  assert.doesNotThrow(() => {
+    validateCharacterRarityAndStatsConfig({
+      fixedMovementSpeed: PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
+      rarities: CHARACTER_RARITIES,
+      raritySystem: CHARACTER_RARITY_SYSTEM_CONFIG,
+      statConfigs: CHARACTER_ALLOCATABLE_STATS,
+    })
+  })
 
-    const stepCount = (range.max - range.min) / range.step
+  for (const [statName, statConfig] of Object.entries(
+    CHARACTER_ALLOCATABLE_STATS,
+  )) {
+    const stepCount =
+      (statConfig.max - statConfig.base) / statConfig.step
+
     assert.ok(
       Math.abs(stepCount - Math.round(stepCount)) < Number.EPSILON * 10,
-      `${statName}.max must be reachable from min using step`,
+      `${statName}.max must be reachable from base using step`,
     )
   }
+})
+
+test('provides valid combat damage text feedback configuration', () => {
+  assert.doesNotThrow(() => {
+    validateCombatFeedbackConfig(
+      COMBAT_FEEDBACK_CONFIG,
+      ACTIVE_SKILLS,
+    )
+  })
+})
+
+test('provides a valid config-driven default champion team', () => {
+  assert.doesNotThrow(() => {
+    validateChampionConfig({
+      activeSkillIds: new Set(
+        ACTIVE_SKILLS.map(({ id }) => id),
+      ),
+      championConfig: CHAMPION_CONFIG,
+      formationConfig: FORMATION_CONFIG,
+      fusionConfig: FUSION_CONFIG,
+      passiveAbilityIds: new Set(
+        PASSIVE_ABILITIES.map(({ id }) => id),
+      ),
+      raritySystem: CHARACTER_RARITY_SYSTEM_CONFIG,
+      statConfigs: CHARACTER_ALLOCATABLE_STATS,
+    })
+  })
 })
 
 test('provides valid tunable values for professions and combat content', () => {

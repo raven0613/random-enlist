@@ -87,6 +87,7 @@ export interface CombatDamageResult {
   readonly sourceId: string
   readonly targetId: string
   readonly kind: PassiveDamageKind
+  readonly damageSource?: CombatDamageSource
   readonly rawDamage: number
   readonly finalDamage: number
   readonly shieldAbsorbed: number
@@ -99,13 +100,39 @@ export interface CombatDamageRequest {
   readonly sourceId: string
   readonly targetId: string
   readonly kind: PassiveDamageKind
+  readonly damageSource?: CombatDamageSource
   readonly rawDamage: number
+}
+
+export type CombatDamageSource =
+  | {
+      readonly type: 'basic_attack'
+      readonly basicAttackId: BasicAttackId
+    }
+  | {
+      readonly type: 'active_skill'
+      readonly activeSkillId: string
+    }
+  | {
+      readonly type: 'passive_ability'
+      readonly passiveAbilityId: string
+    }
+  | {
+      readonly type: 'system'
+      readonly sourceId: string
+    }
+
+export type BattleDamageEvent = CombatDamageResult & {
+  readonly type: 'damage'
+  readonly damage: number
+  readonly damageSource: CombatDamageSource
 }
 
 export type ProjectilePayload =
   | {
       readonly type: 'basic_attack_damage'
       readonly actionId: string
+      readonly basicAttackId: BasicAttackId
       readonly rawDamage: number
     }
   | {
@@ -143,6 +170,7 @@ export interface BattleProjectile {
 export interface BattleAreaEffect {
   readonly id: string
   readonly actionId: string
+  readonly damageSource?: CombatDamageSource
   readonly sourceId: string
   readonly sourceTeamId: BattleTeamId
   readonly positionX: number
@@ -192,12 +220,7 @@ export type BattleEvent =
       readonly projectileId: string
       readonly targetId: string
     }
-  | {
-      readonly type: 'damage'
-      readonly sourceId: string
-      readonly targetId: string
-      readonly damage: number
-    }
+  | BattleDamageEvent
   | {
       readonly type: 'healing'
       readonly sourceId: string

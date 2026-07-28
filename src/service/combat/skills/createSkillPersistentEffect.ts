@@ -115,6 +115,10 @@ export function createSkillDamageArea(
   return {
     id: `area:${sequence}`,
     actionId: input.actionId,
+    damageSource: {
+      type: 'active_skill',
+      activeSkillId: input.resolvedSkill.id,
+    },
     sourceId: input.sourceId,
     sourceTeamId: source.teamId,
     positionX: center.positionX,

@@ -20,6 +20,7 @@ import {
   createBattleState,
 } from '../../../src/service/combat/battle/createBattleState.ts'
 import type {
+  BattleDamageEvent,
   BattleEvent,
   BattleProjectile,
   CombatantState,
@@ -103,9 +104,9 @@ function createDamagePathState(
   })
 }
 
-function getDamage(
+function getDamageEvent(
   events: readonly BattleEvent[],
-): number {
+): BattleDamageEvent {
   const event = events.find(
     (candidate) =>
       candidate.type === 'damage'
@@ -113,7 +114,8 @@ function getDamage(
   )
 
   assert.equal(event?.type, 'damage')
-  return event?.type === 'damage' ? event.damage : 0
+  assert.ok(event?.type === 'damage')
+  return event
 }
 
 test('routes melee and ranged basic attacks through basic-attack damage context', () => {
@@ -141,8 +143,23 @@ test('routes melee and ranged basic attacks through basic-attack damage context'
   )
   assert.ok(source)
   assert.equal(
-    getDamage(melee.events),
+    getDamageEvent(melee.events).damage,
     source.stats.attack * TEST_DAMAGE_MULTIPLIER,
+  )
+  assert.deepEqual(
+    getDamageEvent(melee.events).damageSource,
+    {
+      type: 'basic_attack',
+      basicAttackId: source.basicAttackId,
+    },
+  )
+  assert.equal(
+    melee.events.filter(
+      (event) =>
+        event.type === 'damage'
+        && event.targetId === 'target',
+    ).length,
+    1,
   )
 
   const rangedCombatants = createDamagePathState(
@@ -165,6 +182,7 @@ test('routes melee and ranged basic attacks through basic-attack damage context'
     payload: {
       type: 'basic_attack_damage',
       actionId: 'ranged-basic-action',
+      basicAttackId: source.basicAttackId,
       rawDamage: TEST_RAW_DAMAGE,
     },
   } as const satisfies BattleProjectile
@@ -181,8 +199,23 @@ test('routes melee and ranged basic attacks through basic-attack damage context'
   })
 
   assert.equal(
-    getDamage(ranged.events),
+    getDamageEvent(ranged.events).damage,
     TEST_RAW_DAMAGE * TEST_DAMAGE_MULTIPLIER,
+  )
+  assert.deepEqual(
+    getDamageEvent(ranged.events).damageSource,
+    {
+      type: 'basic_attack',
+      basicAttackId: source.basicAttackId,
+    },
+  )
+  assert.equal(
+    ranged.events.filter(
+      (event) =>
+        event.type === 'damage'
+        && event.targetId === 'target',
+    ).length,
+    1,
   )
 })
 
@@ -222,14 +255,25 @@ test('routes direct, area, and periodic damage through their distinct contexts',
     trigger: 'cast_complete',
   })
   assert.equal(
-    getDamage(direct.events),
+    getDamageEvent(direct.events).damage,
     TEST_RAW_DAMAGE * TEST_DAMAGE_MULTIPLIER,
+  )
+  assert.deepEqual(
+    getDamageEvent(direct.events).damageSource,
+    {
+      type: 'active_skill',
+      activeSkillId: source.resolvedActiveSkill.id,
+    },
   )
 
   const area = advanceAreaEffects({
     areas: [{
       id: 'test-area',
       actionId: 'area-action',
+      damageSource: {
+        type: 'active_skill',
+        activeSkillId: source.resolvedActiveSkill.id,
+      },
       sourceId: 'source',
       sourceTeamId: 'player',
       positionX: 42,
@@ -244,8 +288,15 @@ test('routes direct, area, and periodic damage through their distinct contexts',
     elapsedSeconds: 1,
   })
   assert.equal(
-    getDamage(area.events),
+    getDamageEvent(area.events).damage,
     TEST_RAW_DAMAGE * TEST_DAMAGE_MULTIPLIER,
+  )
+  assert.deepEqual(
+    getDamageEvent(area.events).damageSource,
+    {
+      type: 'active_skill',
+      activeSkillId: source.resolvedActiveSkill.id,
+    },
   )
 
   const periodicCombatants =
@@ -271,6 +322,10 @@ test('routes direct, area, and periodic damage through their distinct contexts',
       },
     },
     instanceId: 'test-periodic-status',
+    damageSource: {
+      type: 'active_skill',
+      activeSkillId: source.resolvedActiveSkill.id,
+    },
     sourceAttackPower: TEST_RAW_DAMAGE,
     sourceId: 'source',
     target: periodicTarget,
@@ -286,7 +341,14 @@ test('routes direct, area, and periodic damage through their distinct contexts',
   })
 
   assert.equal(
-    getDamage(periodic.events),
+    getDamageEvent(periodic.events).damage,
     TEST_RAW_DAMAGE * TEST_DAMAGE_MULTIPLIER,
+  )
+  assert.deepEqual(
+    getDamageEvent(periodic.events).damageSource,
+    {
+      type: 'active_skill',
+      activeSkillId: source.resolvedActiveSkill.id,
+    },
   )
 })

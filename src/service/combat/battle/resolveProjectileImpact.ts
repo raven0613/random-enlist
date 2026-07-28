@@ -63,6 +63,10 @@ export function resolveProjectileImpact({
         sourceId: projectile.sourceId,
         targetId: impactTargetId,
         kind: 'basic_attack',
+        damageSource: {
+          type: 'basic_attack',
+          basicAttackId: projectile.payload.basicAttackId,
+        },
         rawDamage: projectile.payload.rawDamage,
       },
       battleConfig,

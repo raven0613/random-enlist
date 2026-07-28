@@ -14,6 +14,9 @@ import {
 import {
   CharacterPortrait,
 } from './CharacterPortrait.tsx'
+import {
+  CharacterRarityBadge,
+} from './CharacterRarityBadge.tsx'
 import './CharacterSummary.scss'
 
 interface CharacterSummaryProps {
@@ -47,9 +50,12 @@ export function CharacterSummary({
         />
 
         <div>
-          <p className="character-summary__profession">
-            {profession.displayName}
-          </p>
+          <div className="character-summary__classification">
+            <p className="character-summary__profession">
+              {profession.displayName}
+            </p>
+            <CharacterRarityBadge rarityId={character.rarity} />
+          </div>
           <h3>{character.name}</h3>
           <p className="character-summary__status">
             {CHARACTER_STATUS_LABELS[character.status]}

@@ -22,6 +22,7 @@ import {
 
 interface ApplyForcedDisplacementInput {
   readonly actionId: string
+  readonly activeSkillId: string
   readonly battleConfig: BattleConfig
   readonly battleId: string
   readonly combatants: readonly CombatantState[]
@@ -113,6 +114,10 @@ function applyCollisionDamage(
         sourceId: input.sourceId,
         targetId,
         kind: 'active_skill',
+        damageSource: {
+          type: 'active_skill',
+          activeSkillId: input.activeSkillId,
+        },
         rawDamage:
           input.sourceAttackPower
           * input.effect.collisionDamage.damageMultiplier,

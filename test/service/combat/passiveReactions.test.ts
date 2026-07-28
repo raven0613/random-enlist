@@ -191,6 +191,21 @@ for (const level of [3, 5]) {
       [],
     )
     assert.equal(hit.effectExecutions, reaction.actions.length)
+    const passiveDamageEvent = hit.events.find(
+      (event) =>
+        event.type === 'damage'
+        && event.damageSource.type === 'passive_ability',
+    )
+    assert.equal(passiveDamageEvent?.type, 'damage')
+    assert.deepEqual(
+      passiveDamageEvent?.type === 'damage'
+        ? passiveDamageEvent.damageSource
+        : null,
+      {
+        type: 'passive_ability',
+        passiveAbilityId: 'precision_calibration',
+      },
+    )
 
     const secondHit = executeDamageEvent(
       hit.combatants,

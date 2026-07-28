@@ -166,6 +166,10 @@ export function executeSkillEffects(
               sourceId: input.sourceId,
               targetId: target.instanceId,
               kind: 'active_skill',
+              damageSource: {
+                type: 'active_skill',
+                activeSkillId: input.resolvedSkill.id,
+              },
               rawDamage:
                 input.sourceAttackPower
                 * getSkillDamageMultiplier(
@@ -302,6 +306,7 @@ export function executeSkillEffects(
         case 'forced_displacement': {
           const result = applySkillForcedDisplacement({
             actionId: input.actionId,
+            activeSkillId: input.resolvedSkill.id,
             battleConfig: input.battleConfig,
             battleId: input.battleId,
             combatants,

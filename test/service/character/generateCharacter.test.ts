@@ -16,8 +16,13 @@ import {
   CHARACTER_NAMES,
 } from '../../../src/configs/character/characterNames.ts'
 import {
-  CHARACTER_STAT_RANGES,
+  CHARACTER_ALLOCATABLE_STATS,
+  PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
 } from '../../../src/configs/character/characterStats.ts'
+import {
+  CHARACTER_RARITIES,
+  CHARACTER_RARITY_SYSTEM_CONFIG,
+} from '../../../src/configs/character/characterRarities.ts'
 import {
   PROFESSIONS,
 } from '../../../src/configs/character/professions.ts'
@@ -30,22 +35,22 @@ import {
 import {
   generateCharacter,
 } from '../../../src/service/character/generateCharacter.ts'
+import {
+  calculateCharacterStatInvestment,
+} from '../../../src/service/character/stats/characterStatAllocation.ts'
+import {
+  calculateRarityStatBudget,
+} from '../../../src/service/character/stats/calculateRarityStatBudget.ts'
 import type {
   RandomSource,
 } from '../../../src/service/character/characterTypes.ts'
 
-function createSequenceRandomSource(values: readonly number[]): RandomSource {
-  let currentIndex = 0
+function createSeededRandomSource(seed: number): RandomSource {
+  let state = seed
 
   return () => {
-    const value = values[currentIndex]
-
-    if (value === undefined) {
-      throw new Error(`Test random sequence exhausted at index ${currentIndex}`)
-    }
-
-    currentIndex += 1
-    return value
+    state = (state * 1664525 + 1013904223) >>> 0
+    return state / 0x1_0000_0000
   }
 }
 
@@ -54,35 +59,21 @@ function createConstantRandomSource(value: number): RandomSource {
 }
 
 test('generates the same candidate from the same controlled inputs', () => {
-  const randomValues = [
-    0.12,
-    0.24,
-    0.36,
-    0.48,
-    0.6,
-    0.72,
-    0.84,
-    0.16,
-    0.28,
-    0.4,
-    0.52,
-  ] as const
-
   const firstCandidate = generateCharacter({
     characterIdFactory: () => 'candidate-fixed',
     config: CHARACTER_GENERATION_CONFIG,
-    randomSource: createSequenceRandomSource(randomValues),
+    randomSource: createSeededRandomSource(12345),
   })
   const secondCandidate = generateCharacter({
     characterIdFactory: () => 'candidate-fixed',
     config: CHARACTER_GENERATION_CONFIG,
-    randomSource: createSequenceRandomSource(randomValues),
+    randomSource: createSeededRandomSource(12345),
   })
 
   assert.deepEqual(firstCandidate, secondCandidate)
 })
 
-test('selects the first configured content and minimum stats at random value zero', () => {
+test('selects the first configured rarity and content at random value zero', () => {
   const candidate = generateCharacter({
     characterIdFactory: () => 'candidate-minimum',
     config: CHARACTER_GENERATION_CONFIG,
@@ -93,6 +84,7 @@ test('selects the first configured content and minimum stats at random value zer
   assert.equal(candidate.name, CHARACTER_NAMES[0])
   assert.equal(candidate.portraitId, CHARACTER_PORTRAITS[0]?.id)
   assert.equal(candidate.professionId, PROFESSIONS[0].id)
+  assert.equal(candidate.rarity, CHARACTER_RARITIES[0].id)
   assert.equal(candidate.basicAttackId, BASIC_ATTACKS[0].id)
   assert.equal(candidate.activeSkillId, ACTIVE_SKILLS[0].id)
   assert.equal(candidate.passiveAbilityId, PASSIVE_ABILITIES[0].id)
@@ -117,16 +109,13 @@ test('selects the first configured content and minimum stats at random value zer
   assert.equal(candidate.status, 'candidate')
   assert.equal(candidate.recruitedAtRoundSeconds, null)
   assert.equal(candidate.idleSinceRoundSeconds, null)
-  assert.deepEqual(candidate.stats, {
-    health: CHARACTER_STAT_RANGES.health.min,
-    attack: CHARACTER_STAT_RANGES.attack.min,
-    defense: CHARACTER_STAT_RANGES.defense.min,
-    attacksPerSecond: CHARACTER_STAT_RANGES.attacksPerSecond.min,
-    movementSpeed: CHARACTER_STAT_RANGES.movementSpeed.min,
-  })
+  assert.equal(
+    candidate.stats.movementSpeed,
+    PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
+  )
 })
 
-test('selects the last configured content and maximum stats below random value one', () => {
+test('selects the last configured rarity and content below random value one', () => {
   const highestRandomValue = 1 - Number.EPSILON
   const candidate = generateCharacter({
     characterIdFactory: () => 'candidate-maximum',
@@ -140,33 +129,52 @@ test('selects the last configured content and maximum stats below random value o
     CHARACTER_PORTRAITS.at(-1)?.id,
   )
   assert.equal(candidate.professionId, PROFESSIONS.at(-1)?.id)
+  assert.equal(candidate.rarity, CHARACTER_RARITIES.at(-1)?.id)
   assert.equal(candidate.basicAttackId, BASIC_ATTACKS.at(-1)?.id)
   assert.equal(candidate.activeSkillId, ACTIVE_SKILLS.at(-1)?.id)
   assert.equal(candidate.passiveAbilityId, PASSIVE_ABILITIES.at(-1)?.id)
-  assert.deepEqual(candidate.stats, {
-    health: CHARACTER_STAT_RANGES.health.max,
-    attack: CHARACTER_STAT_RANGES.attack.max,
-    defense: CHARACTER_STAT_RANGES.defense.max,
-    attacksPerSecond: CHARACTER_STAT_RANGES.attacksPerSecond.max,
-    movementSpeed: CHARACTER_STAT_RANGES.movementSpeed.max,
-  })
+  assert.equal(
+    candidate.stats.movementSpeed,
+    PLAYER_CHARACTER_BASE_MOVEMENT_SPEED,
+  )
 })
 
-test('keeps every generated stat within its configured range and step', () => {
+test('spends the rarity budget while keeping stats on configured steps', () => {
   const candidate = generateCharacter({
     characterIdFactory: () => 'candidate-ranged',
     config: CHARACTER_GENERATION_CONFIG,
     randomSource: createConstantRandomSource(0.43),
   })
 
-  for (const statName of Object.keys(CHARACTER_STAT_RANGES)) {
-    const typedStatName = statName as keyof typeof CHARACTER_STAT_RANGES
-    const range = CHARACTER_STAT_RANGES[typedStatName]
-    const statValue = candidate.stats[typedStatName]
-    const stepCount = (statValue - range.min) / range.step
+  const rarity = CHARACTER_RARITIES.find(
+    ({ id }) => id === candidate.rarity,
+  )
 
-    assert.ok(statValue >= range.min)
-    assert.ok(statValue <= range.max)
+  assert.ok(rarity)
+
+  const investment = calculateCharacterStatInvestment(
+    candidate.stats,
+    CHARACTER_ALLOCATABLE_STATS,
+  )
+
+  assert.equal(
+    investment.total,
+    calculateRarityStatBudget(
+      rarity,
+      CHARACTER_RARITY_SYSTEM_CONFIG,
+    ),
+  )
+
+  for (const statName of Object.keys(CHARACTER_ALLOCATABLE_STATS)) {
+    const typedStatName =
+      statName as keyof typeof CHARACTER_ALLOCATABLE_STATS
+    const statConfig = CHARACTER_ALLOCATABLE_STATS[typedStatName]
+    const statValue = candidate.stats[typedStatName]
+    const stepCount =
+      (statValue - statConfig.base) / statConfig.step
+
+    assert.ok(statValue >= statConfig.base)
+    assert.ok(statValue <= statConfig.max)
     assert.ok(Math.abs(stepCount - Math.round(stepCount)) < Number.EPSILON * 10)
   }
 })
@@ -214,6 +222,6 @@ test('rejects random values outside the supported range', () => {
       config: CHARACTER_GENERATION_CONFIG,
       randomSource: createConstantRandomSource(1),
     }),
-    /Cannot generate character name: random source returned 1/,
+    /Cannot generate character rarity: random source returned 1/,
   )
 })

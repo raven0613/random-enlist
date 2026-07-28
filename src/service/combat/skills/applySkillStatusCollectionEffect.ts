@@ -3,6 +3,7 @@ import type {
 } from '../../../configs/combat/activeSkills.ts'
 import {
   calculateCombatDamage,
+  createDamageEvent,
 } from '../battle/applyCombatDamage.ts'
 import {
   applyDamageWithPassiveEffects,
@@ -121,6 +122,10 @@ export function consumeStatusesForDamage(
           sourceId: input.sourceId,
           targetId: target.instanceId,
           kind: 'active_skill',
+          damageSource: {
+            type: 'active_skill',
+            activeSkillId: input.resolvedSkill.id,
+          },
           rawDamage,
         },
       })
@@ -142,6 +147,10 @@ export function consumeStatusesForDamage(
         sourceId: input.sourceId,
         targetId: target.instanceId,
         kind: 'active_skill',
+        damageSource: {
+          type: 'active_skill',
+          activeSkillId: input.resolvedSkill.id,
+        },
         rawDamage,
       },
       input.battleConfig,
@@ -152,23 +161,23 @@ export function consumeStatusesForDamage(
       continue
     }
 
-    damageResults.push({
+    const damageResult = {
       actionId: input.actionId,
       sourceId: input.sourceId,
       targetId: target.instanceId,
       kind: 'active_skill',
+      damageSource: {
+        type: 'active_skill',
+        activeSkillId: input.resolvedSkill.id,
+      },
       rawDamage,
       finalDamage,
       shieldAbsorbed: 0,
       actualHealthDamage: 0,
       defeated: false,
-    })
-    events.push({
-      type: 'damage',
-      sourceId: input.sourceId,
-      targetId: target.instanceId,
-      damage: finalDamage,
-    })
+    } as const
+    damageResults.push(damageResult)
+    events.push(createDamageEvent(damageResult))
   }
 
   return {

@@ -16,6 +16,9 @@ import {
 import {
   CharacterPortrait,
 } from '../character/CharacterPortrait.tsx'
+import {
+  CharacterRarityBadge,
+} from '../character/CharacterRarityBadge.tsx'
 import './RosterMemberCard.scss'
 
 interface RosterMemberCardProps {
@@ -69,7 +72,10 @@ export function RosterMemberCard({
       />
 
       <div className="roster-member-card__identity">
-        <span>{profession.displayName}</span>
+        <div className="roster-member-card__classification">
+          <span>{profession.displayName}</span>
+          <CharacterRarityBadge rarityId={character.rarity} />
+        </div>
         <h3>{character.name}</h3>
         <p>{CHARACTER_STATUS_LABELS[character.status]}</p>
       </div>

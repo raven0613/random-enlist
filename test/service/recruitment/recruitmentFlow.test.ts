@@ -94,6 +94,8 @@ test('recruits only the selected candidate into an available roster slot', () =>
 
   assert.equal(result.roster.length, 1)
   assert.equal(result.roster[0]?.id, selectedCandidate.id)
+  assert.equal(result.roster[0]?.rarity, selectedCandidate.rarity)
+  assert.deepEqual(result.roster[0]?.stats, selectedCandidate.stats)
   assert.equal(result.roster[0]?.status, 'idle')
   assert.equal(result.roster[0]?.recruitedAtRoundSeconds, 12)
   assert.equal(result.roster[0]?.idleSinceRoundSeconds, 12)
@@ -212,6 +214,14 @@ test('replaces only the confirmed roster character and keeps the roster size', (
 
   assert.equal(result.roster.length, firstRecruitment.roster.length)
   assert.equal(result.roster[0]?.id, replacementCandidate.id)
+  assert.equal(
+    result.roster[0]?.rarity,
+    replacementCandidate.rarity,
+  )
+  assert.deepEqual(
+    result.roster[0]?.stats,
+    replacementCandidate.stats,
+  )
   assert.equal(result.roster[0]?.status, 'idle')
   assert.equal(
     result.roster[0]?.recruitedAtRoundSeconds,

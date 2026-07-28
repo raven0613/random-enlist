@@ -160,6 +160,10 @@ function executeAction(
         sourceId: source.instanceId,
         targetId,
         kind: 'passive',
+        damageSource: {
+          type: 'passive_ability',
+          passiveAbilityId: candidate.passiveAbilityId,
+        },
         rawDamage,
       },
       input.battleConfig,
@@ -257,6 +261,10 @@ function executeAction(
 
   const statusResult = applyStatus({
     definition: action.status,
+    damageSource: {
+      type: 'passive_ability',
+      passiveAbilityId: candidate.passiveAbilityId,
+    },
     instanceId: `status:${nextEffectSequence}`,
     sourceAttackAttribute:
       source.stats.attack

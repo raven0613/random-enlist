@@ -42,6 +42,12 @@ function createStatus(input: ApplyStatusInput): StatusInstance {
     naturalExpiration: definition.naturalExpiration,
     removedByControl: definition.removedByControl,
     snapshot: {
+      damageSource:
+        input.damageSource
+        ?? {
+          type: 'system',
+          sourceId: definition.statusId,
+        },
       sourceAttackAttribute:
         input.sourceAttackAttribute
         ?? input.sourceAttackPower,

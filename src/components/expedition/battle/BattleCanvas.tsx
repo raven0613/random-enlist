@@ -13,6 +13,9 @@ import {
   BATTLE_CONFIG,
 } from '../../../configs/combat/battleConfig.ts'
 import {
+  COMBAT_FEEDBACK_CONFIG,
+} from '../../../configs/combat/combatFeedback.ts'
+import {
   BattleRunner,
 } from '../../../service/combat/battle/BattleRunner.ts'
 import type {
@@ -83,6 +86,7 @@ export function BattleCanvas({
       battleScene = new BattleScene(
         application.stage,
         BATTLE_CONFIG,
+        COMBAT_FEEDBACK_CONFIG,
       )
       battleScene.sync(
         runner.getRenderFrame(),
