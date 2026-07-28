@@ -1,14 +1,24 @@
 import type {
   BattleEvent,
+  CombatEffectSource,
   CombatantState,
 } from './combatTypes.ts'
 
-export function applyHealing(
-  combatants: readonly CombatantState[],
-  sourceId: string,
-  targetId: string,
-  requestedAmount: number,
-): {
+interface ApplyHealingInput {
+  readonly combatants: readonly CombatantState[]
+  readonly effectSource: CombatEffectSource
+  readonly requestedAmount: number
+  readonly sourceId: string
+  readonly targetId: string
+}
+
+export function applyHealing({
+  combatants,
+  effectSource,
+  requestedAmount,
+  sourceId,
+  targetId,
+}: ApplyHealingInput): {
   readonly combatants: readonly CombatantState[]
   readonly event: BattleEvent | null
   readonly healedAmount: number
@@ -53,6 +63,7 @@ export function applyHealing(
       sourceId,
       targetId,
       amount: healedAmount,
+      effectSource,
     },
     healedAmount,
   }

@@ -1,6 +1,4 @@
-import {
-  applyDamageWithPassiveEffects,
-} from '../passives/executePassiveEffects.ts'
+import { applyDamageWithPassiveEffects } from '../passives/executePassiveEffects.ts'
 import type { BattleAreaEffect, BattleEvent, BattleProjectile, CombatDamageResult } from '../battle/combatTypes.ts'
 import { evaluateSkillEffectCondition } from './evaluateSkillEffectCondition.ts'
 import { selectSkillEffectTargets } from './selectSkillEffectTargets.ts'
@@ -10,17 +8,12 @@ import { applySkillForcedDisplacement, moveSkillSourceToTarget } from './applySk
 import { createQueuedSkillEffects } from './createQueuedSkillEffects.ts'
 import { createSkillDamageArea, createSpawnedSkillProjectile } from './createSkillPersistentEffect.ts'
 import { applySkillHealingEffect } from './applySkillHealingEffect.ts'
-import {
-  applySkillStatusEffect,
-  getStatusApplicationCount,
-} from './applySkillStatusEffect.ts'
+import { applySkillStatusEffect, getStatusApplicationCount } from './applySkillStatusEffect.ts'
 import {
   consumeStatusesForDamage,
   transferStatuses,
 } from './applySkillStatusCollectionEffect.ts'
-import {
-  createSkillEffectLimitError,
-} from './createSkillEffectLimitError.ts'
+import { createSkillEffectLimitError } from './createSkillEffectLimitError.ts'
 import { executeSkillDamageGroupPassives } from './executeSkillDamageGroupPassives.ts'
 
 export function executeSkillEffects(
@@ -242,6 +235,7 @@ export function executeSkillEffects(
         case 'heal':
         case 'heal_from_damage': {
           const result = applySkillHealingEffect({
+            activeSkillId: input.resolvedSkill.id,
             combatants,
             damageResults: queuedEffect.damageResults,
             effect: queuedEffect.effect,

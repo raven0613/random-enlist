@@ -455,6 +455,8 @@ Rex
 > 現正編隊、範本、站位調整與編隊面板見[戰鬥編隊規格](./combat_formation.md)及[戰鬥編隊實作規劃](./combat_formation_implementation.md)。
 >
 > 受擊傷害數字的來源、視覺節奏及 PixiJS 物件池見[戰鬥傷害跳字規格](./combat_floating_text.md)及[實作規劃](./combat_floating_text_implementation.md)。
+>
+> 戰場下方的我方即時狀態卡、可展開戰報與致死標示見[戰鬥即時資訊規格](./combat_hud.md)及[實作規劃](./combat_hud_implementation.md)。
 
 ## 12.1 戰鬥形式
 

@@ -16,6 +16,9 @@ import {
   COMBAT_FEEDBACK_CONFIG,
 } from '../../../configs/combat/combatFeedback.ts'
 import {
+  COMBAT_HUD_CONFIG,
+} from '../../../configs/combat/combatHud.ts'
+import {
   BattleRunner,
 } from '../../../service/combat/battle/BattleRunner.ts'
 import type {
@@ -25,15 +28,25 @@ import type {
 import {
   BattleScene,
 } from './BattleScene.ts'
+import {
+  createBattleHudSnapshot,
+} from './battleHudPresentation.ts'
+import type {
+  BattlePresentationUpdate,
+} from './battleHudPresentation.ts'
 
 interface BattleCanvasProps {
   readonly setup: BattleSetup
   readonly onBattleFinished: (outcome: BattleOutcome) => void
+  readonly onBattlePresentation: (
+    update: BattlePresentationUpdate,
+  ) => void
 }
 
 export function BattleCanvas({
   setup,
   onBattleFinished,
+  onBattlePresentation,
 }: BattleCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const [initializationError, setInitializationError] = useState<
@@ -53,7 +66,15 @@ export function BattleCanvas({
     let battleScene: BattleScene | null = null
     let isDisposed = false
     let hasReportedOutcome = false
+    let hudElapsedSeconds = 0
     let tickerCallback: ((ticker: Ticker) => void) | null = null
+
+    onBattlePresentation({
+      ...createBattleHudSnapshot(
+        runner.getRenderFrame().current,
+      ),
+      events: [],
+    })
 
     async function initializeBattleCanvas(): Promise<void> {
       await application.init({
@@ -110,10 +131,29 @@ export function BattleCanvas({
         )
 
         const outcome = renderFrame.current.outcome
+        const shouldUpdateHud =
+          events.length > 0
+          || hudElapsedSeconds + elapsedSeconds
+            >= COMBAT_HUD_CONFIG.snapshotUpdateIntervalSeconds
+          || outcome !== null
+
+        hudElapsedSeconds += elapsedSeconds
+
+        if (shouldUpdateHud) {
+          onBattlePresentation({
+            ...createBattleHudSnapshot(renderFrame.current),
+            events,
+          })
+          hudElapsedSeconds = 0
+        }
 
         if (outcome !== null && !hasReportedOutcome) {
           hasReportedOutcome = true
           onBattleFinished(outcome)
+
+          if (tickerCallback) {
+            application.ticker.remove(tickerCallback)
+          }
         }
       }
       application.ticker.add(tickerCallback)
@@ -149,7 +189,7 @@ export function BattleCanvas({
         })
       }
     }
-  }, [onBattleFinished, setup])
+  }, [onBattleFinished, onBattlePresentation, setup])
 
   return (
     <div className="battle-viewport__canvas-shell" ref={hostRef}>

@@ -291,14 +291,16 @@ export function advanceBattleStatuses({
             }
           }
         } else if (status.payload.type === 'periodic_heal') {
-          const healingResult = applyHealing(
-            nextCombatants,
-            status.sourceId,
-            status.targetId,
-            status.snapshot.sourceHealingPower
+          const healingResult = applyHealing({
+            combatants: nextCombatants,
+            effectSource: status.snapshot.damageSource,
+            requestedAmount:
+              status.snapshot.sourceHealingPower
               * status.payload.healingMultiplierPerTick
               * status.stacks,
-          )
+            sourceId: status.sourceId,
+            targetId: status.targetId,
+          })
 
           nextCombatants = healingResult.combatants
 

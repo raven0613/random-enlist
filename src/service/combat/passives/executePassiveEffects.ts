@@ -20,6 +20,9 @@ import {
   applyStatus,
 } from '../statuses/applyStatus.ts'
 import {
+  createStatusAppliedEvents,
+} from '../statuses/createStatusAppliedEvents.ts'
+import {
   getStatusAttributeMultiplier,
 } from '../statuses/statusQueries.ts'
 import {
@@ -225,12 +228,17 @@ function executeAction(
   }
 
   if (action.type === 'heal_max_health_ratio') {
-    const healing = applyHealing(
+    const healing = applyHealing({
       combatants,
-      source.instanceId,
+      effectSource: {
+        type: 'passive_ability',
+        passiveAbilityId: candidate.passiveAbilityId,
+      },
+      requestedAmount:
+        target.stats.health * action.maxHealthRatio,
+      sourceId: source.instanceId,
       targetId,
-      target.stats.health * action.maxHealthRatio,
-    )
+    })
 
     return {
       combatants: healing.combatants,
@@ -304,12 +312,7 @@ function executeAction(
         ? statusResult.combatant
         : combatant
     ),
-    events: [{
-      type: 'status_applied',
-      sourceId: source.instanceId,
-      targetId,
-      statusId: action.status.statusId,
-    }],
+    events: createStatusAppliedEvents(statusResult.status),
     nextEffectSequence: nextEffectSequence + 1,
     effectExecutions: 1,
   }

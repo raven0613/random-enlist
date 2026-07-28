@@ -9,6 +9,9 @@ import type {
 import type {
   CombatFeedbackConfig,
 } from '../../../configs/combat/combatFeedback.ts'
+import {
+  COMBAT_HUD_CONFIG,
+} from '../../../configs/combat/combatHud.ts'
 import type {
   BattleEvent,
   BattleRenderFrame,
@@ -114,16 +117,6 @@ export class BattleScene {
         color: 0xc9bfa6,
         alpha: 0.25,
       })
-      .rect(
-        HORIZONTAL_PADDING,
-        height * 0.72,
-        Math.max(0, width - HORIZONTAL_PADDING * 2),
-        2,
-      )
-      .fill({
-        color: 0x675d4c,
-        alpha: 0.5,
-      })
     this.#playerLabel.position.set(HORIZONTAL_PADDING, 12)
     this.#enemyLabel.position.set(
       Math.max(
@@ -215,7 +208,11 @@ export class BattleScene {
         attackRatio,
       )
     }
-    const baselineY = viewportHeight * 0.72
+    const baselineY = Math.max(
+      0,
+      viewportHeight
+        - COMBAT_HUD_CONFIG.battlefieldBottomPaddingPixels,
+    )
 
     for (const combatant of frame.current.combatants) {
       let combatantView = this.#combatantViews.get(

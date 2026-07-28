@@ -216,6 +216,7 @@ function createBattleMember(
       `${teamId}:${snapshotId}:${memberIndex + 1}:${member.id}`,
     sourceId: member.id,
     displayName: member.name,
+    portraitId: member.portraitId,
     teamId,
     side: teamId === 'player' ? 'left' : 'right',
     positionX: mapFormationPositionToBattlefield(

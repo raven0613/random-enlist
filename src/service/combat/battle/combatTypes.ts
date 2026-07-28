@@ -15,6 +15,9 @@ import type {
   CharacterStats,
 } from '../../character/characterTypes.ts'
 import type {
+  CharacterPortraitId,
+} from '../../../configs/character/characterPortraits.ts'
+import type {
   StatusInstance,
 } from '../statuses/statusTypes.ts'
 import type {
@@ -37,6 +40,7 @@ export interface BattleCombatantSetup {
   readonly instanceId: string
   readonly sourceId: string
   readonly displayName: string
+  readonly portraitId: CharacterPortraitId | null
   readonly teamId: BattleTeamId
   readonly side: CombatantSide
   readonly positionX: number
@@ -104,7 +108,7 @@ export interface CombatDamageRequest {
   readonly rawDamage: number
 }
 
-export type CombatDamageSource =
+export type CombatEffectSource =
   | {
       readonly type: 'basic_attack'
       readonly basicAttackId: BasicAttackId
@@ -121,6 +125,8 @@ export type CombatDamageSource =
       readonly type: 'system'
       readonly sourceId: string
     }
+
+export type CombatDamageSource = CombatEffectSource
 
 export type BattleDamageEvent = CombatDamageResult & {
   readonly type: 'damage'
@@ -226,6 +232,15 @@ export type BattleEvent =
       readonly sourceId: string
       readonly targetId: string
       readonly amount: number
+      readonly effectSource: CombatEffectSource
+    }
+  | {
+      readonly type: 'shield_applied'
+      readonly sourceId: string
+      readonly targetId: string
+      readonly statusId: string
+      readonly amount: number
+      readonly effectSource: CombatEffectSource
     }
   | {
       readonly type: 'forced_displacement'

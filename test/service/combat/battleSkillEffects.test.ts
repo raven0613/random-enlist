@@ -134,9 +134,15 @@ test('emergency heal restores the selected injured ally without exceeding maximu
   assert.ok(healedAlly)
   assert.ok(healedAlly.currentHealth > 1)
   assert.ok(healedAlly.currentHealth <= healedAlly.stats.health)
-  assert.ok(
-    resolution.events.some(({ type }) => type === 'healing'),
+  const healingEvent = resolution.events.find(
+    (event) => event.type === 'healing',
   )
+
+  assert.ok(healingEvent)
+  assert.deepEqual(healingEvent.effectSource, {
+    type: 'active_skill',
+    activeSkillId: 'emergency_heal',
+  })
 })
 
 test('shield bash composes damage, a charge, and knockback', () => {

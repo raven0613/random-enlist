@@ -22,6 +22,9 @@ export function createCombatantSetup(
     instanceId,
     sourceId: overrides.sourceId ?? instanceId,
     displayName: overrides.displayName ?? instanceId,
+    portraitId: overrides.portraitId ?? (
+      teamId === 'player' ? 'ember' : null
+    ),
     teamId,
     side: overrides.side ?? (
       teamId === 'player' ? 'left' : 'right'

@@ -167,6 +167,18 @@
 }
 
 .battle-viewport__active-battle {
+  --combat-hud-height: clamp(96px, 28%, 148px);
+  --combat-hud-padding: clamp(5px, 0.6vw, 8px);
+  --combat-hud-gap: clamp(4px, 0.5vw, 7px);
+  --combat-hud-meter-transition: 100ms;
+  --combat-hud-state-transition: 140ms;
+  --combat-log-entry-transition: 150ms;
+  --combat-log-expand-transition: 190ms ease-out;
+
+  display: grid;
+  grid-template-rows:
+    minmax(0, 1fr)
+    var(--combat-hud-height);
   overflow: hidden;
   border: 1px solid rgba(65, 58, 47, 0.5);
   background: rgba(243, 236, 217, 0.22);
@@ -197,8 +209,9 @@
 
 .battle-viewport__result {
   position: absolute;
+  z-index: 5;
+  top: 8px;
   right: 10px;
-  bottom: 9px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -217,6 +230,14 @@
     color: var(--color-ink);
     font: 700 0.56rem/1 var(--font-mono);
     cursor: pointer;
+  }
+}
+
+@media (max-height: 720px) {
+  .battle-viewport__active-battle {
+    --combat-hud-height: 92px;
+    --combat-hud-padding: 5px;
+    --combat-hud-gap: 4px;
   }
 }
 

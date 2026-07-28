@@ -86,6 +86,7 @@ export function createPlayerBattleTeam({
       instanceId: `player:${character.id}`,
       sourceId: character.id,
       displayName: character.name,
+      portraitId: character.portraitId,
       teamId: 'player',
       side: 'left',
       positionX: mapFormationPositionToBattlefield(
@@ -140,6 +141,7 @@ export function createEnemyBattleTeam({
         `${encounter.id}:enemy:${enemyIndex + 1}:${monster.id}`,
       sourceId: monster.id,
       displayName: monster.displayName,
+      portraitId: null,
       teamId: 'enemy',
       side: 'right',
       positionX: getEnemyPosition(

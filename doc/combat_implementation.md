@@ -9,7 +9,7 @@
 > 技能效果架構：[主動技能效果系統實作規格](./skill_effect_implementation.md)
 >
 > 傷害跳字改版：[戰鬥傷害跳字實作規劃](./combat_floating_text_implementation.md)
->
+> 戰鬥即時資訊：[戰鬥即時資訊實作規劃](./combat_hud_implementation.md)
 > 目前 UI 配置：[核心遊戲介面配置實作規劃](./ui_layout_implementation.md)
 >
 > 本文件記錄架構、分段實作與驗收邊界；各階段依使用者指示開始。
@@ -303,8 +303,10 @@ Buff、Debuff、控制、護盾及週期效果共用狀態生命週期；傷害�
 `BattleViewport` 保留節點路線與戰鬥版位的頁面責任：
 
 - 沒有正式戰鬥輸入時顯示既有空狀態。
-- 有戰鬥輸入時掛載 `BattleCanvas`。
+- 有戰鬥輸入時組裝 `BattleCanvas` 與戰鬥即時資訊區。
 - 不建立敵人、不選擇目標、不計算技能條或傷害。
+
+我方即時狀態卡與戰報使用 React／DOM 呈現，以沿用既有角色圖片、原生捲動、按鈕焦點及 `aria-expanded`。它們只讀取 `BattleRunner` 已產生的顯示快照與一次性事件，不把 React state、DOM 尺寸或捲動位置寫回戰鬥核心。完整資料橋接與元件責任見[戰鬥即時資訊實作規劃](./combat_hud_implementation.md)。
 
 ## 9.2 BattleCanvas
 
@@ -462,6 +464,7 @@ React props 只提供正式的 Runner 或建立 Runner 所需的戰鬥輸入與�
 - 在 `BattleViewport` 掛載 `BattleCanvas`。
 - 建立 `BattleScene` 與任意數量的 `CombatantView`。
 - 以可替換佔位圖形顯示單位、投射物、生命、技能條、左右面向、移動及第一版必要演出。
+- 在戰場下方接入我方即時狀態卡與可展開戰報，不建立第二份權威戰鬥狀態。
 - 使用快照插值，不讓動畫完成事件回寫核心規則。
 - 完成 TypeScript build、ESLint 與可執行的非瀏覽器測試。
 

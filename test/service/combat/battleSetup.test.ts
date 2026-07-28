@@ -112,6 +112,7 @@ test('converts available current formation members into shared battle input', ()
   assert.equal(playerTeam.length, 1)
   assert.equal(playerTeam[0]?.sourceId, character.id)
   assert.equal(playerTeam[0]?.displayName, character.name)
+  assert.equal(playerTeam[0]?.portraitId, character.portraitId)
   assert.equal(
     playerTeam[0]?.positionX,
     BATTLE_CONFIG.playerDeploymentMinimumX
@@ -258,6 +259,7 @@ test('creates every configured enemy including duplicates beyond five members', 
 
   assert.ok(PROTOTYPE_ENCOUNTER.monsterIds.length > 5)
   assert.ok(repeatedMonsterId)
+  assert.ok(enemyTeam.every(({ portraitId }) => portraitId === null))
   assert.equal(
     enemyTeam.length,
     PROTOTYPE_ENCOUNTER.monsterIds.length,

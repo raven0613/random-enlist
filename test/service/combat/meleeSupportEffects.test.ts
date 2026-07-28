@@ -15,6 +15,9 @@ import {
 import {
   executeSkillEffects,
 } from '../../../src/service/combat/skills/executeSkillEffects.ts'
+import {
+  advanceBattleStatuses,
+} from '../../../src/service/combat/statuses/advanceBattleStatuses.ts'
 import type {
   CombatantState,
 } from '../../../src/service/combat/battle/combatTypes.ts'
@@ -193,6 +196,26 @@ test('attack-scaled healing and periodic healing use the saved healing power', (
     ally?.statuses[0]?.snapshot.sourceHealingPower,
     100,
   )
+  const directHealingEvent = result.events.find(
+    (event) => event.type === 'healing',
+  )
+  const periodicResult = advanceBattleStatuses({
+    battleConfig: BATTLE_CONFIG,
+    combatants: result.combatants,
+    elapsedSeconds: 1,
+  })
+  const periodicHealingEvent = periodicResult.events.find(
+    (event) => event.type === 'healing',
+  )
+
+  assert.deepEqual(directHealingEvent?.effectSource, {
+    type: 'active_skill',
+    activeSkillId: skill.id,
+  })
+  assert.deepEqual(periodicHealingEvent?.effectSource, {
+    type: 'active_skill',
+    activeSkillId: skill.id,
+  })
 })
 
 test('a defense-scaled shield absorbs damage and its lethal protection is consumed once per battle', () => {
@@ -223,6 +246,16 @@ test('a defense-scaled shield absorbs damage and its lethal protection is consum
     },
   }])
   const shielded = execute(shieldSkill)
+  const shieldEvent = shielded.events.find(
+    (event) => event.type === 'shield_applied',
+  )
+
+  assert.ok(shieldEvent)
+  assert.equal(shieldEvent.amount, 80)
+  assert.deepEqual(shieldEvent.effectSource, {
+    type: 'active_skill',
+    activeSkillId: shieldSkill.id,
+  })
   const firstHit = applyDamage(
     shielded.combatants,
     {

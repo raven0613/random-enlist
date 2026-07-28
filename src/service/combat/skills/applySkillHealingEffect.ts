@@ -21,6 +21,7 @@ type HealingEffect = Extract<
 >
 
 interface ApplySkillHealingEffectInput {
+  readonly activeSkillId: string
   readonly combatants: readonly CombatantState[]
   readonly damageResults: readonly CombatDamageResult[]
   readonly effect: HealingEffect
@@ -73,12 +74,16 @@ export function applySkillHealingEffect(
       break
   }
 
-  const result = applyHealing(
-    input.combatants,
-    input.sourceId,
-    target.instanceId,
+  const result = applyHealing({
+    combatants: input.combatants,
+    effectSource: {
+      type: 'active_skill',
+      activeSkillId: input.activeSkillId,
+    },
     requestedAmount,
-  )
+    sourceId: input.sourceId,
+    targetId: target.instanceId,
+  })
 
   return {
     combatants: result.combatants,

@@ -12,11 +12,11 @@ export interface ChampionConfig {
       readonly id: string
       readonly name: string
       readonly portraitId:
-        import('../character/characterPortraits.ts').CharacterPortraitId
+      import('../character/characterPortraits.ts').CharacterPortraitId
       readonly professionId:
-        import('../character/professions.ts').ProfessionId
+      import('../character/professions.ts').ProfessionId
       readonly rarity:
-        import('../character/characterRarities.ts').CharacterRarityId
+      import('../character/characterRarities.ts').CharacterRarityId
       readonly formationPositionX: number
       readonly stats: {
         readonly health: number
@@ -25,14 +25,14 @@ export interface ChampionConfig {
         readonly attacksPerSecond: number
       }
       readonly basicAttackId:
-        import('../combat/basicAttacks.ts').BasicAttackId
+      import('../combat/basicAttacks.ts').BasicAttackId
       readonly activeSkillId:
-        import('../combat/activeSkills.ts').ActiveSkillId
+      import('../combat/activeSkills.ts').ActiveSkillId
       readonly activeSkillLevel: number
       readonly activeSkillBranch:
-        import('../combat/activeSkills.ts').ActiveSkillBranch | null
+      import('../combat/activeSkills.ts').ActiveSkillBranch | null
       readonly passiveAbilityId:
-        import('../combat/passiveAbilities.ts').PassiveAbilityId
+      import('../combat/passiveAbilities.ts').PassiveAbilityId
       readonly passiveAbilityLevel: number
     }[]
   }
@@ -45,7 +45,7 @@ export const CHAMPION_CONFIG = {
   temporaryMapAccessEnabled: true,
   defaultChampion: {
     id: 'default-champion-v1',
-    name: '灰燼守望者',
+    name: '冠軍',
     createdRoundSequence: 0,
     roundsDefended: 0,
     members: [

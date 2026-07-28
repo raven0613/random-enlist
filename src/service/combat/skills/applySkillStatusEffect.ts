@@ -8,6 +8,9 @@ import type {
 import {
   applyStatus,
 } from '../statuses/applyStatus.ts'
+import {
+  createStatusAppliedEvents,
+} from '../statuses/createStatusAppliedEvents.ts'
 import type {
   ExecuteSkillEffectsInput,
 } from './skillEffectTypes.ts'
@@ -103,12 +106,7 @@ export function applySkillStatusEffect({
         ? application.combatant
         : combatant
     )
-    events.push({
-      type: 'status_applied',
-      sourceId: executeInput.sourceId,
-      targetId,
-      statusId: application.status.statusId,
-    })
+    events.push(...createStatusAppliedEvents(application.status))
     sequence += 1
 
     if (application.reachedMaximumStacks) {

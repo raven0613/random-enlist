@@ -16,6 +16,9 @@ import type {
 import type {
   StatusInstance,
 } from '../statuses/statusTypes.ts'
+import {
+  createStatusAppliedEvents,
+} from '../statuses/createStatusAppliedEvents.ts'
 import type {
   ExecuteSkillEffectsInput,
 } from './skillEffectTypes.ts'
@@ -304,12 +307,9 @@ export function transferStatuses(
 
   return {
     combatants,
-    events: transferred.map(() => ({
-      type: 'status_applied' as const,
-      sourceId: input.sourceId,
-      targetId: target.instanceId,
-      statusId: effect.statusId,
-    })),
+    events: transferred.flatMap((status) =>
+      createStatusAppliedEvents(status)
+    ),
     nextEffectSequence: sequence,
   }
 }

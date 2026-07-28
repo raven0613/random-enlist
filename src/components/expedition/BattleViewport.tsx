@@ -22,8 +22,8 @@ import {
   useRoundStore,
 } from '../../store/useRoundStore.ts'
 import {
-  BattleCanvas,
-} from './battle/BattleCanvas.tsx'
+  ActiveBattleView,
+} from './battle/ActiveBattleView.tsx'
 import {
   FormationPreview,
 } from '../formation/FormationPreview.tsx'
@@ -135,35 +135,14 @@ export function BattleViewport() {
             </div>
           </div>
         ) : battleSession ? (
-          <div className="battle-viewport__active-battle">
-            <BattleCanvas
-              setup={battleSession.setup}
-              onBattleFinished={handleBattleFinished}
-            />
-            {battleStatus === 'finished' ? (
-              <div className="battle-viewport__result">
-                <strong>
-                  {battleOutcome === 'player_victory'
-                    ? battleSession.kind === 'champion'
-                      ? '勝利，新冠軍已誕生'
-                      : '我方勝利'
-                    : '我方戰敗'}
-                </strong>
-                <button
-                  type="button"
-                  onClick={handleReturnToPreparation}
-                >
-                  返回整備
-                </button>
-              </div>
-            ) : (
-              <span className="battle-viewport__status">
-                {battleSession.kind === 'champion'
-                  ? '冠軍戰・自動戰鬥中'
-                  : '自動戰鬥中'}
-              </span>
-            )}
-          </div>
+          <ActiveBattleView
+            battleKind={battleSession.kind}
+            battleOutcome={battleOutcome}
+            battleStatus={battleStatus}
+            setup={battleSession.setup}
+            onBattleFinished={handleBattleFinished}
+            onReturnToPreparation={handleReturnToPreparation}
+          />
         ) : (
           <div className="battle-viewport__empty">
             <strong>戰鬥資料已中斷</strong>
