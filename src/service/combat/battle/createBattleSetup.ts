@@ -3,7 +3,7 @@ import type {
 } from '../../../configs/combat/battleConfig.ts'
 import type {
   EncounterConfig,
-} from '../../../configs/combat/prototypeEncounter.ts'
+} from '../../../configs/combat/encounterTypes.ts'
 import type {
   MonsterConfig,
 } from '../../../configs/combat/monsters.ts'
@@ -40,20 +40,15 @@ interface CreateBattleSetupInput
   extends CreatePlayerBattleTeamInput, CreateEnemyBattleTeamInput {}
 
 function getEnemyPosition(
-  enemyIndex: number,
-  enemyCount: number,
+  positionRatio: number,
   battleConfig: BattleConfig,
 ): number {
-  if (enemyCount <= 1) {
-    return battleConfig.enemyDeploymentMinimumX
-  }
-
   const deploymentWidth =
     battleConfig.enemyDeploymentMaximumX
     - battleConfig.enemyDeploymentMinimumX
 
   return battleConfig.enemyDeploymentMinimumX
-    + deploymentWidth * (enemyIndex / (enemyCount - 1))
+    + deploymentWidth * positionRatio
 }
 
 export function createPlayerBattleTeam({
@@ -127,37 +122,39 @@ export function createEnemyBattleTeam({
     monsterById.set(monster.id, monster)
   }
 
-  return encounter.monsterIds.map((monsterId, enemyIndex) => {
-    const monster = monsterById.get(monsterId)
+  return encounter.enemies.map((enemy) => {
+    const monster = monsterById.get(enemy.monsterId)
 
     if (!monster) {
       throw new Error(
-        `Encounter ${encounter.id} references unknown monster ${monsterId}`,
+        `Encounter ${encounter.id} references unknown monster ${enemy.monsterId}`,
       )
     }
 
     return {
-      instanceId:
-        `${encounter.id}:enemy:${enemyIndex + 1}:${monster.id}`,
+      instanceId: enemy.instanceId,
       sourceId: monster.id,
       displayName: monster.displayName,
       portraitId: null,
       teamId: 'enemy',
       side: 'right',
       positionX: getEnemyPosition(
-        enemyIndex,
-        encounter.monsterIds.length,
+        enemy.positionRatio,
         battleConfig,
       ),
       unitWidth: monster.unitWidth,
       stats: {
-        ...monster.stats,
+        health: monster.stats.health * enemy.statMultiplier,
+        attack: monster.stats.attack * enemy.statMultiplier,
+        defense: monster.stats.defense * enemy.statMultiplier,
+        attacksPerSecond: monster.stats.attacksPerSecond,
+        movementSpeed: monster.stats.movementSpeed,
       },
       basicAttackId: monster.basicAttackId,
       activeSkillId: monster.activeSkillId,
-      activeSkillLevel: monster.activeSkillLevel,
-      activeSkillBranch: monster.activeSkillBranch,
-      passiveAbilities: monster.passiveAbilities.map(
+      activeSkillLevel: enemy.activeSkillLevel,
+      activeSkillBranch: enemy.activeSkillBranch,
+      passiveAbilities: enemy.passiveAbilities.map(
         (passiveAbility) => ({
           ...passiveAbility,
         }),

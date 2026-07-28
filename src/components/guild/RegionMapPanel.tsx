@@ -8,46 +8,98 @@ import {
 import {
   useRoundStore,
 } from '../../store/useRoundStore.ts'
+import {
+  StageDetails,
+} from './StageDetails.tsx'
+import {
+  StageMapCard,
+} from './StageMapCard.tsx'
 
 export function RegionMapPanel() {
-  const [challengeError, setChallengeError] = useState<
-    string | null
-  >(null)
-  const champion = useRoundStore((state) => state.champion)
-  const battleStatus = useRoundStore(
-    (state) => state.battleStatus,
+  const [actionError, setActionError] = useState<string | null>(null)
+  const roundMap = useRoundStore((state) => state.roundMap)
+  const selectedStageId = useRoundStore(
+    (state) => state.selectedStageId,
   )
+  const completedStageIds = useRoundStore(
+    (state) => state.completedStageIds,
+  )
+  const finalStageUnlockBossCount = useRoundStore(
+    (state) => state.levelRules.finalStageUnlockBossCount,
+  )
+  const activeExpedition = useRoundStore(
+    (state) => state.activeExpedition,
+  )
+  const isFinalStageUnlocked = useRoundStore(
+    (state) => state.isFinalStageUnlocked,
+  )
+  const isFinalMissionCompleted = useRoundStore(
+    (state) => state.isFinalMissionCompleted,
+  )
+  const champion = useRoundStore((state) => state.champion)
+  const battleStatus = useRoundStore((state) => state.battleStatus)
   const currentFormation = useRoundStore(
     (state) => state.currentFormation,
+  )
+  const selectStage = useRoundStore((state) => state.selectStage)
+  const startSelectedStage = useRoundStore(
+    (state) => state.startSelectedStage,
   )
   const startChampionChallenge = useRoundStore(
     (state) => state.startChampionChallenge,
   )
+  const selectedStage = [
+    ...roundMap.sideStages,
+    roundMap.finalStage,
+  ].find(({ id }) => id === selectedStageId)
+  const completedSideBossCount = roundMap.sideStages.filter(
+    ({ id }) => completedStageIds.includes(id),
+  ).length
+  const finalStageUnlockLabel =
+    `擊敗 ${finalStageUnlockBossCount} 名區域 Boss 後解鎖`
   const assignedMemberCount = currentFormation.slots.filter(
     ({ characterId }) => characterId !== null,
   ).length
+
+  function handleSelectStage(stageId: string): void {
+    const result = selectStage(stageId)
+
+    setActionError(
+      result.ok
+        ? null
+        : result.reason === 'stage_locked'
+          ? '魔王城尚未解鎖。'
+          : '無法選取這個地點。',
+    )
+  }
+
+  function handleStartStage(): void {
+    const result = startSelectedStage()
+
+    setActionError(
+      result.ok
+        ? null
+        : result.reason === 'battle_unavailable'
+          ? '目前戰鬥尚未結束。'
+          : '目前無法開始此遠征。',
+    )
+  }
 
   function handleChampionChallenge(): void {
     const result = startChampionChallenge()
 
     if (result.ok) {
-      setChallengeError(null)
+      setActionError(null)
       return
     }
 
-    switch (result.reason) {
-      case 'battle_unavailable':
-        setChallengeError('目前已有戰鬥進行中。')
-        break
-      case 'formation_incomplete':
-        setChallengeError(
-          `冠軍戰需要完整 ${FORMATION_CONFIG.maxPlayerFormationSize} 人現正編隊。`,
-        )
-        break
-      case 'invalid_challenger':
-        setChallengeError(`無法建立冠軍戰：${result.message}`)
-        break
-    }
+    setActionError(
+      result.reason === 'formation_incomplete'
+        ? `冠軍戰需要完整 ${FORMATION_CONFIG.maxPlayerFormationSize} 人現正編隊。`
+        : result.reason === 'invalid_challenger'
+          ? `無法建立冠軍戰：${result.message}`
+          : '競技場目前尚未開放。',
+    )
   }
 
   return (
@@ -60,51 +112,88 @@ export function RegionMapPanel() {
           <p className="section-kicker">Region Board</p>
           <h2 id="region-map-heading">區域地圖</h2>
         </div>
-        <span>目前冠軍・維持 {champion.roundsDefended} 輪</span>
+        <span>
+          區域 Boss・{completedSideBossCount}/
+          {roundMap.sideStages.length}
+        </span>
       </header>
 
-      <div className="region-map-panel__canvas">
-        <div className="region-map-panel__route" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="region-map-panel__champion">
-          <div className="region-map-panel__champion-title">
-            <span>Champion Trial</span>
-            <strong>{champion.name}</strong>
-          </div>
-          <ol aria-label="目前冠軍成員">
-            {champion.members.map((member) => (
-              <li key={member.id}>
-                <span>{member.name}</span>
-                <small>
-                  {member.rarity}・主動技 Lv.{member.activeSkillLevel}
-                </small>
-              </li>
+      <div className="region-map-panel__content">
+        <div className="region-map-panel__locations">
+          <div className="region-map-panel__stage-grid">
+            {roundMap.sideStages.map((stage) => (
+              <StageMapCard
+                key={stage.id}
+                stage={stage}
+                isCompleted={completedStageIds.includes(stage.id)}
+                isSelected={selectedStageId === stage.id}
+                onSelect={() => handleSelectStage(stage.id)}
+              />
             ))}
-          </ol>
-          <p>
-            雙方基礎屬性統一換算為 SR 標準；技能與被動維持實際等級。
-          </p>
-          <button
-            type="button"
-            disabled={battleStatus !== 'preparing'}
-            onClick={handleChampionChallenge}
-          >
-            {battleStatus === 'preparing'
-              ? `以現正編隊挑戰（${assignedMemberCount}/${FORMATION_CONFIG.maxPlayerFormationSize}）`
-              : '戰鬥進行中'}
-          </button>
-          {challengeError ? (
-            <p
-              className="region-map-panel__error"
-              role="alert"
-            >
-              {challengeError}
-            </p>
-          ) : null}
+          </div>
+
+          <div className="region-map-panel__special-locations">
+            <StageMapCard
+              stage={roundMap.finalStage}
+              isCompleted={isFinalMissionCompleted}
+              isLocked={!isFinalStageUnlocked}
+              lockedLabel={finalStageUnlockLabel}
+              isSelected={selectedStageId === roundMap.finalStage.id}
+              onSelect={() => handleSelectStage(roundMap.finalStage.id)}
+            />
+            <div className="special-location special-location--dungeon">
+              <strong>永久地下城</strong>
+              <small>樓層系統後續接入</small>
+            </div>
+            <div className="special-location special-location--arena">
+              <strong>競技場・{champion.name}</strong>
+              <small>
+                {isFinalMissionCompleted
+                  ? `目前冠軍維持 ${champion.roundsDefended} 輪`
+                  : '完成任務後才會解鎖'}
+              </small>
+              <button
+                type="button"
+                disabled={
+                  !isFinalMissionCompleted
+                  || battleStatus !== 'preparing'
+                }
+                onClick={handleChampionChallenge}
+              >
+                {isFinalMissionCompleted
+                  ? `挑戰（${assignedMemberCount}/${FORMATION_CONFIG.maxPlayerFormationSize}）`
+                  : '尚未解鎖'}
+              </button>
+            </div>
+          </div>
         </div>
+
+        {selectedStage ? (
+          <StageDetails
+            stage={selectedStage}
+            isActive={activeExpedition?.stageId === selectedStage.id}
+            isCompleted={
+              selectedStage.id === roundMap.finalStage.id
+                ? isFinalMissionCompleted
+                : completedStageIds.includes(selectedStage.id)
+            }
+            isLocked={
+              selectedStage.id === roundMap.finalStage.id
+              && !isFinalStageUnlocked
+            }
+            lockedLabel={finalStageUnlockLabel}
+            onStart={handleStartStage}
+            startError={actionError}
+          />
+        ) : (
+          <aside className="stage-details stage-details--empty">
+            <strong>
+              本輪 {roundMap.sideStages.length} 個關卡已生成
+            </strong>
+            <p>選擇任一地點查看 Boss、課題與完整遠征。</p>
+            {actionError ? <p role="alert">{actionError}</p> : null}
+          </aside>
+        )}
       </div>
     </section>
   )

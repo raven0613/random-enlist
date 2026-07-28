@@ -475,7 +475,7 @@ test('provides valid battle dimensions and timing values', () => {
 
 test('connects monster and encounter ids to existing combat config', () => {
   assert.ok(MONSTERS.length > 0)
-  assert.ok(PROTOTYPE_ENCOUNTER.monsterIds.length > 5)
+  assert.ok(PROTOTYPE_ENCOUNTER.enemies.length > 5)
   assertUniqueIdentifiers(MONSTERS, 'Monster')
 
   const basicAttackIds = new Set(BASIC_ATTACKS.map(({ id }) => id))
@@ -483,7 +483,9 @@ test('connects monster and encounter ids to existing combat config', () => {
   const passiveAbilityIds = new Set(
     PASSIVE_ABILITY_DEFINITIONS.map(({ id }) => id),
   )
-  const monsterIds = new Set(MONSTERS.map(({ id }) => id))
+  const monsterIds = new Set<string>(
+    MONSTERS.map(({ id }) => id),
+  )
 
   for (const monster of MONSTERS) {
     assert.ok(monster.displayName.length > 0)
@@ -504,8 +506,8 @@ test('connects monster and encounter ids to existing combat config', () => {
   }
 
   assert.ok(
-    PROTOTYPE_ENCOUNTER.monsterIds.every(
-      (monsterId) => monsterIds.has(monsterId),
+    PROTOTYPE_ENCOUNTER.enemies.every(
+      ({ monsterId }) => monsterIds.has(monsterId),
     ),
   )
 })

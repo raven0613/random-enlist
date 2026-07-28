@@ -47,6 +47,7 @@ interface BattleStoreSnapshot {
   readonly champion: ChampionSnapshot
   readonly currentFormation: FormationData
   readonly isFormationOverlayOpen: boolean
+  readonly isFinalMissionCompleted: boolean
   readonly roster: readonly RosterCharacter[]
   readonly roundSequence: number
 }
@@ -131,7 +132,10 @@ export function createBattleStoreActions({
       const state = get()
 
       if (
-        !championConfig.temporaryMapAccessEnabled
+        (
+          !championConfig.temporaryMapAccessEnabled
+          && !state.isFinalMissionCompleted
+        )
         || state.battleStatus !== 'preparing'
       ) {
         return {

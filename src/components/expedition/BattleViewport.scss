@@ -14,16 +14,42 @@
 }
 
 .battle-viewport__route {
-  display: grid;
-  grid-template-columns: auto minmax(24px, 1fr) auto minmax(24px, 1fr) auto;
+  display: flex;
   align-items: center;
+  gap: 6px;
   padding: 9px 15px;
+  overflow-x: auto;
   border-bottom: 1px solid var(--color-ink);
   background: var(--color-paper);
 
   i {
+    flex: 1;
+    min-width: 24px;
     height: 1px;
     border-top: 1px dashed var(--color-ink-muted);
+  }
+}
+
+.battle-viewport__route--expedition {
+  gap: 0;
+}
+
+.battle-viewport__route-segment {
+  display: flex;
+  align-items: center;
+
+  & > i {
+    width: 18px;
+  }
+}
+
+.battle-viewport__route-layer {
+  display: grid;
+  gap: 3px;
+
+  .battle-viewport__node {
+    min-height: 22px;
+    padding-block: 2px;
   }
 }
 
@@ -43,6 +69,102 @@
     background: var(--color-accent);
     color: var(--color-paper);
   }
+
+  &--completed {
+    border-color: #55745c;
+    background: rgba(85, 116, 92, 0.18);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+}
+
+.expedition-reward,
+.expedition-event {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 0;
+  text-align: center;
+
+  & > span {
+    color: var(--color-accent-dark);
+    font: 800 0.55rem/1 var(--font-mono);
+  }
+
+  & > strong {
+    font: 800 1rem/1.2 var(--font-display);
+  }
+
+  & > p {
+    max-width: 360px;
+    color: var(--color-ink-soft);
+    font-size: 0.7rem;
+  }
+}
+
+.expedition-reward > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: min(100%, 580px);
+
+  button {
+    display: grid;
+    gap: 5px;
+    min-height: 86px;
+    padding: 10px;
+    border: 1px solid var(--color-ink);
+    background: rgba(243, 236, 217, 0.9);
+    color: var(--color-ink);
+    cursor: pointer;
+
+    strong {
+      font: 800 0.72rem/1.2 var(--font-display);
+    }
+
+    small {
+      color: var(--color-ink-soft);
+      font: 600 0.56rem/1.35 var(--font-mono);
+    }
+  }
+}
+
+.expedition-event button {
+  padding: 7px 12px;
+  border: 1px solid var(--color-ink);
+  background: var(--color-accent);
+  color: var(--color-paper);
+  font: 800 0.58rem/1 var(--font-mono);
+  cursor: pointer;
+}
+
+.battle-viewport__abandon {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 4;
+  padding: 5px 8px;
+  border: 1px solid var(--color-ink-muted);
+  background: rgba(243, 236, 217, 0.82);
+  color: var(--color-ink-soft);
+  font: 700 0.52rem/1 var(--font-mono);
+  cursor: pointer;
+}
+
+.battle-viewport__action-error {
+  position: absolute;
+  right: 18px;
+  bottom: 52px;
+  z-index: 4;
+  max-width: 260px;
+  padding: 5px 7px;
+  background: rgba(243, 236, 217, 0.9);
+  color: #8b3027;
+  font-size: 0.62rem;
 }
 
 .battle-viewport__field {

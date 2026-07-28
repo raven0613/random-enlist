@@ -453,7 +453,7 @@ test('separates overlapping allies using each unit width after forced movement',
 })
 
 test('separates every living member of a team larger than five', () => {
-  const memberCount = PROTOTYPE_ENCOUNTER.monsterIds.length
+  const memberCount = PROTOTYPE_ENCOUNTER.enemies.length
   const centerPosition = (
     BATTLE_CONFIG.battlefieldMinimumX
     + BATTLE_CONFIG.battlefieldMaximumX

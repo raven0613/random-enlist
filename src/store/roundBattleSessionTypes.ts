@@ -9,6 +9,8 @@ export type RoundBattleSession =
   | {
       readonly kind: 'encounter'
       readonly setup: BattleSetup
+      readonly stageId: string
+      readonly nodeId: string
     }
   | {
       readonly kind: 'champion'

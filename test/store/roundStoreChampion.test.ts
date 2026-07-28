@@ -58,12 +58,29 @@ function prepareFullChampionFormation(
   store.setState({
     roster,
     currentFormation: formation,
+    isFinalMissionCompleted: true,
   })
 }
+
+test('keeps the champion arena locked until the final mission is completed', () => {
+  const store = createTestRoundStore()
+
+  assert.deepEqual(
+    store.getState().startChampionChallenge(),
+    {
+      ok: false,
+      reason: 'battle_unavailable',
+    },
+  )
+})
 
 test('rejects a champion challenge until the current formation has five legal members', () => {
   const store = createTestRoundStore()
   const championBefore = store.getState().champion
+
+  store.setState({
+    isFinalMissionCompleted: true,
+  })
 
   assert.deepEqual(
     store.getState().startChampionChallenge(),

@@ -252,17 +252,19 @@ test('creates every configured enemy including duplicates beyond five members', 
     encounter: PROTOTYPE_ENCOUNTER,
     monsters: MONSTERS,
   })
-  const repeatedMonsterId = PROTOTYPE_ENCOUNTER.monsterIds.find(
-    (monsterId, index, allMonsterIds) =>
-      allMonsterIds.indexOf(monsterId) !== index,
+  const repeatedMonsterId = PROTOTYPE_ENCOUNTER.enemies.find(
+    ({ monsterId }, index, allEnemies) =>
+      allEnemies.findIndex(
+        (enemy) => enemy.monsterId === monsterId,
+      ) !== index,
   )
 
-  assert.ok(PROTOTYPE_ENCOUNTER.monsterIds.length > 5)
+  assert.ok(PROTOTYPE_ENCOUNTER.enemies.length > 5)
   assert.ok(repeatedMonsterId)
   assert.ok(enemyTeam.every(({ portraitId }) => portraitId === null))
   assert.equal(
     enemyTeam.length,
-    PROTOTYPE_ENCOUNTER.monsterIds.length,
+    PROTOTYPE_ENCOUNTER.enemies.length,
   )
   assert.equal(
     new Set(enemyTeam.map(({ instanceId }) => instanceId)).size,
@@ -302,7 +304,16 @@ test('carries configured monster passive ids and levels into battle input', () =
     encounter: {
       id: 'monster-passive-level-test',
       displayName: '怪物被動等級測試',
-      monsterIds: [monster.id],
+      challengeTags: monster.challengeRoles,
+      enemies: [{
+        instanceId: 'monster-passive-level-test:1',
+        monsterId: monster.id,
+        positionRatio: 0.5,
+        statMultiplier: 1,
+        activeSkillLevel: monster.activeSkillLevel,
+        activeSkillBranch: monster.activeSkillBranch,
+        passiveAbilities: monster.passiveAbilities,
+      }],
     },
     monsters: MONSTERS,
   })
@@ -320,7 +331,16 @@ test('reports an encounter monster id that has no matching config', () => {
       encounter: {
         id: 'invalid-encounter',
         displayName: '無效遭遇',
-        monsterIds: ['missing-monster'],
+        challengeTags: [],
+        enemies: [{
+          instanceId: 'invalid-encounter:1',
+          monsterId: 'missing-monster',
+          positionRatio: 0.5,
+          statMultiplier: 1,
+          activeSkillLevel: 1,
+          activeSkillBranch: null,
+          passiveAbilities: [],
+        }],
       },
       monsters: MONSTERS,
     }),

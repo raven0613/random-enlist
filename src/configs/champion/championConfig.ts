@@ -42,7 +42,7 @@ export const CHAMPION_CONFIG = {
   rulesVersion: 1,
   seedVersion: 'champion-seed-v1',
   standardQualityIndex: 100,
-  temporaryMapAccessEnabled: true,
+  temporaryMapAccessEnabled: false,
   defaultChampion: {
     id: 'default-champion-v1',
     name: '冠軍',
