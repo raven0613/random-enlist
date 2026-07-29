@@ -9,11 +9,11 @@ import {
   CharacterAbilityIcons,
 } from '../character/CharacterAbilityIcons.tsx'
 import {
-  CharacterPortrait,
-} from '../character/CharacterPortrait.tsx'
+  CharacterPortraitFrame,
+} from '../character/CharacterPortraitFrame.tsx'
 import {
-  CharacterRarityBadge,
-} from '../character/CharacterRarityBadge.tsx'
+  CharacterStatList,
+} from '../character/CharacterStatList.tsx'
 
 interface FusionCharacterCardProps {
   readonly character: CandidateCharacter | RosterCharacter
@@ -61,15 +61,13 @@ export function FusionCharacterCard({
           disabled={disabled}
           onChange={onChange}
         />
-        <CharacterPortrait
+        <CharacterPortraitFrame
           character={character}
+          rarityId={character.rarity}
           className="fusion-character-card__portrait"
         />
         <span className="fusion-character-card__identity">
-          <span className="fusion-character-card__classification">
-            <small>{profession.displayName}</small>
-            <CharacterRarityBadge rarityId={character.rarity} />
-          </span>
+          <small>{profession.displayName}</small>
           {isInCurrentFormation ? (
             <span className="fusion-character-card__formation-badge">
               編隊中
@@ -80,6 +78,11 @@ export function FusionCharacterCard({
           {statusMessage ? <em>{statusMessage}</em> : null}
         </span>
       </label>
+
+      <CharacterStatList
+        stats={character.stats}
+        className="fusion-character-card__stats"
+      />
 
       <CharacterAbilityIcons
         character={character}

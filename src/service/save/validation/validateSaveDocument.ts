@@ -9,264 +9,236 @@ import {
   SAVE_DOCUMENT_FORMAT,
 } from '../saveTypes.ts'
 import type {
-  SaveDocumentV2,
+  SaveDocument,
   SaveValidationIssue,
   SaveValidationResult,
 } from '../saveTypes.ts'
 import {
   addSaveIssue,
+  isRecord,
   requireArrayField,
   requireFiniteNumberField,
-  requireRecordField,
   requireStringField,
   validateJsonSafety,
 } from './saveValidationHelpers.ts'
-import {
-  validateBattleSetup,
-} from './validateBattleSetup.ts'
-import {
-  validateChampionSave,
-} from './validateChampionSave.ts'
-import {
-  validateCharacterSave,
-} from './validateCharacterSave.ts'
-import {
-  validateEconomy,
-} from './validateEconomy.ts'
-import {
-  validateFusionPhase,
-} from './validateFusionPhase.ts'
-import {
-  validateLevelProgress,
-} from './validateLevelProgress.ts'
-import {
-  validateRoundPhases,
-} from './validateRoundPhases.ts'
-import {
-  validateRoundReferences,
-} from './validateRoundReferences.ts'
 import type {
   SaveValidationDependencies,
 } from './saveValidationTypes.ts'
 
-function validateRoster(
-  round: Record<string, unknown>,
-  dependencies: SaveValidationDependencies,
+const NON_NEGATIVE_FIELD_NAMES = new Set([
+  'activeSkillLevel',
+  'attack',
+  'attacksPerSecond',
+  'completionMoney',
+  'createdAtEpochMilliseconds',
+  'defense',
+  'experience',
+  'health',
+  'initialMoney',
+  'level',
+  'lifetimeFusionExperienceReceived',
+  'money',
+  'movementSpeed',
+  'passiveAbilityLevel',
+  'positionRatio',
+  'positionX',
+  'projectedExperienceRequiredForNextLevel',
+  'recruitedAtRoundSeconds',
+  'revision',
+  'rosterCapacity',
+  'roundElapsedSeconds',
+  'roundSequence',
+  'savedAtEpochMilliseconds',
+  'settledLifetimeFusionExperienceReceived',
+  'threatDepth',
+])
+
+function validateClearlyImpossibleNumbers(
+  value: unknown,
   issues: SaveValidationIssue[],
-): Set<string> {
-  const roster = requireArrayField(
-    round,
-    'roster',
-    'currentRound',
-    issues,
-  )
-  const characterIds = new Set<string>()
-
-  roster?.forEach((character, index) => {
-    const characterId = validateCharacterSave(
-      character,
-      `currentRound.roster[${index}]`,
-      dependencies,
-      issues,
-      'roster',
-    )
-
-    if (characterId === null) {
-      return
-    }
-
-    if (characterIds.has(characterId)) {
+  path = '',
+  fieldName = '',
+): void {
+  if (typeof value === 'number') {
+    if (
+      NON_NEGATIVE_FIELD_NAMES.has(fieldName)
+      && value < 0
+    ) {
       addSaveIssue(issues, {
-        code: 'CHARACTER_ID_DUPLICATE',
-        path: `currentRound.roster[${index}].id`,
-        actualValue: characterId,
-        expected: 'a unique character id',
+        code: 'SAVE_NUMBER_NEGATIVE',
+        path,
+        actualValue: value,
+        expected: 'a non-negative number',
       })
     }
-    characterIds.add(characterId)
-  })
-
-  const capacity = requireFiniteNumberField(
-    round,
-    'rosterCapacity',
-    'currentRound',
-    issues,
-    {
-      integer: true,
-      minimum: 0,
-    },
-  )
-
-  if (
-    roster !== null
-    && capacity !== null
-    && roster.length > capacity
-  ) {
-    addSaveIssue(issues, {
-      code: 'ROSTER_CAPACITY_EXCEEDED',
-      path: 'currentRound.roster',
-      actualValue: roster.length,
-      expected: `at most ${capacity} roster members`,
-    })
-  }
-
-  return characterIds
-}
-
-function validateRoundScalars(
-  round: Record<string, unknown>,
-  issues: SaveValidationIssue[],
-): void {
-  const numberFields = [
-    'roundSequence',
-    'purchasedRecruitmentBatchCount',
-  ] as const
-
-  numberFields.forEach((field) => {
-    requireFiniteNumberField(
-      round,
-      field,
-      'currentRound',
-      issues,
-      {
-        integer: true,
-        minimum: 0,
-      },
-    )
-  })
-
-  const elapsedSeconds = requireFiniteNumberField(
-    round,
-    'roundElapsedSeconds',
-    'currentRound',
-    issues,
-    {
-      minimum: 0,
-    },
-  )
-
-  if (
-    elapsedSeconds !== null
-    && elapsedSeconds > Number.MAX_SAFE_INTEGER
-  ) {
-    addSaveIssue(issues, {
-      code: 'ROUND_TIME_INVALID',
-      path: 'currentRound.roundElapsedSeconds',
-      actualValue: elapsedSeconds,
-      expected: `at most ${Number.MAX_SAFE_INTEGER} seconds`,
-    })
-  }
-
-  const booleanFields = [
-    'isFinalStageUnlocked',
-    'isFinalMissionCompleted',
-  ] as const
-
-  booleanFields.forEach((field) => {
-    if (typeof round[field] !== 'boolean') {
-      addSaveIssue(issues, {
-        code:
-          round[field] === undefined
-            ? 'SAVE_REQUIRED_FIELD_MISSING'
-            : 'SAVE_FIELD_TYPE_INVALID',
-        path: `currentRound.${field}`,
-        actualValue: round[field],
-        expected: 'a boolean',
-      })
-    }
-  })
-}
-
-function validateContentVersions(
-  candidate: Record<string, unknown>,
-  issues: SaveValidationIssue[],
-): void {
-  const versions = requireRecordField(
-    candidate,
-    'contentVersions',
-    '$',
-    issues,
-  )
-
-  if (versions === null) {
     return
   }
 
-  requireStringField(
-    versions,
-    'levelRulesVersion',
-    'contentVersions',
-    issues,
-  )
-  requireFiniteNumberField(
-    versions,
-    'championRulesVersion',
-    'contentVersions',
-    issues,
-    {
-      integer: true,
-      minimum: 0,
-    },
-  )
+  if (Array.isArray(value)) {
+    value.forEach((entry, index) => {
+      validateClearlyImpossibleNumbers(
+        entry,
+        issues,
+        `${path}[${index}]`,
+      )
+    })
+    return
+  }
+
+  if (!isRecord(value)) {
+    return
+  }
+
+  Object.entries(value).forEach(([key, entry]) => {
+    const entryPath = path.length === 0
+      ? key
+      : `${path}.${key}`
+
+    validateClearlyImpossibleNumbers(
+      entry,
+      issues,
+      entryPath,
+      key,
+    )
+  })
 }
 
-export function validateSaveDocument(
-  input: unknown,
-  dependencies: SaveValidationDependencies,
-): SaveValidationResult {
-  const safetyIssues: SaveValidationIssue[] = []
-  validateJsonSafety(input, safetyIssues)
+function validateUniqueIds(
+  values: readonly unknown[],
+  path: string,
+  issues: SaveValidationIssue[],
+  key = 'id',
+): Set<string> {
+  const identifiers = new Set<string>()
+
+  values.forEach((value, index) => {
+    if (!isRecord(value) || typeof value[key] !== 'string') {
+      return
+    }
+
+    const identifier = value[key]
+
+    if (identifiers.has(identifier)) {
+      addSaveIssue(issues, {
+        code: 'SAVE_PRIMARY_ID_DUPLICATE',
+        path: `${path}[${index}].${key}`,
+        actualValue: identifier,
+        expected: 'a unique primary identifier',
+      })
+    }
+
+    identifiers.add(identifier)
+  })
+
+  return identifiers
+}
+
+function validateStageIdentifiers(
+  stage: unknown,
+  path: string,
+  issues: SaveValidationIssue[],
+): void {
+  if (!isRecord(stage) || !Array.isArray(stage.nodes)) {
+    return
+  }
+
+  validateUniqueIds(stage.nodes, `${path}.nodes`, issues)
+
+  stage.nodes.forEach((node, nodeIndex) => {
+    if (
+      !isRecord(node)
+      || !isRecord(node.encounter)
+      || !Array.isArray(node.encounter.enemies)
+    ) {
+      return
+    }
+
+    validateUniqueIds(
+      node.encounter.enemies,
+      `${path}.nodes[${nodeIndex}].encounter.enemies`,
+      issues,
+      'instanceId',
+    )
+  })
+}
+
+function validatePrimaryIdentifiers(
+  round: Record<string, unknown>,
+  candidate: Record<string, unknown>,
+  issues: SaveValidationIssue[],
+): void {
+  if (Array.isArray(round.roster)) {
+    validateUniqueIds(
+      round.roster,
+      'currentRound.roster',
+      issues,
+    )
+  }
+
+  if (Array.isArray(round.formationTemplates)) {
+    validateUniqueIds(
+      round.formationTemplates,
+      'currentRound.formationTemplates',
+      issues,
+    )
+  }
 
   if (
-    safetyIssues.some(({ severity }) => severity === 'error')
+    isRecord(round.recruitmentPhase)
+    && isRecord(round.recruitmentPhase.batch)
+    && Array.isArray(round.recruitmentPhase.batch.candidates)
   ) {
-    return {
-      ok: false,
-      issues: safetyIssues,
-    }
-  }
-
-  const migrationResult = migrateSaveDocument(input)
-
-  if (!migrationResult.ok) {
-    return migrationResult
-  }
-
-  const repairResult = repairSaveDocument(
-    migrationResult.document,
-    dependencies,
-  )
-  const candidate = repairResult.document
-  const migrationRepairs = migrationResult.sourceSchemaVersion
-    === CURRENT_SAVE_SCHEMA_VERSION
-    ? []
-    : [
-        {
-          path: 'schemaVersion',
-          source: 'migration' as const,
-          effect:
-            `由 schema ${migrationResult.sourceSchemaVersion}`
-            + ` 逐版升級至 ${CURRENT_SAVE_SCHEMA_VERSION}`,
-          valueSummary: String(CURRENT_SAVE_SCHEMA_VERSION),
-        },
-      ]
-  const isLegacyAudit =
-    migrationResult.sourceSchemaVersion === 0
-    || (
-      typeof candidate.currentRound.economyAudit === 'object'
-      && candidate.currentRound.economyAudit !== null
-      && !Array.isArray(
-        candidate.currentRound.economyAudit,
-      )
-      && (
-        candidate.currentRound.economyAudit as Record<
-          string,
-          unknown
-        >
-      ).legacyBaseline === true
+    validateUniqueIds(
+      round.recruitmentPhase.batch.candidates,
+      'currentRound.recruitmentPhase.batch.candidates',
+      issues,
     )
-  const issues: SaveValidationIssue[] = []
+  }
 
+  if (isRecord(round.roundMap)) {
+    const sideStages = Array.isArray(round.roundMap.sideStages)
+      ? round.roundMap.sideStages
+      : []
+    const stages = [
+      ...sideStages,
+      round.roundMap.finalStage,
+    ]
+
+    validateUniqueIds(
+      stages,
+      'currentRound.roundMap.stages',
+      issues,
+    )
+    sideStages.forEach((stage, index) => {
+      validateStageIdentifiers(
+        stage,
+        `currentRound.roundMap.sideStages[${index}]`,
+        issues,
+      )
+    })
+    validateStageIdentifiers(
+      round.roundMap.finalStage,
+      'currentRound.roundMap.finalStage',
+      issues,
+    )
+  }
+
+  if (
+    isRecord(candidate.champion)
+    && Array.isArray(candidate.champion.members)
+  ) {
+    validateUniqueIds(
+      candidate.champion.members,
+      'champion.members',
+      issues,
+    )
+  }
+}
+
+function validateRootFields(
+  candidate: Record<string, unknown>,
+  issues: SaveValidationIssue[],
+): void {
   if (candidate.format !== SAVE_DOCUMENT_FORMAT) {
     addSaveIssue(issues, {
       code: 'SAVE_FORMAT_INVALID',
@@ -325,102 +297,126 @@ export function validateSaveDocument(
         'a timestamp no earlier than createdAtEpochMilliseconds',
     })
   }
-  validateContentVersions(candidate, issues)
-  validateChampionSave(candidate, dependencies, issues)
+}
 
-  const round = candidate.currentRound
-  validateRoundScalars(round, issues)
-  validateEconomy(
-    round,
-    dependencies,
-    isLegacyAudit,
-    issues,
-  )
-  const characterIds = validateRoster(
-    round,
-    dependencies,
-    issues,
-  )
-  const references = validateRoundReferences(
-    round,
-    characterIds,
-    dependencies.formationConfig,
-    issues,
-  )
-  validateLevelProgress(
-    round,
-    isLegacyAudit,
-    issues,
-  )
-  validateFusionPhase(
-    round,
-    dependencies,
-    characterIds,
-    issues,
-  )
-  validateBattleSetup(
-    round,
-    dependencies.battleConfig,
-    dependencies.monsters,
-    dependencies.levelContent.expeditionAbilities,
-    issues,
-  )
-  validateRoundPhases(
-    round,
-    dependencies,
-    references,
-    issues,
-  )
+function validateRoundFields(
+  round: Record<string, unknown>,
+  issues: SaveValidationIssue[],
+): void {
+  const integerFields = [
+    'roundSequence',
+    'rosterCapacity',
+    'purchasedRecruitmentBatchCount',
+  ] as const
 
-  const selectedStageId = round.selectedStageId
-  if (
-    selectedStageId !== null
-    && (
-      typeof selectedStageId !== 'string'
-      || !references.stageIds.has(selectedStageId)
+  integerFields.forEach((field) => {
+    requireFiniteNumberField(
+      round,
+      field,
+      'currentRound',
+      issues,
+      {
+        integer: true,
+        minimum: 0,
+      },
     )
-  ) {
-    addSaveIssue(issues, {
-      code: 'SELECTED_STAGE_NOT_FOUND',
-      path: 'currentRound.selectedStageId',
-      actualValue: selectedStageId,
-      expected: 'null or a generated stage id',
-    })
-  }
-
-  const completedStageIds = requireArrayField(
+  })
+  requireFiniteNumberField(
+    round,
+    'money',
+    'currentRound',
+    issues,
+    {
+      minimum: 0,
+    },
+  )
+  requireFiniteNumberField(
+    round,
+    'roundElapsedSeconds',
+    'currentRound',
+    issues,
+    {
+      minimum: 0,
+    },
+  )
+  requireArrayField(round, 'roster', 'currentRound', issues)
+  requireArrayField(
+    round,
+    'formationTemplates',
+    'currentRound',
+    issues,
+  )
+  requireArrayField(
     round,
     'completedStageIds',
     'currentRound',
     issues,
   )
-  completedStageIds?.forEach((stageId, index) => {
-    if (
-      typeof stageId !== 'string'
-      || !references.stageIds.has(stageId)
-    ) {
-      addSaveIssue(issues, {
-        code: 'COMPLETED_STAGE_NOT_FOUND',
-        path: `currentRound.completedStageIds[${index}]`,
-        actualValue: stageId,
-        expected: 'a generated stage id',
-      })
-    }
-  })
+}
 
-  if (issues.some(({ severity }) => severity === 'error')) {
+export function validateSaveDocument(
+  input: unknown,
+  dependencies: SaveValidationDependencies,
+): SaveValidationResult {
+  const safetyIssues: SaveValidationIssue[] = []
+  validateJsonSafety(input, safetyIssues)
+
+  if (safetyIssues.length > 0) {
+    return {
+      ok: false,
+      issues: safetyIssues,
+    }
+  }
+
+  const migrationResult = migrateSaveDocument(input)
+
+  if (!migrationResult.ok) {
+    return migrationResult
+  }
+
+  const repairResult = repairSaveDocument(
+    migrationResult.document,
+    dependencies,
+  )
+  const candidate = repairResult.document
+  const issues: SaveValidationIssue[] = []
+
+  validateRootFields(candidate, issues)
+  validateRoundFields(candidate.currentRound, issues)
+  validateClearlyImpossibleNumbers(candidate, issues)
+  validatePrimaryIdentifiers(
+    candidate.currentRound,
+    candidate,
+    issues,
+  )
+
+  if (issues.length > 0) {
     return {
       ok: false,
       issues,
     }
   }
 
+  const schemaRepair =
+    migrationResult.sourceSchemaVersion
+      === CURRENT_SAVE_SCHEMA_VERSION
+      ? []
+      : [{
+          path: 'schemaVersion',
+          source: 'migration' as const,
+          effect:
+            `由 schema ${migrationResult.sourceSchemaVersion}`
+            + ` 逐版升級至 ${CURRENT_SAVE_SCHEMA_VERSION}`,
+          valueSummary: String(CURRENT_SAVE_SCHEMA_VERSION),
+        }]
+
   return {
     ok: true,
-    document: candidate as unknown as SaveDocumentV2,
+    document: candidate as unknown as SaveDocument,
     issues: [],
     repairs: [
-      ...migrationRepairs,
+      ...schemaRepair,
+      ...migrationResult.repairs,
       ...repairResult.repairs,
     ],
   }

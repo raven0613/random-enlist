@@ -82,6 +82,7 @@ export function createPlayerBattleTeam({
       sourceId: character.id,
       displayName: character.name,
       portraitId: character.portraitId,
+      rarity: character.rarity,
       teamId: 'player',
       side: 'left',
       positionX: mapFormationPositionToBattlefield(
@@ -136,6 +137,7 @@ export function createEnemyBattleTeam({
       sourceId: monster.id,
       displayName: monster.displayName,
       portraitId: null,
+      rarity: null,
       teamId: 'enemy',
       side: 'right',
       positionX: getEnemyPosition(
@@ -149,18 +151,21 @@ export function createEnemyBattleTeam({
           * (
             enemy.statMultipliers?.health
             ?? enemy.statMultiplier
+            ?? 1
           ),
         attack:
           monster.stats.attack
           * (
             enemy.statMultipliers?.attack
             ?? enemy.statMultiplier
+            ?? 1
           ),
         defense:
           monster.stats.defense
           * (
             enemy.statMultipliers?.defense
             ?? enemy.statMultiplier
+            ?? 1
           ),
         attacksPerSecond: monster.stats.attacksPerSecond,
         movementSpeed: monster.stats.movementSpeed,

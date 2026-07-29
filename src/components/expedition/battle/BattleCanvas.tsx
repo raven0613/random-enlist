@@ -34,6 +34,13 @@ import {
 import type {
   BattlePresentationUpdate,
 } from './battleHudPresentation.ts'
+import {
+  destroyCharacterPortraitTextures,
+  loadCharacterPortraitTextures,
+} from './characterPortraitTextures.ts'
+import type {
+  CharacterPortraitTextureMap,
+} from './characterPortraitTextures.ts'
 
 interface BattleCanvasProps {
   readonly setup: BattleSetup
@@ -68,6 +75,7 @@ export function BattleCanvas({
     let hasReportedOutcome = false
     let hudElapsedSeconds = 0
     let tickerCallback: ((ticker: Ticker) => void) | null = null
+    let portraitTextures: CharacterPortraitTextureMap | null = null
 
     onBattlePresentation({
       ...createBattleHudSnapshot(
@@ -88,11 +96,14 @@ export function BattleCanvas({
         ),
         preference: 'webgl',
       })
+      portraitTextures = await loadCharacterPortraitTextures()
 
       if (isDisposed) {
+        destroyCharacterPortraitTextures(portraitTextures)
+        portraitTextures = null
         application.destroy({
           removeView: true,
-          releaseGlobalResources: true,
+          releaseGlobalResources: false,
         })
         return
       }
@@ -108,6 +119,7 @@ export function BattleCanvas({
         application.stage,
         BATTLE_CONFIG,
         COMBAT_FEEDBACK_CONFIG,
+        portraitTextures,
       )
       battleScene.sync(
         runner.getRenderFrame(),
@@ -181,11 +193,14 @@ export function BattleCanvas({
       }
 
       battleScene?.destroy()
+      if (portraitTextures) {
+        destroyCharacterPortraitTextures(portraitTextures)
+      }
 
       if (application.renderer) {
         application.destroy({
           removeView: true,
-          releaseGlobalResources: true,
+          releaseGlobalResources: false,
         })
       }
     }

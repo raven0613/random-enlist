@@ -1,6 +1,9 @@
 import {
   useState,
 } from 'react'
+import {
+  getFormationCharacterIds,
+} from '../../service/combat/formation/formationOperations.ts'
 import type {
   CandidateCharacter,
 } from '../../service/character/characterTypes.ts'
@@ -76,9 +79,15 @@ export function RecruitmentOverlay() {
   )
   const fusionPhase = useRoundStore((state) => state.fusionPhase)
   const roster = useRoundStore((state) => state.roster)
+  const currentFormation = useRoundStore(
+    (state) => state.currentFormation,
+  )
   const selectCandidate = useRoundStore((state) => state.selectCandidate)
   const confirmReplacement = useRoundStore(
     (state) => state.confirmReplacement,
+  )
+  const returnToCandidateSelection = useRoundStore(
+    (state) => state.returnToCandidateSelection,
   )
   const openFusionWithCandidate = useRoundStore(
     (state) => state.openFusionWithCandidate,
@@ -163,9 +172,23 @@ export function RecruitmentOverlay() {
             </>
           ) : (
             <ReplacementPanel
+              assignedCharacterIds={
+                new Set(
+                  getFormationCharacterIds(currentFormation),
+                )
+              }
               candidate={findReplacementCandidate(recruitmentPhase)}
               roster={roster}
               onConfirm={confirmReplacement}
+              onReturn={() => {
+                const result = returnToCandidateSelection()
+
+                setInteractionMessage(
+                  result.ok
+                    ? ''
+                    : '目前沒有可返回的替換流程。',
+                )
+              }}
             />
           )}
         </div>

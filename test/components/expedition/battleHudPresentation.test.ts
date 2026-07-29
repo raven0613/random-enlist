@@ -33,6 +33,7 @@ function createPresentationState() {
           instanceId: 'player:ada',
           displayName: '艾妲',
           portraitId: 'ember',
+          rarity: 'SSR',
         }),
         createCombatantSetup({
           instanceId: 'player:milo',
@@ -117,6 +118,7 @@ test('creates stable player cards and retains defeated members', () => {
     ['player:ada', 'player:milo'],
   )
   assert.equal(snapshot.partyMembers[0]?.portraitId, 'ember')
+  assert.equal(snapshot.partyMembers[0]?.rarity, 'SSR')
   assert.equal(snapshot.partyMembers[0]?.healthRatio, 0.5)
   assert.equal(snapshot.partyMembers[0]?.skillRatio, 0.6)
   assert.equal(snapshot.partyMembers[1]?.currentHealth, 0)

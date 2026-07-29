@@ -2,8 +2,8 @@ import type {
   CSSProperties,
 } from 'react'
 import {
-  CharacterPortrait,
-} from '../../character/CharacterPortrait.tsx'
+  CharacterPortraitFrame,
+} from '../../character/CharacterPortraitFrame.tsx'
 import type {
   BattlePartyMemberPresentation,
 } from './battleHudPresentation.ts'
@@ -43,13 +43,15 @@ export function BattlePartyMemberStatus({
       }
     >
       <div className="battle-party-member__portrait-shell">
-        {member.portraitId ? (
-          <CharacterPortrait
+        {member.portraitId && member.rarity ? (
+          <CharacterPortraitFrame
             character={{
               name: member.displayName,
               portraitId: member.portraitId,
             }}
+            rarityId={member.rarity}
             className="battle-party-member__portrait"
+            showRarityLabel={false}
           />
         ) : (
           <div
@@ -66,6 +68,13 @@ export function BattlePartyMemberStatus({
           </strong>
         ) : null}
       </div>
+
+      <strong
+        className="battle-party-member__name"
+        title={member.displayName}
+      >
+        {member.displayName}
+      </strong>
 
       <div className="battle-party-member__meter">
         <div className="battle-party-member__meter-label">

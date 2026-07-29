@@ -16,6 +16,12 @@ import {
 import {
   CharacterAbilityIcons,
 } from '../character/CharacterAbilityIcons.tsx'
+import {
+  CharacterPortraitFrame,
+} from '../character/CharacterPortraitFrame.tsx'
+import {
+  CharacterStatList,
+} from '../character/CharacterStatList.tsx'
 import './CurrentFormationEditor.scss'
 
 interface CurrentFormationEditorProps {
@@ -224,9 +230,16 @@ export function CurrentFormationEditor({
                 }
               }}
             >
-              <span aria-hidden="true">
-                {character ? character.name.slice(0, 1) : '!'}
-              </span>
+              {character ? (
+                <CharacterPortraitFrame
+                  character={character}
+                  rarityId={character.rarity}
+                  className="current-formation-editor__unit-portrait"
+                  showRarityLabel={false}
+                />
+              ) : (
+                <span aria-hidden="true">!</span>
+              )}
               <strong>
                 {character?.name ?? '成員不可用'}
               </strong>
@@ -267,13 +280,31 @@ export function CurrentFormationEditor({
               return (
                 <li key={slot.slotId}>
                   <div className="current-formation-editor__member-identity">
-                    <span aria-hidden="true">
-                      {character?.name.slice(0, 1) ?? '!'}
-                    </span>
+                    {character ? (
+                      <CharacterPortraitFrame
+                        character={character}
+                        rarityId={character.rarity}
+                        className="current-formation-editor__member-portrait"
+                      />
+                    ) : (
+                      <span
+                        className="current-formation-editor__member-placeholder"
+                        aria-hidden="true"
+                      >
+                        !
+                      </span>
+                    )}
                     <strong>
                       {character?.name ?? '成員不可用'}
                     </strong>
                   </div>
+
+                  {character ? (
+                    <CharacterStatList
+                      stats={character.stats}
+                      className="current-formation-editor__member-stats"
+                    />
+                  ) : null}
 
                   {character ? (
                     <CharacterAbilityIcons

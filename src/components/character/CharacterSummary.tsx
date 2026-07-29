@@ -12,11 +12,11 @@ import {
   getCharacterAbilityDetails,
 } from './getCharacterAbilityDetails.ts'
 import {
-  CharacterPortrait,
-} from './CharacterPortrait.tsx'
+  CharacterPortraitFrame,
+} from './CharacterPortraitFrame.tsx'
 import {
-  CharacterRarityBadge,
-} from './CharacterRarityBadge.tsx'
+  CharacterStatList,
+} from './CharacterStatList.tsx'
 import './CharacterSummary.scss'
 
 interface CharacterSummaryProps {
@@ -44,18 +44,16 @@ export function CharacterSummary({
       aria-label={`${profession.displayName} ${character.name}`}
     >
       <div className="character-summary__heading">
-        <CharacterPortrait
+        <CharacterPortraitFrame
           character={character}
+          rarityId={character.rarity}
           className="character-summary__portrait"
         />
 
         <div>
-          <div className="character-summary__classification">
-            <p className="character-summary__profession">
-              {profession.displayName}
-            </p>
-            <CharacterRarityBadge rarityId={character.rarity} />
-          </div>
+          <p className="character-summary__profession">
+            {profession.displayName}
+          </p>
           <h3>{character.name}</h3>
           <p className="character-summary__status">
             {CHARACTER_STATUS_LABELS[character.status]}
@@ -68,28 +66,10 @@ export function CharacterSummary({
         </div>
       </div>
 
-      <dl className="character-summary__stats">
-        <div>
-          <dt>生命</dt>
-          <dd>{character.stats.health}</dd>
-        </div>
-        <div>
-          <dt>攻擊</dt>
-          <dd>{character.stats.attack}</dd>
-        </div>
-        <div>
-          <dt>防禦</dt>
-          <dd>{character.stats.defense}</dd>
-        </div>
-        <div>
-          <dt>攻速</dt>
-          <dd>{character.stats.attacksPerSecond}/秒</dd>
-        </div>
-        <div>
-          <dt>移速</dt>
-          <dd>{character.stats.movementSpeed}</dd>
-        </div>
-      </dl>
+      <CharacterStatList
+        stats={character.stats}
+        className="character-summary__stats"
+      />
 
       <div className="character-summary__abilities">
         {abilityDetails.map((ability) => (

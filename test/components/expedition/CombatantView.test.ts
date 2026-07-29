@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   Graphics,
+  Sprite,
+  Texture,
 } from 'pixi.js'
 import {
   BATTLE_CONFIG,
@@ -128,6 +130,24 @@ test('active skill gauge uses the combat snapshot progress', () => {
   assert.ok(skillBars[0])
   assert.ok(skillBars[1])
   assert.equal(skillBars[0].width, skillBars[1].width / 2)
+
+  view.destroy()
+})
+
+test('uses a loaded portrait sprite for player combatants', () => {
+  const combatant = createHalfHealthCombatant('right')
+  const view = new CombatantView(
+    combatant,
+    new Map([
+      ['ember', Texture.WHITE],
+    ]),
+  )
+
+  assert.ok(
+    view.container.children.some(
+      (child) => child instanceof Sprite,
+    ),
+  )
 
   view.destroy()
 })

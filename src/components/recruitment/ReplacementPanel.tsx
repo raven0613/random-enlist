@@ -11,20 +11,27 @@ import type {
 import {
   CharacterSummary,
 } from '../character/CharacterSummary.tsx'
+import {
+  RosterMemberCard,
+} from '../roster/RosterMemberCard.tsx'
 import './ReplacementPanel.scss'
 
 interface ReplacementPanelProps {
   readonly candidate: CandidateCharacter
   readonly roster: readonly RosterCharacter[]
+  readonly assignedCharacterIds: ReadonlySet<string>
   readonly onConfirm: (
     replacedCharacterId: string,
   ) => ConfirmReplacementResult
+  readonly onReturn: () => void
 }
 
 export function ReplacementPanel({
+  assignedCharacterIds,
   candidate,
   roster,
   onConfirm,
+  onReturn,
 }: ReplacementPanelProps) {
   const [selectedCharacterId, setSelectedCharacterId] = useState<
     string | null
@@ -54,6 +61,9 @@ export function ReplacementPanel({
           被替換角色會直接離團，沒有退款、角色價值或合成收益。
           只有按下確認後才會更動席位。
         </p>
+        <button type="button" onClick={onReturn}>
+          返回候選人
+        </button>
       </div>
 
       <section
@@ -76,21 +86,24 @@ export function ReplacementPanel({
               }
               key={character.id}
             >
-              <label>
-                <span className="replacement-panel__target-control">
-                  <input
-                    type="radio"
-                    name="replacement-target"
-                    value={character.id}
-                    checked={selectedCharacterId === character.id}
-                    onChange={() => {
-                      setSelectedCharacterId(character.id)
-                      setErrorMessage('')
-                    }}
-                  />
-                  <span>移除 {character.name}</span>
-                </span>
-                <CharacterSummary character={character} />
+              <RosterMemberCard
+                character={character}
+                isInCurrentFormation={
+                  assignedCharacterIds.has(character.id)
+                }
+              />
+              <label className="replacement-panel__target-control">
+                <input
+                  type="radio"
+                  name="replacement-target"
+                  value={character.id}
+                  checked={selectedCharacterId === character.id}
+                  onChange={() => {
+                    setSelectedCharacterId(character.id)
+                    setErrorMessage('')
+                  }}
+                />
+                <span>移除 {character.name}</span>
               </label>
             </li>
           ))}

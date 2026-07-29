@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  CHARACTER_GENERATION_CONFIG,
-} from '../../../src/configs/character/characterGenerationConfig.ts'
-import {
   BATTLE_CONFIG,
 } from '../../../src/configs/combat/battleConfig.ts'
 import {
@@ -28,12 +25,6 @@ import {
 import {
   validateSaveDocument,
 } from '../../../src/service/save/validation/validateSaveDocument.ts'
-import {
-  validateBattleSetup,
-} from '../../../src/service/save/validation/validateBattleSetup.ts'
-import type {
-  SaveValidationIssue,
-} from '../../../src/service/save/saveTypes.ts'
 import {
   CURRENT_SAVE_SCHEMA_VERSION,
 } from '../../../src/service/save/saveTypes.ts'
@@ -100,7 +91,7 @@ test('accepts an earlier round snapshot with only uniform enemy scaling', () => 
   assert.deepEqual(result.issues, [])
 })
 
-test('repairs a generated encounter that only has per-stat scaling', () => {
+test('keeps per-stat scaling as the sole saved authority', () => {
   const document = createValidSaveDocument()
   const perStatOnlyDocument = JSON.parse(
     JSON.stringify(
@@ -129,15 +120,11 @@ test('repairs a generated encounter that only has per-stat scaling', () => {
 
   assert.ok(enemy?.statMultipliers)
   assert.equal(
-    enemy.statMultiplier,
-    enemy.statMultipliers.health,
-  )
-  assert.ok(
-    result.repairs.some(
-      ({ path, source }) =>
-        path.endsWith('.statMultiplier')
-        && source === 'derived',
+    Object.prototype.hasOwnProperty.call(
+      enemy,
+      'statMultiplier',
     ),
+    false,
   )
 })
 
@@ -165,12 +152,12 @@ test('uses neutral scaling when both enemy scaling fields are missing', () => {
     result.repairs.some(
       ({ source, effect }) =>
         source === 'safe_default'
-        && effect.includes('中性倍率 1'),
+        && effect.includes('倍率 1'),
     ),
   )
 })
 
-test('reconstructs an in-progress battle from a scalar-only encounter snapshot', () => {
+test('creates a battle from a scalar-only encounter snapshot', () => {
   const character = createRosterCharacter('legacy-battle-member')
   const formationResult = assignFormationMember({
     characterId: character.id,
@@ -211,40 +198,16 @@ test('reconstructs an in-progress battle from a scalar-only encounter snapshot',
     monsters: MONSTERS,
     roster: [character],
   })
-  const issues: SaveValidationIssue[] = []
-
-  validateBattleSetup(
-    {
-      activeExpedition: {
-        abilityIds: [],
-        stageId: 'legacy-stage',
-      },
-      battleSession: {
-        kind: 'encounter',
-        nodeId: 'legacy-node',
-        setup,
-        stageId: 'legacy-stage',
-      },
-      currentFormation: formationResult.formation,
-      roster: [character],
-      roundMap: {
-        sideStages: [],
-        finalStage: {
-          id: 'legacy-stage',
-          nodes: [{
-            id: 'legacy-node',
-            encounter,
-          }],
-        },
-      },
-    },
-    BATTLE_CONFIG,
-    MONSTERS,
-    LEVEL_CONTENT.expeditionAbilities,
-    issues,
+  const enemy = setup.teams.enemy[0]
+  assert.ok(enemy)
+  assert.equal(
+    enemy.stats.health,
+    monster.stats.health * 1.2,
   )
-
-  assert.deepEqual(issues, [])
+  assert.equal(
+    enemy.stats.attack,
+    monster.stats.attack * 1.2,
+  )
 })
 
 test('migrates a legacy document without economy audit using its current balance', () => {
@@ -271,13 +234,17 @@ test('migrates a legacy document without economy audit using its current balance
     result.document.schemaVersion,
     CURRENT_SAVE_SCHEMA_VERSION,
   )
-  assert.deepEqual(result.document.currentRound.economyAudit, {
-    initialMoney: document.currentRound.money,
-    duesIncome: 0,
-    stageRewardIncome: 0,
-    recruitmentSpending: 0,
-    legacyBaseline: true,
-  })
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(
+      result.document.currentRound,
+      'economyAudit',
+    ),
+    false,
+  )
+  assert.equal(
+    result.document.currentRound.money,
+    document.currentRound.money,
+  )
   assert.equal(
     result.document.currentRound.nextChampionCandidate,
     null,
@@ -359,27 +326,6 @@ test('repairs missing fields in a current-version document', () => {
   )
 })
 
-test('does not replace a present but invalid field while repairing', () => {
-  const document = createValidSaveDocument()
-  const result = validateSaveDocument(
-    {
-      ...document,
-      currentRound: {
-        ...document.currentRound,
-        rosterCapacity: 'unlimited',
-      },
-    },
-    VALIDATION_DEPENDENCIES,
-  )
-
-  assert.equal(result.ok, false)
-  assert.ok(
-    result.issues.some(
-      ({ path }) => path === 'currentRound.rosterCapacity',
-    ),
-  )
-})
-
 test('validates an old generated map independently of live level tuning', () => {
   const document = createValidSaveDocument()
   const result = validateSaveDocument(
@@ -407,79 +353,6 @@ test('validates an old generated map independently of live level tuning', () => 
   )
 
   assert.equal(result.ok, true)
-})
-
-test('collects invalid character stats and economy inconsistency together', () => {
-  const document = createValidSaveDocument()
-  const character = document.currentRound.roster[0]
-  assert.ok(character)
-
-  const result = validateSaveDocument(
-    {
-      ...document,
-      currentRound: {
-        ...document.currentRound,
-        money: document.currentRound.money + 1,
-        roster: [
-          {
-            ...character,
-            stats: {
-              ...character.stats,
-              attack:
-                CHARACTER_GENERATION_CONFIG.statConfigs.attack.max
-                + CHARACTER_GENERATION_CONFIG.statConfigs.attack.step,
-            },
-          },
-        ],
-      },
-    },
-    VALIDATION_DEPENDENCIES,
-  )
-
-  assert.equal(result.ok, false)
-  assert.ok(
-    result.issues.some(
-      ({ code, path }) =>
-        code === 'CHARACTER_STAT_INVALID'
-        && path === 'currentRound.roster[0].stats',
-    ),
-  )
-  assert.ok(
-    result.issues.some(
-      ({ code, path }) =>
-        code === 'ECONOMY_BALANCE_MISMATCH'
-        && path === 'currentRound.money',
-    ),
-  )
-})
-
-test('rejects a balanced money edit when its stage reward audit has no completed stage', () => {
-  const document = createValidSaveDocument()
-
-  const result = validateSaveDocument(
-    {
-      ...document,
-      currentRound: {
-        ...document.currentRound,
-        money: document.currentRound.money + 10,
-        economyAudit: {
-          ...document.currentRound.economyAudit,
-          stageRewardIncome:
-            document.currentRound.economyAudit.stageRewardIncome
-            + 10,
-        },
-      },
-    },
-    VALIDATION_DEPENDENCIES,
-  )
-
-  assert.equal(result.ok, false)
-  assert.ok(
-    result.issues.some(
-      ({ code }) =>
-        code === 'ECONOMY_STAGE_REWARD_MISMATCH',
-    ),
-  )
 })
 
 test('rejects a save document from an unknown future schema', () => {

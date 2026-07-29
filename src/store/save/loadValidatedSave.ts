@@ -1,5 +1,5 @@
 import type {
-  SaveDocumentV2,
+  SaveDocument,
   SaveRepair,
   SaveValidationIssue,
 } from '../../service/save/saveTypes.ts'
@@ -19,7 +19,7 @@ import {
 export type ValidatedSaveLoadResult =
   | {
       readonly ok: true
-      readonly document: SaveDocumentV2
+      readonly document: SaveDocument
       readonly repairs: readonly SaveRepair[]
     }
   | {
@@ -68,7 +68,7 @@ export async function loadValidatedSave({
     }
   }
 
-  const repairedDocument: SaveDocumentV2 = {
+  const repairedDocument: SaveDocument = {
     ...validation.document,
     revision: validation.document.revision + 1,
     savedAtEpochMilliseconds: Math.max(

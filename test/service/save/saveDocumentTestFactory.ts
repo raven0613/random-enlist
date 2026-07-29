@@ -24,7 +24,7 @@ import {
   RECRUITMENT_CONFIG,
 } from '../../../src/configs/recruitment/recruitmentConfig.ts'
 import {
-  createSaveDocumentV2,
+  createSaveDocument,
 } from '../../../src/service/save/createSaveDocument.ts'
 import {
   createRoundSaveData,
@@ -67,7 +67,7 @@ export function createValidSaveDocument() {
     },
   )
 
-  return createSaveDocumentV2({
+  return createSaveDocument({
     createdAtEpochMilliseconds: 1_000,
     currentRound: createRoundSaveData(store.getState()),
     gameVersion: 'test',

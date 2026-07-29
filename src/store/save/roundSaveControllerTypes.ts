@@ -1,11 +1,5 @@
 import type {
-  RecruitmentConfig,
-} from '../../configs/recruitment/recruitmentConfig.ts'
-import type {
-  LevelRulesConfig,
-} from '../../service/levels/levelTypes.ts'
-import type {
-  SaveDocumentV2,
+  SaveDocument,
   SaveRepair,
   SaveValidationIssue,
 } from '../../service/save/saveTypes.ts'
@@ -52,6 +46,10 @@ export type SaveControllerSnapshot =
 export type SaveOperationResult =
   | {
       readonly ok: true
+      readonly warnings?: readonly {
+        readonly code: string
+        readonly message: string
+      }[]
     }
   | {
       readonly ok: false
@@ -62,13 +60,11 @@ export type SaveOperationResult =
 export interface RoundSaveControllerOptions {
   readonly cancelScheduled: (handle: unknown) => void
   readonly createFreshSaveData: () => {
-    readonly champion: SaveDocumentV2['champion']
-    readonly currentRound: SaveDocumentV2['currentRound']
+    readonly champion: SaveDocument['champion']
+    readonly currentRound: SaveDocument['currentRound']
   }
   readonly gameVersion: string
-  readonly levelRules: LevelRulesConfig
   readonly now: () => number
-  readonly recruitmentConfig: RecruitmentConfig
   readonly saveIdFactory: () => string
   readonly schedule: (callback: () => void) => unknown
   readonly storage: SaveStorage

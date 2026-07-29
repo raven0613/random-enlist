@@ -3,13 +3,11 @@
 }
 
 .character-ability-tooltip__content {
-  position: absolute;
-  z-index: 20;
-  bottom: calc(100% + 8px);
-  left: 50%;
+  position: fixed;
+  z-index: 1000;
   display: grid;
   gap: 3px;
-  width: min(240px, 72vw);
+  width: min(240px, calc(100vw - 16px));
   padding: 10px 11px;
   visibility: hidden;
   border: 1px solid var(--color-ink);
@@ -18,11 +16,7 @@
   color: var(--color-ink);
   opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, 3px);
-  transition:
-    opacity 100ms ease,
-    transform 100ms ease,
-    visibility 0s linear 100ms;
+  transform: translateY(3px);
 
   span {
     color: var(--color-accent);
@@ -41,16 +35,21 @@
   }
 }
 
-.character-ability-tooltip--visible {
-  z-index: 20;
+.character-ability-tooltip__content--positioned {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  animation: character-ability-tooltip-in 100ms ease;
+}
 
-  .character-ability-tooltip__content {
-    visibility: visible;
+@keyframes character-ability-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
     opacity: 1;
-    pointer-events: auto;
-    transform: translate(-50%, 0);
-    transition:
-      opacity 100ms ease,
-      transform 100ms ease;
+    transform: none;
   }
 }

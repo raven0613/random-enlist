@@ -61,7 +61,15 @@ export function SaveTransferPanel({
         return
       }
 
-      setMessage('存檔已成功匯入。')
+      setMessage(
+        result.warnings === undefined
+          ? '存檔已成功匯入。'
+          : `存檔已成功匯入。注意：${
+              result.warnings
+                .map(({ message: warning }) => warning)
+                .join('；')
+            }`,
+      )
       onImported?.()
     } catch (error: unknown) {
       setMessage(

@@ -1,12 +1,18 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useReducer,
   useRef,
+  useState,
 } from 'react'
 import type {
+  CSSProperties,
   ReactNode,
 } from 'react'
+import {
+  createPortal,
+} from 'react-dom'
 import type {
   CharacterAbilityDetail,
 } from './getCharacterAbilityDetails.ts'
@@ -15,6 +21,12 @@ import {
   isAbilityTooltipVisible,
   reduceAbilityTooltipState,
 } from './abilityTooltipState.ts'
+import {
+  getAbilityTooltipPosition,
+} from './abilityTooltipPosition.ts'
+import type {
+  AbilityTooltipPosition,
+} from './abilityTooltipPosition.ts'
 import './CharacterAbilityTooltip.scss'
 
 interface CharacterAbilityTooltipProps {
@@ -32,14 +44,17 @@ export function CharacterAbilityTooltip({
 }: CharacterAbilityTooltipProps) {
   const tooltipId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const tooltipRef = useRef<HTMLDivElement>(null)
   const [state, dispatch] = useReducer(
     reduceAbilityTooltipState,
     INITIAL_ABILITY_TOOLTIP_STATE,
   )
+  const [tooltipPosition, setTooltipPosition] =
+    useState<AbilityTooltipPosition | null>(null)
   const isVisible = isAbilityTooltipVisible(state)
   const combinedClassName = [
     'character-ability-tooltip',
-    isVisible ? 'character-ability-tooltip--visible' : '',
     className,
   ].filter(Boolean).join(' ')
 
@@ -80,6 +95,111 @@ export function CharacterAbilityTooltip({
     }
   }, [state.isPinned])
 
+  useLayoutEffect(() => {
+    if (!isVisible) {
+      return
+    }
+
+    let animationFrameId: number | null = null
+    const updateTooltipPosition = () => {
+      const trigger = triggerRef.current
+      const tooltip = tooltipRef.current
+
+      if (!trigger || !tooltip) {
+        return
+      }
+
+      const triggerBounds = trigger.getBoundingClientRect()
+      const tooltipBounds = tooltip.getBoundingClientRect()
+
+      const nextPosition = getAbilityTooltipPosition({
+        tooltipHeight: tooltipBounds.height,
+        tooltipWidth: tooltipBounds.width,
+        triggerBounds,
+        viewportHeight: globalThis.innerHeight,
+        viewportWidth: globalThis.innerWidth,
+      })
+
+      setTooltipPosition((currentPosition) =>
+        currentPosition?.left === nextPosition.left
+        && currentPosition.top === nextPosition.top
+        && currentPosition.placement === nextPosition.placement
+          ? currentPosition
+          : nextPosition
+      )
+    }
+    const scheduleTooltipPositionUpdate = () => {
+      if (animationFrameId !== null) {
+        return
+      }
+
+      animationFrameId = globalThis.requestAnimationFrame(() => {
+        animationFrameId = null
+        updateTooltipPosition()
+      })
+    }
+
+    updateTooltipPosition()
+    globalThis.addEventListener(
+      'resize',
+      scheduleTooltipPositionUpdate,
+    )
+    document.addEventListener(
+      'scroll',
+      scheduleTooltipPositionUpdate,
+      true,
+    )
+
+    return () => {
+      if (animationFrameId !== null) {
+        globalThis.cancelAnimationFrame(animationFrameId)
+      }
+      globalThis.removeEventListener(
+        'resize',
+        scheduleTooltipPositionUpdate,
+      )
+      document.removeEventListener(
+        'scroll',
+        scheduleTooltipPositionUpdate,
+        true,
+      )
+    }
+  }, [isVisible])
+
+  const tooltipStyle: CSSProperties | undefined = tooltipPosition
+    ? {
+        left: tooltipPosition.left,
+        top: tooltipPosition.top,
+      }
+    : undefined
+  const tooltip = isVisible && typeof document !== 'undefined'
+    ? createPortal(
+        <div
+          className={[
+            'character-ability-tooltip__content',
+            tooltipPosition
+              ? 'character-ability-tooltip__content--positioned'
+              : '',
+          ].filter(Boolean).join(' ')}
+          data-placement={tooltipPosition?.placement}
+          id={tooltipId}
+          ref={tooltipRef}
+          role="tooltip"
+          style={tooltipStyle}
+        >
+          <span>
+            {ability.label}
+            {ability.progressText
+              ? ` · ${ability.progressText}`
+              : ''}
+          </span>
+          <strong>{ability.displayName}</strong>
+          <p>{ability.description}</p>
+        </div>,
+        document.body,
+      )
+    : null
+
   return (
     <div
       className={combinedClassName}
@@ -94,7 +214,7 @@ export function CharacterAbilityTooltip({
       <button
         type="button"
         className={triggerClassName}
-        aria-describedby={tooltipId}
+        aria-describedby={isVisible ? tooltipId : undefined}
         aria-expanded={isVisible}
         aria-label={[
           `${ability.label}：${ability.displayName}`,
@@ -109,25 +229,11 @@ export function CharacterAbilityTooltip({
         onFocus={() => dispatch({
           type: 'focus',
         })}
+        ref={triggerRef}
       >
         {children}
       </button>
-
-      <div
-        className="character-ability-tooltip__content"
-        id={tooltipId}
-        role="tooltip"
-        aria-hidden={!isVisible}
-      >
-        <span>
-          {ability.label}
-          {ability.progressText
-            ? ` · ${ability.progressText}`
-            : ''}
-        </span>
-        <strong>{ability.displayName}</strong>
-        <p>{ability.description}</p>
-      </div>
+      {tooltip}
     </div>
   )
 }

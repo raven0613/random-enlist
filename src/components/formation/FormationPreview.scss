@@ -43,13 +43,13 @@
   touch-action: none;
   transform: translateX(-50%);
 
-  & > span {
+  & > span,
+  .formation-preview__portrait {
     display: grid;
     place-items: center;
     width: 48px;
     height: 62px;
     border: 2px solid var(--color-ink);
-    background: var(--color-paper);
     box-shadow: 3px 4px 0 rgba(67, 58, 44, 0.2);
     font: 800 1.1rem/1 var(--font-display);
   }
@@ -69,7 +69,8 @@
     cursor: default;
     opacity: 0.48;
 
-    & > span {
+    & > span,
+    .formation-preview__portrait {
       border-style: dashed;
     }
   }
@@ -81,7 +82,8 @@
   &:focus-visible {
     outline: none;
 
-    & > span {
+    & > span,
+    .formation-preview__portrait {
       outline: 2px solid var(--color-accent-dark);
       outline-offset: 2px;
     }

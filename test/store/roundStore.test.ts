@@ -249,6 +249,46 @@ test('keeps the roster intact until a full-roster replacement is confirmed', () 
   assert.equal(store.getState().roster, rosterBeforeReplacement)
 })
 
+test('returns from replacement to the same candidate batch without changing the roster', () => {
+  const store = createFullRosterRoundStore()
+  fillRoster(store)
+  const rosterBeforeReplacement = store.getState().roster
+
+  store.getState().openRecruitment()
+  const moneyAfterRecruitment = store.getState().money
+  const candidatePhase = store.getState().recruitmentPhase
+  assert.equal(candidatePhase.status, 'choosing_candidate')
+
+  if (candidatePhase.status !== 'choosing_candidate') {
+    return
+  }
+
+  const selectedCandidate = candidatePhase.batch.candidates[1]
+  assert.ok(selectedCandidate)
+  store.getState().selectCandidate(selectedCandidate.id)
+
+  const result = store.getState().returnToCandidateSelection()
+  const returnedPhase = store.getState().recruitmentPhase
+
+  assert.deepEqual(result, {
+    ok: true,
+  })
+  assert.equal(returnedPhase.status, 'choosing_candidate')
+
+  if (returnedPhase.status !== 'choosing_candidate') {
+    return
+  }
+
+  assert.equal(returnedPhase.batch, candidatePhase.batch)
+  assert.equal(store.getState().roster, rosterBeforeReplacement)
+  assert.equal(store.getState().money, moneyAfterRecruitment)
+  assert.ok(
+    returnedPhase.batch.candidates.some(
+      ({ id }) => id === selectedCandidate.id,
+    ),
+  )
+})
+
 test('confirms a replacement without refund or fusion income', () => {
   const store = createFullRosterRoundStore()
   fillRoster(store)

@@ -398,8 +398,7 @@ export function createLevelStoreActions({
             ? !state.isFinalMissionCompleted
             : !state.completedStageIds.includes(stage.id)
         const completedStageIds =
-          isFinalStage
-          || state.completedStageIds.includes(stage.id)
+          state.completedStageIds.includes(stage.id)
             ? state.completedStageIds
             : [...state.completedStageIds, stage.id]
         const completedSideBossCount =

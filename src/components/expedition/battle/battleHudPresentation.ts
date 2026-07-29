@@ -2,6 +2,9 @@ import type {
   CharacterPortraitId,
 } from '../../../configs/character/characterPortraits.ts'
 import type {
+  CharacterRarityId,
+} from '../../../configs/character/characterRarities.ts'
+import type {
   BattleEvent,
   BattleState,
   BattleTeamId,
@@ -21,6 +24,7 @@ export interface BattlePartyMemberPresentation {
   readonly isAlive: boolean
   readonly maximumHealth: number
   readonly portraitId: CharacterPortraitId | null
+  readonly rarity: CharacterRarityId | null
   readonly skillRatio: number
 }
 
@@ -79,6 +83,7 @@ export function createBattleHudSnapshot(
         isAlive: combatant.isAlive,
         maximumHealth: combatant.stats.health,
         portraitId: combatant.portraitId,
+        rarity: combatant.rarity,
         skillRatio: clampRatio(
           combatant.activeSkillProgress,
         ),

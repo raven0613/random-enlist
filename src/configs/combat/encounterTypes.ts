@@ -18,7 +18,7 @@ export interface EncounterEnemyConfig {
   readonly instanceId: string
   readonly monsterId: string
   readonly positionRatio: number
-  readonly statMultiplier: number
+  readonly statMultiplier?: number
   readonly statMultipliers?: EncounterEnemyStatMultipliers
   readonly activeSkillLevel: number
   readonly activeSkillBranch: ActiveSkillBranch | null

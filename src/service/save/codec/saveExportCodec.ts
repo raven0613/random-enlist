@@ -20,17 +20,22 @@ interface SaveExportContainerV1 {
   readonly payload: string
 }
 
+export interface SaveExportWarning {
+  readonly code: 'SAVE_EXPORT_CHECKSUM_MISMATCH'
+  readonly message: string
+}
+
 export type DecodeSaveExportResult =
   | {
       readonly ok: true
       readonly value: unknown
+      readonly warnings: readonly SaveExportWarning[]
     }
   | {
       readonly ok: false
       readonly code:
         | 'SAVE_EXPORT_TOO_LARGE'
         | 'SAVE_EXPORT_CONTAINER_INVALID'
-        | 'SAVE_EXPORT_CHECKSUM_MISMATCH'
         | 'SAVE_EXPORT_DECOMPRESSION_FAILED'
         | 'SAVE_EXPORT_JSON_INVALID'
       readonly message: string
@@ -249,13 +254,16 @@ export async function decodeSaveExport(
   }
 
   const actualChecksum = await createChecksum(payload)
-
-  if (!checksumsMatch(actualChecksum, expectedChecksum)) {
-    return createDecodeFailure(
-      'SAVE_EXPORT_CHECKSUM_MISMATCH',
-      'Save export checksum does not match its payload',
-    )
-  }
+  const warnings: SaveExportWarning[] = checksumsMatch(
+    actualChecksum,
+    expectedChecksum,
+  )
+    ? []
+    : [{
+        code: 'SAVE_EXPORT_CHECKSUM_MISMATCH',
+        message:
+          'Save export checksum does not match its payload',
+      }]
 
   let decompressedBytes: Uint8Array
 
@@ -276,6 +284,7 @@ export async function decodeSaveExport(
     return {
       ok: true,
       value: JSON.parse(TEXT_DECODER.decode(decompressedBytes)),
+      warnings,
     }
   } catch {
     return createDecodeFailure(

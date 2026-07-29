@@ -18,6 +18,9 @@ import type {
   CharacterPortraitId,
 } from '../../../configs/character/characterPortraits.ts'
 import type {
+  CharacterRarityId,
+} from '../../../configs/character/characterRarities.ts'
+import type {
   StatusInstance,
 } from '../statuses/statusTypes.ts'
 import type {
@@ -41,6 +44,7 @@ export interface BattleCombatantSetup {
   readonly sourceId: string
   readonly displayName: string
   readonly portraitId: CharacterPortraitId | null
+  readonly rarity: CharacterRarityId | null
   readonly teamId: BattleTeamId
   readonly side: CombatantSide
   readonly positionX: number

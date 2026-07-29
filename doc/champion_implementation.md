@@ -97,12 +97,18 @@ roundStart(champion, nextChampionCandidate = null)
 
 `champion` 與 `nextChampionCandidate` 是同一種 `ChampionSnapshot` 的兩個時間角色，不是兩套冠軍資料模型。本輪所有 `BattleSetup` 都必須使用 `champion`；候選只供顯示、存檔與輪次交接使用。
 
-第一版以既有 round store 保存低頻的 active battle session。session 使用可辨識的戰鬥種類與不可變 `BattleSetup`：
+第一版的記憶體 round store 使用低頻 active battle session。執行中的 session 仍使用可辨識的戰鬥種類與不可變 `BattleSetup`：
 
 ```text
 encounter(setup)
 champion(setup, challengerSnapshot)
 ```
+
+這是戰鬥執行資料，不是存檔的第二份角色權威。`SaveDocument` 不保存完整
+`BattleSetup`；遭遇戰只保存 stage／node 參照，冠軍戰保存 challenger
+快照，讀檔後再建立 runtime setup。角色姓名、圖片、稀有度、能力值與技能
+不得因存在於 runtime setup 而再次成為持久欄位；完整規則見
+[存檔系統規格](./save_system.md#10-戰鬥與顯示狀態)。
 
 區域地圖只呼叫冠軍挑戰 action；右上角 `BattleViewport` 統一讀取 active battle session 並顯示既有 `BattleCanvas`。未來最終 Boss 也由相同 session 入口送出 encounter，不在地圖與戰鬥區之間增加專用事件匯流排。
 
@@ -233,7 +239,7 @@ champion(setup, challengerSnapshot)
 
 只保存已換算的冠軍標準基礎屬性，不保存一份會在載入時再次受當前稀有度倍率影響的原始數值。
 
-若未來調整冠軍規則，必須依版本明確遷移或退休舊快照，不可讓同一快照因 config 變更在載入時悄悄改變。
+若未來調整冠軍規則，必須依版本明確遷移，或保留能解析舊快照的封存規則；不得退休仍可能被玩家存檔引用的快照，也不可讓同一快照因 config 變更在載入時悄悄改變。
 
 ---
 
@@ -360,6 +366,6 @@ champion(setup, challengerSnapshot)
 - [x] 勝利只登錄或覆蓋下輪冠軍候選，不立即取代現任冠軍。
 - [x] 後續失敗不清除候選，只有新的成功勝利能覆蓋。
 - [x] 正式結算才晉升最後候選；沒有候選時現任冠軍留任並增加維持輪數。
-- [x] 候選與現任冠軍皆納入持久存檔、schema 遷移及版本驗證。
+- [x] 候選與現任冠軍皆納入持久存檔、schema 遷移及版本化解析。
 - [x] 沒有冠軍專用戰鬥核心或第二份角色／技能資料。
 - [x] 新跨輪規則的測試、TypeScript build 與 ESLint 通過。

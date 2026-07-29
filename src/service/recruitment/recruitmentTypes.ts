@@ -78,3 +78,12 @@ export type ConfirmReplacementResult =
         | 'no_replacement_pending'
         | 'roster_character_not_found'
     }
+
+export type ReturnToCandidateSelectionResult =
+  | {
+      readonly ok: true
+    }
+  | {
+      readonly ok: false
+      readonly reason: 'no_replacement_pending'
+    }

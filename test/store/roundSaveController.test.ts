@@ -11,7 +11,7 @@ import {
   RECRUITMENT_CONFIG,
 } from '../../src/configs/recruitment/recruitmentConfig.ts'
 import type {
-  SaveDocumentV2,
+  SaveDocument,
 } from '../../src/service/save/saveTypes.ts'
 import type {
   SaveRevisionToken,
@@ -54,8 +54,8 @@ class MemorySaveStorage implements SaveStorage {
   public active: unknown | null
   public previous: unknown | null = null
   public quarantine: unknown | null = null
-  public readonly commits: SaveDocumentV2[] = []
-  public readonly resets: SaveDocumentV2[] = []
+  public readonly commits: SaveDocument[] = []
+  public readonly resets: SaveDocument[] = []
   public forceResetConflict = false
 
   public constructor(active: unknown | null = null) {
@@ -75,7 +75,7 @@ class MemorySaveStorage implements SaveStorage {
   }
 
   public async commit(
-    document: SaveDocumentV2,
+    document: SaveDocument,
     expected: SaveRevisionToken | null,
   ) {
     const actual = getMemoryRevision(this.active)
@@ -110,7 +110,7 @@ class MemorySaveStorage implements SaveStorage {
   }
 
   public async replaceInvalidActive(
-    document: SaveDocumentV2,
+    document: SaveDocument,
     expected: SaveRevisionToken | null,
   ) {
     const actual = getMemoryRevision(this.active)
@@ -135,7 +135,7 @@ class MemorySaveStorage implements SaveStorage {
   }
 
   public async resetAllRecords(
-    document: SaveDocumentV2,
+    document: SaveDocument,
     expected: SaveRevisionToken | null,
   ) {
     const actual = getMemoryRevision(this.active)
@@ -178,8 +178,8 @@ function createController(
   scheduled: Array<() => void> = [],
   saveIdFactory: () => string = () => 'save-test',
   createFreshSaveData: () => {
-    readonly champion: SaveDocumentV2['champion']
-    readonly currentRound: SaveDocumentV2['currentRound']
+    readonly champion: SaveDocument['champion']
+    readonly currentRound: SaveDocument['currentRound']
   } = () => {
     const freshStore = createTestRoundStore()
 
@@ -195,9 +195,7 @@ function createController(
   const controller = new RoundSaveController({
     createFreshSaveData,
     gameVersion: 'test',
-    levelRules: LEVEL_CONTENT.rules,
     now: () => 1_000,
-    recruitmentConfig: RECRUITMENT_CONFIG,
     saveIdFactory,
     schedule: (callback) => {
       scheduled.push(callback)
@@ -397,7 +395,7 @@ test('resets every save copy and hydrates a fresh round zero save', async () => 
     },
   )
 
-  const active = storage.active as SaveDocumentV2
+  const active = storage.active as SaveDocument
   assert.equal(freshSaveDataCallCount, 1)
   assert.equal(storage.resets.length, 1)
   assert.equal(storage.previous, null)
@@ -415,7 +413,7 @@ test('resets every save copy and hydrates a fresh round zero save', async () => 
     freshSaveData.champion.roundsDefended,
   )
   assert.deepEqual(
-    store.getState().roundMap,
+    createRoundSaveData(store.getState()).roundMap,
     freshSaveData.currentRound.roundMap,
   )
 
@@ -487,7 +485,7 @@ test('can delete an invalid active save from recovery mode', async () => {
     },
   )
 
-  const active = storage.active as SaveDocumentV2
+  const active = storage.active as SaveDocument
   assert.equal(active.saveId, 'fresh-recovery-save')
   assert.equal(active.revision, 0)
   assert.equal(storage.previous, null)

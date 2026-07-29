@@ -120,9 +120,6 @@ function createEncounterEnemy({
     instanceId,
     monsterId: monster.id,
     positionRatio,
-    // Keep the scalar fallback so existing encounter snapshots
-    // remain valid while new maps use per-stat balancing.
-    statMultiplier: statMultipliers.health,
     statMultipliers,
     activeSkillLevel: getNodeSkillLevel(nodeType, difficulty),
     activeSkillBranch: monster.activeSkillBranch,

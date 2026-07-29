@@ -1,9 +1,7 @@
 .roster-member-card {
   display: grid;
-  grid-template-columns:
-    42px
-    minmax(62px, 0.62fr)
-    minmax(118px, 1.38fr);
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
   gap: 6px;
   align-items: center;
   min-width: 244px;
@@ -26,8 +24,8 @@
 }
 
 .roster-member-card__portrait {
-  width: 42px;
-  height: 52px;
+  width: 48px;
+  height: 56px;
   object-fit: cover;
 }
 
@@ -65,10 +63,6 @@
     white-space: nowrap;
   }
 
-  .character-rarity-badge {
-    flex: 0 0 auto;
-    font-size: 0.46rem;
-  }
 }
 
 .roster-member-card__formation-badge {
@@ -82,10 +76,11 @@
 
 .roster-member-card__details {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-column: 1 / -1;
   gap: 3px;
+  align-items: center;
   min-width: 0;
-  padding-left: 6px;
-  border-left: 1px dashed var(--color-ink-muted);
 
   dl {
     display: flex;
@@ -100,8 +95,26 @@
   }
 }
 
+.roster-member-card__stats {
+  grid-column: 1 / -1;
+
+  div {
+    gap: 1px;
+    padding: 3px 2px;
+  }
+
+  dt {
+    font-size: 0.42rem;
+  }
+
+  dd {
+    font-size: 0.5rem;
+  }
+}
+
 .roster-member-card__abilities {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
   min-width: 0;
   margin: 0;
@@ -111,8 +124,8 @@
 
 .roster-member-card .roster-member-card__ability-trigger {
   display: grid;
-  grid-template-columns: 25px minmax(0, 1fr) auto;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px;
   align-items: center;
   width: 100%;
   min-height: 17px;
@@ -130,6 +143,10 @@
     white-space: nowrap;
   }
 
+  & > span {
+    grid-column: 1 / -1;
+  }
+
   & > strong {
     overflow: hidden;
     font: 700 0.56rem/1.15 var(--font-body);
@@ -142,20 +159,6 @@
     background: var(--color-paper-deep);
     color: var(--color-accent-dark);
     outline: 1px solid var(--color-ink-muted);
-  }
-}
-
-.roster-member-card__ability-tooltip {
-  .character-ability-tooltip__content {
-    right: 0;
-    left: auto;
-    transform: translateY(3px);
-  }
-
-  &.character-ability-tooltip--visible {
-    .character-ability-tooltip__content {
-      transform: none;
-    }
   }
 }
 

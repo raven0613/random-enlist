@@ -12,6 +12,9 @@ import {
 import {
   RosterMemberCard,
 } from './RosterMemberCard.tsx'
+import {
+  orderRosterMembersByFormation,
+} from './orderRosterMembers.ts'
 import './RosterPanel.scss'
 
 export function RosterPanel() {
@@ -37,6 +40,13 @@ export function RosterPanel() {
       getFormationCharacterIds(currentFormation),
     ),
     [currentFormation],
+  )
+  const orderedRoster = useMemo(
+    () => orderRosterMembersByFormation(
+      roster,
+      assignedCharacterIds,
+    ),
+    [assignedCharacterIds, roster],
   )
 
   return (
@@ -99,7 +109,7 @@ export function RosterPanel() {
       ) : (
         <div className="roster-panel__viewport">
           <ul className="roster-panel__list" id={memberListId}>
-            {roster.map((character) => (
+            {orderedRoster.map((character) => (
               <li key={character.id}>
                 <RosterMemberCard
                   character={character}

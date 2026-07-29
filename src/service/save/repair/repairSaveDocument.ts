@@ -5,10 +5,6 @@ import {
   createEmptyFormation,
 } from '../../combat/formation/formationOperations.ts'
 import {
-  calculateAuditedMoney,
-  createEconomyAudit,
-} from '../../economy/economyAudit.ts'
-import {
   generateRoundLevelMap,
 } from '../../levels/generateRoundLevelMap.ts'
 import {
@@ -16,12 +12,24 @@ import {
   SAVE_DOCUMENT_FORMAT,
 } from '../saveTypes.ts'
 import type {
-  MigratedSaveCandidateV2,
+  MigratedSaveCandidate,
   SaveRepair,
 } from '../saveTypes.ts'
+import {
+  createSavedFormation,
+} from '../transforms/roundStateSaveTransforms.ts'
+import {
+  createSavedRoundMap,
+} from '../transforms/roundMapSaveTransforms.ts'
 import type {
   SaveValidationDependencies,
 } from '../validation/saveValidationTypes.ts'
+import {
+  repairSavedSnapshots,
+} from './repairSavedSnapshots.ts'
+import {
+  repairRoundTransactions,
+} from './repairRoundTransactions.ts'
 
 type JsonRecord = Record<string, unknown>
 
@@ -30,7 +38,6 @@ function isRecord(value: unknown): value is JsonRecord {
     && value !== null
     && !Array.isArray(value)
 }
-
 function hasOwn(record: JsonRecord, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(record, key)
 }
@@ -52,20 +59,13 @@ function cloneJsonValue(value: unknown): unknown {
   return value
 }
 
-function addRepair(
-  repairs: SaveRepair[],
-  repair: SaveRepair,
-): void {
-  repairs.push(repair)
-}
-
 function summarizeRepairValue(value: unknown): string {
   if (value === null) {
     return 'null'
   }
 
   if (Array.isArray(value)) {
-    return `空陣列或 ${value.length} 筆陣列資料`
+    return `${value.length} 筆陣列資料`
   }
 
   if (isRecord(value)) {
@@ -75,40 +75,44 @@ function summarizeRepairValue(value: unknown): string {
   return String(value)
 }
 
-function deriveAuditedMoney(value: unknown): number | null {
-  if (!isRecord(value)) {
-    return null
-  }
-
-  const {
-    duesIncome,
-    initialMoney,
-    recruitmentSpending,
-    stageRewardIncome,
-  } = value
-
-  if (
-    typeof duesIncome !== 'number'
-    || !Number.isFinite(duesIncome)
-    || typeof initialMoney !== 'number'
-    || !Number.isFinite(initialMoney)
-    || typeof recruitmentSpending !== 'number'
-    || !Number.isFinite(recruitmentSpending)
-    || typeof stageRewardIncome !== 'number'
-    || !Number.isFinite(stageRewardIncome)
-  ) {
-    return null
-  }
-
-  return calculateAuditedMoney({
-    duesIncome,
-    initialMoney,
-    recruitmentSpending,
-    stageRewardIncome,
+function addRepair(
+  repairs: SaveRepair[],
+  {
+    path,
+    source,
+    effect,
+    value,
+  }: {
+    readonly path: string
+    readonly source: SaveRepair['source']
+    readonly effect: string
+    readonly value: unknown
+  },
+): void {
+  repairs.push({
+    path,
+    source,
+    effect,
+    valueSummary: summarizeRepairValue(value),
   })
 }
 
-function fillMissingFields({
+function isCompatiblePrimitive(
+  value: unknown,
+  defaultValue: unknown,
+): boolean {
+  if (typeof defaultValue === 'number') {
+    return typeof value === 'number' && Number.isFinite(value)
+  }
+
+  if (typeof defaultValue === 'string') {
+    return typeof value === 'string' && value.length > 0
+  }
+
+  return typeof value === typeof defaultValue
+}
+
+function repairFields({
   defaults,
   path,
   repairs,
@@ -130,137 +134,285 @@ function fillMissingFields({
         path: fieldPath,
         source: 'version_default',
         effect: '補上此存檔版本的預設值',
-        valueSummary: summarizeRepairValue(defaultValue),
+        value: defaultValue,
       })
       return
     }
 
-    if (isRecord(target[key]) && isRecord(defaultValue)) {
-      fillMissingFields({
-        defaults: defaultValue,
-        path: fieldPath,
-        repairs,
-        target: target[key],
-      })
-    }
-  })
-}
+    const currentValue = target[key]
 
-function repairEncounterEnemies(
-  round: JsonRecord,
-  repairs: SaveRepair[],
-): void {
-  if (!isRecord(round.roundMap)) {
-    return
-  }
-
-  const stages = [
-    ...(Array.isArray(round.roundMap.sideStages)
-      ? round.roundMap.sideStages.map((stage, index) => ({
-          path: `currentRound.roundMap.sideStages[${index}]`,
-          stage,
-        }))
-      : []),
-    {
-      path: 'currentRound.roundMap.finalStage',
-      stage: round.roundMap.finalStage,
-    },
-  ]
-
-  stages.forEach(({ path: stagePath, stage }) => {
-    if (!isRecord(stage) || !Array.isArray(stage.nodes)) {
+    if (Array.isArray(defaultValue)) {
+      if (!Array.isArray(currentValue)) {
+        target[key] = cloneJsonValue(defaultValue)
+        addRepair(repairs, {
+          path: fieldPath,
+          source: 'safe_default',
+          effect: '以安全陣列取代無法使用的欄位型別',
+          value: defaultValue,
+        })
+      }
       return
     }
 
-    stage.nodes.forEach((node, nodeIndex) => {
-      if (!isRecord(node) || !isRecord(node.encounter)
-        || !Array.isArray(node.encounter.enemies)) {
+    if (isRecord(defaultValue)) {
+      if (!isRecord(currentValue)) {
+        target[key] = cloneJsonValue(defaultValue)
+        addRepair(repairs, {
+          path: fieldPath,
+          source: 'safe_default',
+          effect: '以安全物件取代無法使用的欄位型別',
+          value: defaultValue,
+        })
         return
       }
 
-      node.encounter.enemies.forEach((enemy, enemyIndex) => {
-        if (!isRecord(enemy) || hasOwn(enemy, 'statMultiplier')) {
-          return
-        }
-
-        const healthMultiplier =
-          isRecord(enemy.statMultipliers)
-          && typeof enemy.statMultipliers.health === 'number'
-          && Number.isFinite(enemy.statMultipliers.health)
-          && enemy.statMultipliers.health > 0
-            ? enemy.statMultipliers.health
-            : null
-        const enemyPath =
-          `${stagePath}.nodes[${nodeIndex}]`
-          + `.encounter.enemies[${enemyIndex}].statMultiplier`
-
-        enemy.statMultiplier = healthMultiplier ?? 1
-        addRepair(repairs, {
-          path: enemyPath,
-          source:
-            healthMultiplier === null
-              ? 'safe_default'
-              : 'derived',
-          effect:
-            healthMultiplier === null
-              ? '缺少新舊倍率時套用中性倍率 1'
-              : '由生命倍率補回舊版共用倍率',
-          valueSummary: String(healthMultiplier ?? 1),
-        })
+      repairFields({
+        defaults: defaultValue,
+        path: fieldPath,
+        repairs,
+        target: currentValue,
       })
-    })
+      return
+    }
+
+    if (
+      defaultValue !== null
+      && !isCompatiblePrimitive(currentValue, defaultValue)
+    ) {
+      target[key] = cloneJsonValue(defaultValue)
+      addRepair(repairs, {
+        path: fieldPath,
+        source: 'safe_default',
+        effect: '以安全預設取代無法使用的欄位型別',
+        value: defaultValue,
+      })
+    }
   })
 }
 
+function replaceWithSafeDefault(
+  record: JsonRecord,
+  key: string,
+  value: unknown,
+  path: string,
+  repairs: SaveRepair[],
+): void {
+  record[key] = cloneJsonValue(value)
+  addRepair(repairs, {
+    path,
+    source: 'safe_default',
+    effect: '以可安全恢復的中立狀態取代不完整資料',
+    value,
+  })
+}
+
+function repairBattle(
+  round: JsonRecord,
+  repairs: SaveRepair[],
+): void {
+  if (!isRecord(round.battle)) {
+    replaceWithSafeDefault(
+      round,
+      'battle',
+      { status: 'preparing' },
+      'currentRound.battle',
+      repairs,
+    )
+    return
+  }
+
+  const battle = round.battle
+  const hasValidSession =
+    isRecord(battle.session)
+    && (
+      (
+        battle.session.kind === 'encounter'
+        && typeof battle.session.stageId === 'string'
+        && typeof battle.session.nodeId === 'string'
+      )
+      || (
+        battle.session.kind === 'champion'
+        && isRecord(battle.session.challenger)
+      )
+    )
+  const isValid =
+    battle.status === 'preparing'
+    || (
+      battle.status === 'fighting'
+      && hasValidSession
+    )
+    || (
+      battle.status === 'finished'
+      && hasValidSession
+      && (
+        battle.outcome === 'player_victory'
+        || battle.outcome === 'player_defeat'
+      )
+    )
+
+  if (!isValid) {
+    replaceWithSafeDefault(
+      round,
+      'battle',
+      { status: 'preparing' },
+      'currentRound.battle',
+      repairs,
+    )
+  }
+}
+
+function repairFusionPhase(
+  round: JsonRecord,
+  repairs: SaveRepair[],
+): void {
+  if (!isRecord(round.fusionPhase)) {
+    replaceWithSafeDefault(
+      round,
+      'fusionPhase',
+      { status: 'closed' },
+      'currentRound.fusionPhase',
+      repairs,
+    )
+    return
+  }
+
+  const phase = round.fusionPhase
+  const isValid =
+    phase.status === 'closed'
+    || (
+      phase.status === 'awaiting_new_skill_choice'
+      && isRecord(phase.transaction)
+    )
+    || (
+      phase.status === 'awaiting_active_skill_branch_choice'
+      && (
+        (
+          phase.source === 'existing_character'
+          && typeof phase.characterId === 'string'
+        )
+        || (
+          phase.source === 'fusion'
+          && isRecord(phase.transaction)
+        )
+      )
+    )
+
+  if (!isValid) {
+    replaceWithSafeDefault(
+      round,
+      'fusionPhase',
+      { status: 'closed' },
+      'currentRound.fusionPhase',
+      repairs,
+    )
+  }
+}
+
+function repairRecruitmentPhase(
+  round: JsonRecord,
+  repairs: SaveRepair[],
+): void {
+  if (!isRecord(round.recruitmentPhase)) {
+    replaceWithSafeDefault(
+      round,
+      'recruitmentPhase',
+      { status: 'closed' },
+      'currentRound.recruitmentPhase',
+      repairs,
+    )
+    return
+  }
+
+  const phase = round.recruitmentPhase
+  const hasBatch =
+    isRecord(phase.batch)
+    && Array.isArray(phase.batch.candidates)
+  const isValid =
+    phase.status === 'closed'
+    || (phase.status === 'choosing_candidate' && hasBatch)
+    || (
+      phase.status === 'choosing_replacement'
+      && hasBatch
+      && typeof phase.selectedCandidateId === 'string'
+    )
+
+  if (!isValid) {
+    replaceWithSafeDefault(
+      round,
+      'recruitmentPhase',
+      { status: 'closed' },
+      'currentRound.recruitmentPhase',
+      repairs,
+    )
+  }
+}
+
+function repairNullableRecords(
+  round: JsonRecord,
+  repairs: SaveRepair[],
+): void {
+  if (
+    round.activeExpedition !== null
+    && !isRecord(round.activeExpedition)
+  ) {
+    replaceWithSafeDefault(
+      round,
+      'activeExpedition',
+      null,
+      'currentRound.activeExpedition',
+      repairs,
+    )
+  }
+
+  if (
+    round.nextChampionCandidate !== null
+    && !isRecord(round.nextChampionCandidate)
+  ) {
+    replaceWithSafeDefault(
+      round,
+      'nextChampionCandidate',
+      null,
+      'currentRound.nextChampionCandidate',
+      repairs,
+    )
+  }
+}
+
 function createRepairDefaults(
-  candidate: MigratedSaveCandidateV2,
+  candidate: MigratedSaveCandidate,
   dependencies: SaveValidationDependencies,
 ): JsonRecord {
   const roundSequence =
     typeof candidate.currentRound.roundSequence === 'number'
-    && Number.isSafeInteger(
-      candidate.currentRound.roundSequence,
-    )
+    && Number.isSafeInteger(candidate.currentRound.roundSequence)
     && candidate.currentRound.roundSequence >= 0
       ? candidate.currentRound.roundSequence
       : 0
-  const auditedMoney = deriveAuditedMoney(
-    candidate.currentRound.economyAudit,
-  )
   const money =
     typeof candidate.currentRound.money === 'number'
     && Number.isFinite(candidate.currentRound.money)
     && candidate.currentRound.money >= 0
       ? candidate.currentRound.money
-      : auditedMoney !== null && auditedMoney >= 0
-        ? auditedMoney
-        : dependencies.recruitmentConfig.initialMoney
-  const roundMap = hasOwn(
-    candidate.currentRound,
-    'roundMap',
-  )
+      : dependencies.recruitmentConfig.initialMoney
+  const createdAt =
+    typeof candidate.createdAtEpochMilliseconds === 'number'
+    && Number.isSafeInteger(candidate.createdAtEpochMilliseconds)
+    && candidate.createdAtEpochMilliseconds >= 0
+      ? candidate.createdAtEpochMilliseconds
+      : 0
+  const savedRoundMap = isRecord(candidate.currentRound.roundMap)
     ? candidate.currentRound.roundMap
-    : generateRoundLevelMap({
+    : createSavedRoundMap(generateRoundLevelMap({
         content: dependencies.levelContent,
         monsters: dependencies.monsters,
         randomSource: () => 0,
-      })
-  const createdAt =
-    typeof candidate.createdAtEpochMilliseconds === 'number'
-    && Number.isSafeInteger(
-      candidate.createdAtEpochMilliseconds,
-    )
-    && candidate.createdAtEpochMilliseconds >= 0
-      ? candidate.createdAtEpochMilliseconds
-      : (
-          typeof candidate.savedAtEpochMilliseconds === 'number'
-          && Number.isSafeInteger(
-            candidate.savedAtEpochMilliseconds,
-          )
-          && candidate.savedAtEpochMilliseconds >= 0
-            ? candidate.savedAtEpochMilliseconds
-            : 0
-        )
+      }))
+  const emptyFormation = createEmptyFormation({
+    config: dependencies.formationConfig,
+    formationId: 'current-formation',
+    formationName:
+      dependencies.formationConfig.defaultCurrentFormationName,
+  })
 
   return {
     format: SAVE_DOCUMENT_FORMAT,
@@ -270,34 +422,12 @@ function createRepairDefaults(
     createdAtEpochMilliseconds: createdAt,
     savedAtEpochMilliseconds: createdAt,
     gameVersion: 'legacy',
-    contentVersions: {
-      levelRulesVersion:
-        isRecord(candidate.currentRound.roundMap)
-        && typeof candidate.currentRound.roundMap
-          .rulesVersion === 'string'
-          ? candidate.currentRound.roundMap.rulesVersion
-          : dependencies.levelContent.rules.rulesVersion,
-      championRulesVersion:
-        isRecord(candidate.champion)
-        && typeof candidate.champion.rulesVersion === 'number'
-          ? candidate.champion.rulesVersion
-          : dependencies.championConfig.rulesVersion,
-    },
     champion: createDefaultChampionSnapshot(
       dependencies.championConfig,
     ),
     currentRound: {
       roundSequence,
       money,
-      economyAudit: hasOwn(
-        candidate.currentRound,
-        'economyAudit',
-      )
-        ? createEconomyAudit(money)
-        : {
-            ...createEconomyAudit(money),
-            legacyBaseline: true,
-          },
       roundElapsedSeconds: 0,
       rosterCapacity:
         dependencies.recruitmentConfig.initialRosterCapacity,
@@ -306,51 +436,46 @@ function createRepairDefaults(
       recruitmentPhase: {
         status: 'closed',
       },
-      currentFormation: createEmptyFormation({
-        config: dependencies.formationConfig,
-        formationId: 'current-formation',
-        formationName:
-          dependencies.formationConfig
-            .defaultCurrentFormationName,
-      }),
+      currentFormation: createSavedFormation(emptyFormation),
       formationTemplates: [],
-      battleStatus: 'preparing',
-      battleOutcome: null,
-      battleSession: null,
+      battle: {
+        status: 'preparing',
+      },
       fusionPhase: {
         status: 'closed',
       },
-      roundMap,
-      selectedStageId: null,
+      roundMap: savedRoundMap,
       activeExpedition: null,
       completedStageIds: [],
-      isFinalStageUnlocked: false,
-      isFinalMissionCompleted: false,
       nextChampionCandidate: null,
     },
   }
 }
 
 export function repairSaveDocument(
-  candidate: MigratedSaveCandidateV2,
+  candidate: MigratedSaveCandidate,
   dependencies: SaveValidationDependencies,
 ): {
-  readonly document: MigratedSaveCandidateV2
+  readonly document: MigratedSaveCandidate
   readonly repairs: readonly SaveRepair[]
 } {
   const document = cloneJsonValue(
     candidate,
-  ) as MigratedSaveCandidateV2
+  ) as MigratedSaveCandidate
   const repairs: SaveRepair[] = []
-  const defaults = createRepairDefaults(document, dependencies)
 
-  fillMissingFields({
-    defaults,
+  repairFields({
+    defaults: createRepairDefaults(document, dependencies),
     path: '',
     repairs,
     target: document,
   })
-  repairEncounterEnemies(document.currentRound, repairs)
+  repairBattle(document.currentRound, repairs)
+  repairFusionPhase(document.currentRound, repairs)
+  repairRecruitmentPhase(document.currentRound, repairs)
+  repairNullableRecords(document.currentRound, repairs)
+  repairSavedSnapshots(document, repairs)
+  repairRoundTransactions(document, repairs)
 
   return {
     document,

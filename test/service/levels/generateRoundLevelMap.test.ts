@@ -304,14 +304,8 @@ test('uses explicit threat depth and separate boss role stat multipliers', () =>
     )
   }
 
-  assert.equal(
-    boss.statMultiplier,
-    boss.statMultipliers.health,
-  )
-  assert.equal(
-    guard.statMultiplier,
-    guard.statMultipliers.health,
-  )
+  assert.equal(boss.statMultiplier, undefined)
+  assert.equal(guard.statMultiplier, undefined)
 })
 
 test('uses deterministic generation for identical random input', () => {

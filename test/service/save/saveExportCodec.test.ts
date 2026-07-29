@@ -4,6 +4,10 @@ import {
   decodeSaveExport,
   encodeSaveExport,
 } from '../../../src/service/save/codec/saveExportCodec.ts'
+import {
+  decodeBase64Url,
+  encodeBase64Url,
+} from '../../../src/service/save/codec/base64Url.ts'
 
 const SAMPLE_DOCUMENT = {
   format: 'random-enlist-save',
@@ -27,23 +31,32 @@ test('round-trips a JSON-compatible save through the export code', async () => {
   assert.deepEqual(result.value, SAMPLE_DOCUMENT)
 })
 
-test('rejects an export code whose authenticated payload was changed', async () => {
+test('warns but continues when a valid JSON payload has a mismatched checksum', async () => {
   const exportCode = await encodeSaveExport(SAMPLE_DOCUMENT)
-  const lastCharacter = exportCode.at(-1)
-  assert.ok(lastCharacter)
-  const tamperedCode =
-    `${exportCode.slice(0, -1)}${lastCharacter === 'A' ? 'B' : 'A'}`
+  const container = JSON.parse(
+    new TextDecoder().decode(
+      decodeBase64Url(exportCode.slice('RE1.'.length)),
+    ),
+  ) as Record<string, unknown>
+  container.checksum = encodeBase64Url(new Uint8Array(32))
+  const tamperedCode = `RE1.${encodeBase64Url(
+    new TextEncoder().encode(JSON.stringify(container)),
+  )}`
 
   const result = await decodeSaveExport(tamperedCode)
 
-  assert.equal(result.ok, false)
-  assert.ok(
-    !result.ok
-    && [
-      'SAVE_EXPORT_CONTAINER_INVALID',
-      'SAVE_EXPORT_CHECKSUM_MISMATCH',
-    ].includes(result.code),
-  )
+  assert.equal(result.ok, true)
+
+  if (!result.ok) {
+    return
+  }
+
+  assert.deepEqual(result.value, SAMPLE_DOCUMENT)
+  assert.deepEqual(result.warnings, [{
+    code: 'SAVE_EXPORT_CHECKSUM_MISMATCH',
+    message:
+      'Save export checksum does not match its payload',
+  }])
 })
 
 test('rejects an encoded input before parsing when it exceeds the configured limit', async () => {

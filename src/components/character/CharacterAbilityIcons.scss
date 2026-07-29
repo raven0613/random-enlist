@@ -56,30 +56,3 @@
   font: 800 0.48rem/1 var(--font-mono);
   white-space: nowrap;
 }
-
-.character-ability-icons__item:first-child {
-  .character-ability-tooltip__content {
-    left: 0;
-    transform: translateY(3px);
-  }
-
-  &.character-ability-tooltip--visible {
-    .character-ability-tooltip__content {
-      transform: none;
-    }
-  }
-}
-
-.character-ability-icons__item:last-child {
-  .character-ability-tooltip__content {
-    right: 0;
-    left: auto;
-    transform: translateY(3px);
-  }
-
-  &.character-ability-tooltip--visible {
-    .character-ability-tooltip__content {
-      transform: none;
-    }
-  }
-}

@@ -26,6 +26,9 @@ import {
 import {
   ProjectileView,
 } from './ProjectileView.ts'
+import type {
+  CharacterPortraitTextureMap,
+} from './characterPortraitTextures.ts'
 
 const HORIZONTAL_PADDING = 18
 
@@ -75,6 +78,7 @@ export class BattleScene {
   readonly #combatantViews = new Map<string, CombatantView>()
   readonly #projectileViews = new Map<string, ProjectileView>()
   readonly #battleConfig: BattleConfig
+  readonly #portraitTextures: CharacterPortraitTextureMap
   #viewportWidth = 0
   #viewportHeight = 0
 
@@ -82,8 +86,10 @@ export class BattleScene {
     stage: Container,
     battleConfig: BattleConfig,
     combatFeedbackConfig: CombatFeedbackConfig,
+    portraitTextures: CharacterPortraitTextureMap,
   ) {
     this.#battleConfig = battleConfig
+    this.#portraitTextures = portraitTextures
     this.#combatTextLayer = new CombatTextLayer(
       combatFeedbackConfig,
     )
@@ -220,7 +226,10 @@ export class BattleScene {
       )
 
       if (!combatantView) {
-        combatantView = new CombatantView(combatant)
+        combatantView = new CombatantView(
+          combatant,
+          this.#portraitTextures,
+        )
         this.#combatantViews.set(
           combatant.instanceId,
           combatantView,

@@ -87,10 +87,7 @@ import type {
   FusionStoreActions,
 } from './fusion/fusionStoreActions.ts'
 import type {
-  ConfirmReplacementResult,
-  OpenRecruitmentResult,
   RecruitmentPhase,
-  SelectCandidateResult,
 } from '../service/recruitment/recruitmentTypes.ts'
 import type {
   BattleSessionStatus,
@@ -118,6 +115,10 @@ import type {
 import {
   createInitialRoundState,
 } from './createInitialRoundState.ts'
+import {
+  createReturnToCandidateSelectionAction,
+  type RecruitmentStoreActions,
+} from './recruitment/recruitmentStoreActions.ts'
 
 export interface RoundStoreDependencies {
   readonly battleConfig?: BattleConfig
@@ -137,7 +138,8 @@ export interface RoundStoreState
     BattleStoreActions,
     CurrentFormationPositionStoreActions,
     LevelStoreActions,
-    LevelStoreState {
+    LevelStoreState,
+    RecruitmentStoreActions {
   readonly roundSequence: number
   readonly money: number
   readonly economyAudit: EconomyAudit
@@ -157,11 +159,6 @@ export interface RoundStoreState
   readonly nextChampionCandidate: ChampionSnapshot | null
   readonly fusionPhase: FusionPhase
   readonly advanceRoundTime: (elapsedSeconds: number) => void
-  readonly openRecruitment: () => OpenRecruitmentResult
-  readonly selectCandidate: (candidateId: string) => SelectCandidateResult
-  readonly confirmReplacement: (
-    replacedCharacterId: string,
-  ) => ConfirmReplacementResult
   readonly openFormationOverlay: () => void
   readonly closeFormationOverlay: () => void
   readonly commitCurrentFormation: (
@@ -383,6 +380,10 @@ export function createRoundStore({
         ok: true,
       }
     },
+    returnToCandidateSelection: createReturnToCandidateSelectionAction(
+      () => get().recruitmentPhase,
+      (recruitmentPhase) => set({ recruitmentPhase }),
+    ),
     openFormationOverlay: () => {
       if (get().battleStatus !== 'preparing') {
         return

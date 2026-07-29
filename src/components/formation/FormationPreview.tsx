@@ -14,6 +14,9 @@ import {
   clampFormationPreviewPositionX,
   getFormationPreviewPositionX,
 } from './formationPreviewPosition.ts'
+import {
+  CharacterPortraitFrame,
+} from '../character/CharacterPortraitFrame.tsx'
 import './FormationPreview.scss'
 
 interface FormationPreviewProps {
@@ -163,9 +166,12 @@ export function FormationPreview({
                 }
               }}
             >
-              <span aria-hidden="true">
-                {character.name.slice(0, 1)}
-              </span>
+              <CharacterPortraitFrame
+                character={character}
+                rarityId={character.rarity}
+                className="formation-preview__portrait"
+                showRarityLabel={false}
+              />
               <strong>{character.name}</strong>
             </button>
           )

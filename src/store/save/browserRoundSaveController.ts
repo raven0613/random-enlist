@@ -71,9 +71,7 @@ export const browserRoundSaveController =
       }
     },
     gameVersion: SAVE_CONFIG.gameVersion,
-    levelRules: LEVEL_CONTENT.rules,
     now: () => Date.now(),
-    recruitmentConfig: RECRUITMENT_CONFIG,
     saveIdFactory: () => globalThis.crypto.randomUUID(),
     schedule: (callback) =>
       globalThis.setTimeout(

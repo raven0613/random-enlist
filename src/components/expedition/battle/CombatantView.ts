@@ -2,11 +2,15 @@ import {
   Container,
   Graphics,
   GraphicsContext,
+  Sprite,
   Text,
 } from 'pixi.js'
 import type {
   CombatantState,
 } from '../../../service/combat/battle/combatTypes.ts'
+import type {
+  CharacterPortraitTextureMap,
+} from './characterPortraitTextures.ts'
 
 const BODY_WIDTH = 32
 const BODY_HEIGHT = 42
@@ -83,7 +87,8 @@ const FACING_MARKER_CONTEXT = new GraphicsContext()
 export class CombatantView {
   public readonly container: Container
 
-  readonly #body: Graphics
+  readonly #body: Graphics | Sprite
+  readonly #usesPortraitSprite: boolean
   readonly #facingMarker: Graphics
   readonly #healthBackground: Graphics
   readonly #healthFill: Graphics
@@ -95,16 +100,33 @@ export class CombatantView {
   #attackFlashRemainingSeconds = 0
   #skillFlashRemainingSeconds = 0
 
-  public constructor(combatant: CombatantState) {
+  public constructor(
+    combatant: CombatantState,
+    portraitTextures: CharacterPortraitTextureMap = new Map(),
+  ) {
     this.container = new Container({
       label: `combatant-${combatant.instanceId}`,
     })
-    this.#body = new Graphics({
-      context:
-        combatant.teamId === 'player'
-          ? PLAYER_BODY_CONTEXT
-          : ENEMY_BODY_CONTEXT,
-    })
+    const portraitTexture = combatant.portraitId
+      ? portraitTextures.get(combatant.portraitId)
+      : undefined
+
+    this.#usesPortraitSprite = portraitTexture !== undefined
+    this.#body = portraitTexture
+      ? new Sprite({
+          texture: portraitTexture,
+          anchor: {
+            x: 0.5,
+            y: 1,
+          },
+          label: `portrait-${combatant.portraitId}`,
+        })
+      : new Graphics({
+          context:
+            combatant.teamId === 'player'
+              ? PLAYER_BODY_CONTEXT
+              : ENEMY_BODY_CONTEXT,
+        })
     this.#facingMarker = new Graphics({
       context: FACING_MARKER_CONTEXT,
     })
@@ -235,7 +257,12 @@ export class CombatantView {
     )
     this.container.position.set(positionX, baselineY)
     this.container.alpha = combatant.isAlive ? 1 : 0.2
-    this.#body.scale.x = widthScale
+    if (this.#usesPortraitSprite) {
+      this.#body.width = pixelWidth
+      this.#body.height = BODY_HEIGHT
+    } else {
+      this.#body.scale.x = widthScale
+    }
     this.#body.tint =
       this.#attackFlashRemainingSeconds > 0
         ? 0xffd070

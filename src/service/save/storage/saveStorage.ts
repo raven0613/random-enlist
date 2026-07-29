@@ -1,5 +1,5 @@
 import type {
-  SaveDocumentV2,
+  SaveDocument,
 } from '../saveTypes.ts'
 
 export interface SaveRevisionToken {
@@ -21,15 +21,15 @@ export interface SaveStorage {
   readonly loadPrevious: () => Promise<unknown | null>
   readonly loadQuarantine: () => Promise<unknown | null>
   readonly commit: (
-    document: SaveDocumentV2,
+    document: SaveDocument,
     expectedRevision: SaveRevisionToken | null,
   ) => Promise<SaveStorageCommitResult>
   readonly replaceInvalidActive: (
-    document: SaveDocumentV2,
+    document: SaveDocument,
     expectedRevision: SaveRevisionToken | null,
   ) => Promise<SaveStorageCommitResult>
   readonly resetAllRecords: (
-    document: SaveDocumentV2,
+    document: SaveDocument,
     expectedRevision: SaveRevisionToken | null,
   ) => Promise<SaveStorageCommitResult>
   readonly recoverPrevious: () => Promise<boolean>

@@ -14,11 +14,11 @@ import {
   CharacterAbilityTooltip,
 } from '../character/CharacterAbilityTooltip.tsx'
 import {
-  CharacterPortrait,
-} from '../character/CharacterPortrait.tsx'
+  CharacterPortraitFrame,
+} from '../character/CharacterPortraitFrame.tsx'
 import {
-  CharacterRarityBadge,
-} from '../character/CharacterRarityBadge.tsx'
+  CharacterStatList,
+} from '../character/CharacterStatList.tsx'
 import {
   getCharacterAbilityDetails,
 } from '../character/getCharacterAbilityDetails.ts'
@@ -69,15 +69,15 @@ export function RosterMemberCard({
       className="roster-member-card"
       aria-label={`${profession.displayName} ${character.name}`}
     >
-      <CharacterPortrait
+      <CharacterPortraitFrame
         character={character}
+        rarityId={character.rarity}
         className="roster-member-card__portrait"
       />
 
       <div className="roster-member-card__identity">
         <div className="roster-member-card__classification">
           <span>{profession.displayName}</span>
-          <CharacterRarityBadge rarityId={character.rarity} />
           {isInCurrentFormation ? (
             <span className="roster-member-card__formation-badge">
               編隊中
@@ -98,6 +98,11 @@ export function RosterMemberCard({
             </button>
           ) : null}
       </div>
+
+      <CharacterStatList
+        stats={character.stats}
+        className="roster-member-card__stats"
+      />
 
       <div className="roster-member-card__details">
         <dl>
