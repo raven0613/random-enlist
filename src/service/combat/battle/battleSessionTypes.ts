@@ -1,9 +1,15 @@
 import type {
-  BattleSetup,
-} from '../service/combat/battle/combatTypes.ts'
-import type {
   ChampionChallengerSnapshot,
-} from '../service/champion/championTypes.ts'
+} from '../../champion/championTypes.ts'
+import type {
+  BattleOutcome,
+  BattleSetup,
+} from './combatTypes.ts'
+
+export type BattleSessionStatus =
+  | 'preparing'
+  | 'fighting'
+  | 'finished'
 
 export type RoundBattleSession =
   | {
@@ -17,3 +23,10 @@ export type RoundBattleSession =
       readonly setup: BattleSetup
       readonly challenger: ChampionChallengerSnapshot
     }
+
+export function isBattleOutcome(
+  value: unknown,
+): value is BattleOutcome {
+  return value === 'player_victory'
+    || value === 'player_defeat'
+}

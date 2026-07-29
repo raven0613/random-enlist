@@ -107,7 +107,7 @@ champion(setup, challengerSnapshot)
 | 責任 | 既有接口 | 接續規則 |
 | --- | --- | --- |
 | 冠軍規則與預設隊伍 | `src/configs/champion/championConfig.ts` 的 `CHAMPION_CONFIG` | 預設冠軍、規則版本、SR 標準與暫時入口開關只能由此設定，不得在 UI 複製數值。 |
-| 共用戰鬥 session | `src/store/roundBattleSessionTypes.ts` 的 `RoundBattleSession` | `encounter` 與 `champion` 共用同一 session；不得新增 `championBattleStore` 或第二套戰鬥狀態。 |
+| 共用戰鬥 session | `src/service/combat/battle/battleSessionTypes.ts` 的 `RoundBattleSession` | `encounter` 與 `champion` 共用同一 session；不得新增 `championBattleStore` 或第二套戰鬥狀態。 |
 | 送出冠軍挑戰 | `src/store/battle/battleStoreActions.ts` 的 `startChampionChallenge()` | 區域地圖與未來其他冠軍入口都呼叫此 action，不得在元件內自行建立快照或 `BattleSetup`。 |
 | 目前戰鬥狀態 | `src/store/useRoundStore.ts` 的 `battleSession` | 右上角戰鬥區只依 session 顯示戰鬥，不新增冠軍專用事件匯流排。 |
 | 建立挑戰快照 | `src/service/champion/championBattle.ts` 的 `createChampionChallengerSnapshot()` | 從現正編隊建立不可變快照；戰鬥結束時不得重新讀取 roster。 |

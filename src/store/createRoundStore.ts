@@ -55,6 +55,13 @@ import {
   calculateDuesIncome,
 } from '../service/economy/calculateDuesIncome.ts'
 import {
+  addDuesIncome,
+  addRecruitmentSpending,
+} from '../service/economy/economyAudit.ts'
+import type {
+  EconomyAudit,
+} from '../service/economy/economyAudit.ts'
+import {
   calculateRecruitmentCost,
 } from '../service/recruitment/calculateRecruitmentCost.ts'
 import {
@@ -94,13 +101,13 @@ import type {
   SelectCandidateResult,
 } from '../service/recruitment/recruitmentTypes.ts'
 import type {
+  BattleSessionStatus,
   RoundBattleSession,
-} from './roundBattleSessionTypes.ts'
+} from '../service/combat/battle/battleSessionTypes.ts'
 import {
   createBattleStoreActions,
 } from './battle/battleStoreActions.ts'
 import type {
-  BattleSessionStatus,
   BattleStoreActions,
 } from './battle/battleStoreActions.ts'
 import {
@@ -141,6 +148,7 @@ export interface RoundStoreState
     LevelStoreState {
   readonly roundSequence: number
   readonly money: number
+  readonly economyAudit: EconomyAudit
   readonly roundElapsedSeconds: number
   readonly rosterCapacity: number
   readonly roster: readonly RosterCharacter[]
@@ -244,6 +252,10 @@ export function createRoundStore({
 
       set({
         money: state.money + moneyEarned,
+        economyAudit: addDuesIncome(
+          state.economyAudit,
+          moneyEarned,
+        ),
         roundElapsedSeconds,
         roster: advanceCharacterStatuses(
           state.roster,
@@ -280,6 +292,10 @@ export function createRoundStore({
 
       set({
         money: state.money - state.nextRecruitmentCost,
+        economyAudit: addRecruitmentSpending(
+          state.economyAudit,
+          state.nextRecruitmentCost,
+        ),
         purchasedRecruitmentBatchCount,
         nextRecruitmentCost: calculateRecruitmentCost(
           recruitmentConfig,

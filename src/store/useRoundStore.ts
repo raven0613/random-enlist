@@ -8,14 +8,8 @@ import {
   RECRUITMENT_CONFIG,
 } from '../configs/recruitment/recruitmentConfig.ts'
 import {
-  LEVEL_CONTENT,
-} from '../configs/levels/levelContent.ts'
-import {
   createRoundStore,
 } from './createRoundStore.ts'
-import {
-  createStoreAvoidingPreviousSideStageSelection,
-} from './levels/createStoreAvoidingPreviousSideStageSelection.ts'
 
 export {
   createRoundStore,
@@ -35,16 +29,4 @@ function createBrowserRoundStore() {
   })
 }
 
-const browserSelectionStorage =
-  typeof globalThis.sessionStorage === 'undefined'
-    ? null
-    : globalThis.sessionStorage
-
-export const useRoundStore =
-  createStoreAvoidingPreviousSideStageSelection({
-    createStore: createBrowserRoundStore,
-    maximumAttempts:
-      LEVEL_CONTENT.rules.browserSelectionMaximumAttempts,
-    storage: browserSelectionStorage,
-    storageKey: LEVEL_CONTENT.rules.browserSelectionStorageKey,
-  })
+export const useRoundStore = createBrowserRoundStore()

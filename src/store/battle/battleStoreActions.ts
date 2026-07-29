@@ -32,13 +32,13 @@ import type {
   StartChampionChallengeResult,
 } from '../../service/champion/championTypes.ts'
 import type {
+  BattleSessionStatus,
   RoundBattleSession,
-} from '../roundBattleSessionTypes.ts'
+} from '../../service/combat/battle/battleSessionTypes.ts'
 
-export type BattleSessionStatus =
-  | 'preparing'
-  | 'fighting'
-  | 'finished'
+export type {
+  BattleSessionStatus,
+} from '../../service/combat/battle/battleSessionTypes.ts'
 
 interface BattleStoreSnapshot {
   readonly battleOutcome: BattleOutcome | null

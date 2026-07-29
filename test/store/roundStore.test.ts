@@ -93,6 +93,12 @@ test('starts a round from recruitment config values', () => {
   )
   assert.equal(state.roster.length, 0)
   assert.equal(state.purchasedRecruitmentBatchCount, 0)
+  assert.deepEqual(state.economyAudit, {
+    initialMoney: RECRUITMENT_CONFIG.initialMoney,
+    duesIncome: 0,
+    stageRewardIncome: 0,
+    recruitmentSpending: 0,
+  })
   assert.equal(
     state.nextRecruitmentCost,
     calculateRecruitmentCost(RECRUITMENT_CONFIG, 0),
@@ -116,6 +122,10 @@ test('pays once to open a batch and blocks another batch while it is pending', (
   assert.equal(
     stateAfterFirstRecruitment.money,
     RECRUITMENT_CONFIG.initialMoney - firstCost,
+  )
+  assert.equal(
+    stateAfterFirstRecruitment.economyAudit.recruitmentSpending,
+    firstCost,
   )
   assert.equal(stateAfterFirstRecruitment.purchasedRecruitmentBatchCount, 1)
   assert.equal(
@@ -317,6 +327,10 @@ test('settles dues and advances an idle character using game time', () => {
     settledState.money,
     moneyBeforeSettlement
       + duesPerSecond * RECRUITMENT_CONFIG.idleBeforeWorkSeconds,
+  )
+  assert.equal(
+    settledState.economyAudit.duesIncome,
+    duesPerSecond * RECRUITMENT_CONFIG.idleBeforeWorkSeconds,
   )
   assert.equal(
     settledState.roundElapsedSeconds,

@@ -10,6 +10,9 @@ import {
 import {
   RecruitmentAction,
 } from '../recruitment/RecruitmentAction.tsx'
+import {
+  SaveControls,
+} from '../save/SaveControls.tsx'
 import './GameHeader.scss'
 
 const MONEY_FORMATTER = new Intl.NumberFormat('en-US', {
@@ -47,7 +50,10 @@ export function GameHeader() {
         </div>
       </dl>
 
-      <RecruitmentAction />
+      <div className="game-header__actions">
+        <SaveControls />
+        <RecruitmentAction />
+      </div>
     </header>
   )
 }

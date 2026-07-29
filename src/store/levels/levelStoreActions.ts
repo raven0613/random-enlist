@@ -32,10 +32,14 @@ import {
 } from '../../service/levels/levelProgress.ts'
 import type {
   BattleSessionStatus,
-} from '../battle/battleStoreActions.ts'
-import type {
   RoundBattleSession,
-} from '../roundBattleSessionTypes.ts'
+} from '../../service/combat/battle/battleSessionTypes.ts'
+import {
+  addStageRewardIncome,
+} from '../../service/economy/economyAudit.ts'
+import type {
+  EconomyAudit,
+} from '../../service/economy/economyAudit.ts'
 
 type LevelActionFailureReason =
   | 'stage_not_found'
@@ -72,6 +76,7 @@ interface LevelStoreSnapshot extends LevelStoreState {
   readonly battleSession: RoundBattleSession | null
   readonly currentFormation: FormationData
   readonly isFormationOverlayOpen: boolean
+  readonly economyAudit: EconomyAudit
   readonly money: number
   readonly roster: readonly RosterCharacter[]
 }
@@ -406,6 +411,12 @@ export function createLevelStoreActions({
           ...clearedBattleState,
           activeExpedition: null,
           completedStageIds,
+          economyAudit: isFirstCompletion
+            ? addStageRewardIncome(
+                state.economyAudit,
+                stage.completionMoney,
+              )
+            : state.economyAudit,
           isFinalStageUnlocked:
             state.isFinalStageUnlocked
             || completedSideBossCount

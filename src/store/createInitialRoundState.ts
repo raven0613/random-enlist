@@ -22,6 +22,9 @@ import {
 import {
   generateRoundLevelMap,
 } from '../service/levels/generateRoundLevelMap.ts'
+import {
+  createEconomyAudit,
+} from '../service/economy/economyAudit.ts'
 
 export function createInitialRoundState({
   formationConfig,
@@ -41,6 +44,9 @@ export function createInitialRoundState({
   return {
     roundSequence,
     money: recruitmentConfig.initialMoney,
+    economyAudit: createEconomyAudit(
+      recruitmentConfig.initialMoney,
+    ),
     roundElapsedSeconds: 0,
     rosterCapacity: recruitmentConfig.initialRosterCapacity,
     roster: [],
