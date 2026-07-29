@@ -2,11 +2,14 @@ import {
   migrateSaveDocument,
 } from '../migrations/migrateSaveDocument.ts'
 import {
+  repairSaveDocument,
+} from '../repair/repairSaveDocument.ts'
+import {
   CURRENT_SAVE_SCHEMA_VERSION,
   SAVE_DOCUMENT_FORMAT,
 } from '../saveTypes.ts'
 import type {
-  SaveDocumentV1,
+  SaveDocumentV2,
   SaveValidationIssue,
   SaveValidationResult,
 } from '../saveTypes.ts'
@@ -107,19 +110,6 @@ function validateRoster(
     })
   }
 
-  if (
-    capacity !== null
-    && capacity !== dependencies.recruitmentConfig.initialRosterCapacity
-  ) {
-    addSaveIssue(issues, {
-      code: 'ROSTER_CAPACITY_INVALID',
-      path: 'currentRound.rosterCapacity',
-      actualValue: capacity,
-      expected:
-        `the currently supported capacity ${dependencies.recruitmentConfig.initialRosterCapacity}`,
-    })
-  }
-
   return characterIds
 }
 
@@ -189,7 +179,6 @@ function validateRoundScalars(
 
 function validateContentVersions(
   candidate: Record<string, unknown>,
-  dependencies: SaveValidationDependencies,
   issues: SaveValidationIssue[],
 ): void {
   const versions = requireRecordField(
@@ -203,13 +192,13 @@ function validateContentVersions(
     return
   }
 
-  const levelRulesVersion = requireStringField(
+  requireStringField(
     versions,
     'levelRulesVersion',
     'contentVersions',
     issues,
   )
-  const championRulesVersion = requireFiniteNumberField(
+  requireFiniteNumberField(
     versions,
     'championRulesVersion',
     'contentVersions',
@@ -219,47 +208,48 @@ function validateContentVersions(
       minimum: 0,
     },
   )
-
-  if (
-    levelRulesVersion !== null
-    && levelRulesVersion
-      !== dependencies.levelContent.rules.rulesVersion
-  ) {
-    addSaveIssue(issues, {
-      code: 'LEVEL_RULES_VERSION_UNSUPPORTED',
-      path: 'contentVersions.levelRulesVersion',
-      actualValue: levelRulesVersion,
-      expected:
-        dependencies.levelContent.rules.rulesVersion,
-    })
-  }
-
-  if (
-    championRulesVersion !== null
-    && championRulesVersion
-      !== dependencies.championConfig.rulesVersion
-  ) {
-    addSaveIssue(issues, {
-      code: 'CHAMPION_RULES_VERSION_UNSUPPORTED',
-      path: 'contentVersions.championRulesVersion',
-      actualValue: championRulesVersion,
-      expected:
-        `champion rules ${dependencies.championConfig.rulesVersion}`,
-    })
-  }
 }
 
 export function validateSaveDocument(
   input: unknown,
   dependencies: SaveValidationDependencies,
 ): SaveValidationResult {
+  const safetyIssues: SaveValidationIssue[] = []
+  validateJsonSafety(input, safetyIssues)
+
+  if (
+    safetyIssues.some(({ severity }) => severity === 'error')
+  ) {
+    return {
+      ok: false,
+      issues: safetyIssues,
+    }
+  }
+
   const migrationResult = migrateSaveDocument(input)
 
   if (!migrationResult.ok) {
     return migrationResult
   }
 
-  const candidate = migrationResult.document
+  const repairResult = repairSaveDocument(
+    migrationResult.document,
+    dependencies,
+  )
+  const candidate = repairResult.document
+  const migrationRepairs = migrationResult.sourceSchemaVersion
+    === CURRENT_SAVE_SCHEMA_VERSION
+    ? []
+    : [
+        {
+          path: 'schemaVersion',
+          source: 'migration' as const,
+          effect:
+            `由 schema ${migrationResult.sourceSchemaVersion}`
+            + ` 逐版升級至 ${CURRENT_SAVE_SCHEMA_VERSION}`,
+          valueSummary: String(CURRENT_SAVE_SCHEMA_VERSION),
+        },
+      ]
   const isLegacyAudit =
     migrationResult.sourceSchemaVersion === 0
     || (
@@ -276,8 +266,6 @@ export function validateSaveDocument(
       ).legacyBaseline === true
     )
   const issues: SaveValidationIssue[] = []
-
-  validateJsonSafety(candidate, issues)
 
   if (candidate.format !== SAVE_DOCUMENT_FORMAT) {
     addSaveIssue(issues, {
@@ -337,7 +325,7 @@ export function validateSaveDocument(
         'a timestamp no earlier than createdAtEpochMilliseconds',
     })
   }
-  validateContentVersions(candidate, dependencies, issues)
+  validateContentVersions(candidate, issues)
   validateChampionSave(candidate, dependencies, issues)
 
   const round = candidate.currentRound
@@ -357,12 +345,10 @@ export function validateSaveDocument(
     round,
     characterIds,
     dependencies.formationConfig,
-    dependencies.levelContent,
     issues,
   )
   validateLevelProgress(
     round,
-    dependencies.levelContent,
     isLegacyAudit,
     issues,
   )
@@ -431,7 +417,11 @@ export function validateSaveDocument(
 
   return {
     ok: true,
-    document: candidate as unknown as SaveDocumentV1,
+    document: candidate as unknown as SaveDocumentV2,
     issues: [],
+    repairs: [
+      ...migrationRepairs,
+      ...repairResult.repairs,
+    ],
   }
 }

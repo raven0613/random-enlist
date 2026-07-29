@@ -37,6 +37,9 @@ export function RegionMapPanel() {
     (state) => state.isFinalMissionCompleted,
   )
   const champion = useRoundStore((state) => state.champion)
+  const nextChampionCandidate = useRoundStore(
+    (state) => state.nextChampionCandidate,
+  )
   const battleStatus = useRoundStore((state) => state.battleStatus)
   const currentFormation = useRoundStore(
     (state) => state.currentFormation,
@@ -152,6 +155,17 @@ export function RegionMapPanel() {
                   ? `目前冠軍維持 ${champion.roundsDefended} 輪`
                   : '完成任務後才會解鎖'}
               </small>
+              {nextChampionCandidate ? (
+                <small className="special-location__candidate">
+                  下輪候選・{nextChampionCandidate.name}
+                  （後續勝利會覆蓋）
+                  <span>
+                    {nextChampionCandidate.members.map(
+                      ({ name }) => name,
+                    ).join('・')}
+                  </span>
+                </small>
+              ) : null}
               <button
                 type="button"
                 disabled={

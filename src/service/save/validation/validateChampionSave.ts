@@ -51,28 +51,18 @@ function validateConfiguredId(
   }
 }
 
-export function validateChampionSave(
-  candidate: Record<string, unknown>,
+function validateChampionSnapshot(
+  champion: Record<string, unknown>,
+  path: string,
   dependencies: ChampionValidationDependencies,
   issues: SaveValidationIssue[],
 ): void {
-  const champion = requireRecordField(
-    candidate,
-    'champion',
-    '$',
-    issues,
-  )
-
-  if (champion === null) {
-    return
-  }
-
-  requireStringField(champion, 'id', 'champion', issues)
-  requireStringField(champion, 'name', 'champion', issues)
+  requireStringField(champion, 'id', path, issues)
+  requireStringField(champion, 'name', path, issues)
   const rulesVersion = requireFiniteNumberField(
     champion,
     'rulesVersion',
-    'champion',
+    path,
     issues,
     {
       integer: true,
@@ -82,7 +72,7 @@ export function validateChampionSave(
   requireFiniteNumberField(
     champion,
     'createdRoundSequence',
-    'champion',
+    path,
     issues,
     {
       integer: true,
@@ -92,7 +82,7 @@ export function validateChampionSave(
   requireFiniteNumberField(
     champion,
     'roundsDefended',
-    'champion',
+    path,
     issues,
     {
       integer: true,
@@ -106,7 +96,7 @@ export function validateChampionSave(
   ) {
     addSaveIssue(issues, {
       code: 'CHAMPION_RULES_VERSION_UNSUPPORTED',
-      path: 'champion.rulesVersion',
+      path: `${path}.rulesVersion`,
       actualValue: rulesVersion,
       expected:
         `champion rules ${dependencies.championConfig.rulesVersion}`,
@@ -116,7 +106,7 @@ export function validateChampionSave(
   const members = requireArrayField(
     champion,
     'members',
-    'champion',
+    path,
     issues,
   )
 
@@ -127,7 +117,7 @@ export function validateChampionSave(
   ) {
     addSaveIssue(issues, {
       code: 'CHAMPION_MEMBER_COUNT_INVALID',
-      path: 'champion.members',
+      path: `${path}.members`,
       actualValue: members.length,
       expected:
         `${dependencies.formationConfig.maxPlayerFormationSize} members`,
@@ -185,11 +175,11 @@ export function validateChampionSave(
   const memberIds = new Set<string>()
 
   members?.forEach((member, index) => {
-    const path = `champion.members[${index}]`
+    const memberPath = `${path}.members[${index}]`
     if (!isRecord(member)) {
       addSaveIssue(issues, {
         code: 'CHAMPION_MEMBER_INVALID',
-        path,
+        path: memberPath,
         actualValue: member,
         expected: 'a champion member object',
       })
@@ -197,14 +187,14 @@ export function validateChampionSave(
     }
     const record = member
 
-    const id = requireStringField(record, 'id', path, issues)
-    requireStringField(record, 'name', path, issues)
+    const id = requireStringField(record, 'id', memberPath, issues)
+    requireStringField(record, 'name', memberPath, issues)
 
     if (id !== null) {
       if (memberIds.has(id)) {
         addSaveIssue(issues, {
           code: 'CHAMPION_MEMBER_ID_DUPLICATE',
-          path: `${path}.id`,
+          path: `${memberPath}.id`,
           actualValue: id,
           expected: 'a unique champion member id',
         })
@@ -217,7 +207,7 @@ export function validateChampionSave(
         validateConfiguredId(
           record,
           key,
-          path,
+          memberPath,
           ids,
           issues,
         )
@@ -227,7 +217,7 @@ export function validateChampionSave(
     const positionX = requireFiniteNumberField(
       record,
       'formationPositionX',
-      path,
+      memberPath,
       issues,
     )
     if (
@@ -240,7 +230,7 @@ export function validateChampionSave(
     ) {
       addSaveIssue(issues, {
         code: 'CHAMPION_POSITION_INVALID',
-        path: `${path}.formationPositionX`,
+        path: `${memberPath}.formationPositionX`,
         actualValue: positionX,
         expected: 'a position inside the formation bounds',
       })
@@ -249,7 +239,7 @@ export function validateChampionSave(
     const stats = requireRecordField(
       record,
       'stats',
-      path,
+      memberPath,
       issues,
     )
     if (stats !== null) {
@@ -289,7 +279,7 @@ export function validateChampionSave(
         } catch {
           addSaveIssue(issues, {
             code: 'CHAMPION_STAT_INVALID',
-            path: `${path}.stats`,
+            path: `${memberPath}.stats`,
             actualValue: stats,
             expected:
               'a legal configured champion stat allocation',
@@ -298,7 +288,7 @@ export function validateChampionSave(
       } else {
         addSaveIssue(issues, {
           code: 'CHAMPION_STAT_INVALID',
-          path: `${path}.stats`,
+          path: `${memberPath}.stats`,
           actualValue: stats,
           expected: 'finite champion stats',
         })
@@ -308,7 +298,7 @@ export function validateChampionSave(
     const activeLevel = requireFiniteNumberField(
       record,
       'activeSkillLevel',
-      path,
+      memberPath,
       issues,
       {
         integer: true,
@@ -318,7 +308,7 @@ export function validateChampionSave(
     const passiveLevel = requireFiniteNumberField(
       record,
       'passiveAbilityLevel',
-      path,
+      memberPath,
       issues,
       {
         integer: true,
@@ -333,7 +323,7 @@ export function validateChampionSave(
     ) {
       addSaveIssue(issues, {
         code: 'CHAMPION_SKILL_LEVEL_INVALID',
-        path: `${path}.activeSkillLevel`,
+        path: `${memberPath}.activeSkillLevel`,
         actualValue: activeLevel,
         expected: 'a configured active skill level',
       })
@@ -346,10 +336,70 @@ export function validateChampionSave(
     ) {
       addSaveIssue(issues, {
         code: 'CHAMPION_SKILL_LEVEL_INVALID',
-        path: `${path}.passiveAbilityLevel`,
+        path: `${memberPath}.passiveAbilityLevel`,
         actualValue: passiveLevel,
         expected: 'a configured passive skill level',
       })
     }
   })
+}
+
+export function validateChampionSave(
+  candidate: Record<string, unknown>,
+  dependencies: ChampionValidationDependencies,
+  issues: SaveValidationIssue[],
+): void {
+  const champion = requireRecordField(
+    candidate,
+    'champion',
+    '$',
+    issues,
+  )
+
+  if (champion !== null) {
+    validateChampionSnapshot(
+      champion,
+      'champion',
+      dependencies,
+      issues,
+    )
+  }
+
+  const currentRound = requireRecordField(
+    candidate,
+    'currentRound',
+    '$',
+    issues,
+  )
+
+  if (currentRound === null) {
+    return
+  }
+
+  const nextChampionCandidate =
+    currentRound.nextChampionCandidate
+
+  if (nextChampionCandidate === null) {
+    return
+  }
+
+  if (!isRecord(nextChampionCandidate)) {
+    addSaveIssue(issues, {
+      code:
+        nextChampionCandidate === undefined
+          ? 'SAVE_REQUIRED_FIELD_MISSING'
+          : 'SAVE_FIELD_TYPE_INVALID',
+      path: 'currentRound.nextChampionCandidate',
+      actualValue: nextChampionCandidate,
+      expected: 'null or a champion snapshot object',
+    })
+    return
+  }
+
+  validateChampionSnapshot(
+    nextChampionCandidate,
+    'currentRound.nextChampionCandidate',
+    dependencies,
+    issues,
+  )
 }

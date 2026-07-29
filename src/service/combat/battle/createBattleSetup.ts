@@ -144,9 +144,24 @@ export function createEnemyBattleTeam({
       ),
       unitWidth: monster.unitWidth,
       stats: {
-        health: monster.stats.health * enemy.statMultiplier,
-        attack: monster.stats.attack * enemy.statMultiplier,
-        defense: monster.stats.defense * enemy.statMultiplier,
+        health:
+          monster.stats.health
+          * (
+            enemy.statMultipliers?.health
+            ?? enemy.statMultiplier
+          ),
+        attack:
+          monster.stats.attack
+          * (
+            enemy.statMultipliers?.attack
+            ?? enemy.statMultiplier
+          ),
+        defense:
+          monster.stats.defense
+          * (
+            enemy.statMultipliers?.defense
+            ?? enemy.statMultiplier
+          ),
         attacksPerSecond: monster.stats.attacksPerSecond,
         movementSpeed: monster.stats.movementSpeed,
       },

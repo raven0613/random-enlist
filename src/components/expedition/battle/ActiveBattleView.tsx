@@ -110,7 +110,7 @@ export function ActiveBattleView({
           <strong>
             {battleOutcome === 'player_victory'
               ? battleKind === 'champion'
-                ? '勝利，新冠軍已誕生'
+                ? '勝利，已登錄為下輪冠軍候選'
                 : '我方勝利'
               : '我方戰敗'}
           </strong>

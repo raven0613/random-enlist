@@ -1,8 +1,8 @@
 import {
-  createSaveDocumentV1,
+  createSaveDocumentV2,
 } from '../../service/save/createSaveDocument.ts'
 import type {
-  SaveDocumentV1,
+  SaveDocumentV2,
 } from '../../service/save/saveTypes.ts'
 import type {
   SaveRevisionToken,
@@ -15,7 +15,7 @@ import {
 type ResetAllSaveRecordsResult =
   | {
       readonly ok: true
-      readonly document: SaveDocumentV1
+      readonly document: SaveDocumentV2
     }
   | {
       readonly ok: false
@@ -32,8 +32,8 @@ export async function resetAllSaveRecords({
   storage,
 }: {
   readonly createFreshSaveData: () => {
-    readonly champion: SaveDocumentV1['champion']
-    readonly currentRound: SaveDocumentV1['currentRound']
+    readonly champion: SaveDocumentV2['champion']
+    readonly currentRound: SaveDocumentV2['currentRound']
   }
   readonly expectedRevision: SaveRevisionToken | null
   readonly gameVersion: string
@@ -44,7 +44,7 @@ export async function resetAllSaveRecords({
   try {
     const freshSaveData = createFreshSaveData()
     const currentTime = now()
-    const document = createSaveDocumentV1({
+    const document = createSaveDocumentV2({
       champion: freshSaveData.champion,
       createdAtEpochMilliseconds: currentTime,
       currentRound: freshSaveData.currentRound,

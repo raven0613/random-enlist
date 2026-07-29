@@ -64,6 +64,11 @@ function createBranchingStage(): GeneratedStage {
             monsterId: 'moss_slime',
             positionRatio: 0.5,
             statMultiplier: 1,
+            statMultipliers: {
+              health: 1,
+              attack: 1,
+              defense: 1,
+            },
             activeSkillLevel: 1,
             activeSkillBranch: null,
             passiveAbilities: [],

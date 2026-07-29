@@ -45,6 +45,7 @@ interface BattleStoreSnapshot {
   readonly battleSession: RoundBattleSession | null
   readonly battleStatus: BattleSessionStatus
   readonly champion: ChampionSnapshot
+  readonly nextChampionCandidate: ChampionSnapshot | null
   readonly currentFormation: FormationData
   readonly isFormationOverlayOpen: boolean
   readonly isFinalMissionCompleted: boolean
@@ -73,8 +74,8 @@ interface CreateBattleStoreActionsOptions {
         | 'battleOutcome'
         | 'battleSession'
         | 'battleStatus'
-        | 'champion'
         | 'isFormationOverlayOpen'
+        | 'nextChampionCandidate'
       >
     >,
   ) => void
@@ -213,7 +214,7 @@ export function createBattleStoreActions({
       set({
         battleStatus: 'finished',
         battleOutcome: outcome,
-        champion:
+        nextChampionCandidate:
           outcome === 'player_victory'
           && state.battleSession?.kind === 'champion'
             ? createChampionSnapshotFromVictory({
@@ -221,7 +222,7 @@ export function createBattleStoreActions({
                 createdRoundSequence: state.roundSequence,
                 rulesVersion: championConfig.rulesVersion,
               })
-            : state.champion,
+            : state.nextChampionCandidate,
       })
     },
     returnToBattlePreparation: () => {

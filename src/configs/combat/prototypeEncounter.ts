@@ -37,6 +37,11 @@ export const PROTOTYPE_ENCOUNTER: EncounterConfig = {
             ? 0.5
             : index / (allMonsterIds.length - 1),
         statMultiplier: 1,
+        statMultipliers: {
+          health: 1,
+          attack: 1,
+          defense: 1,
+        },
         activeSkillLevel: monster.activeSkillLevel,
         activeSkillBranch: monster.activeSkillBranch,
         passiveAbilities: monster.passiveAbilities,

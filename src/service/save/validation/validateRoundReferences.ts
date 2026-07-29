@@ -2,9 +2,6 @@ import type {
   FormationConfig,
 } from '../../../configs/combat/formationConfig.ts'
 import type {
-  LevelContentConfig,
-} from '../../levels/levelTypes.ts'
-import type {
   SaveValidationIssue,
 } from '../saveTypes.ts'
 import {
@@ -15,6 +12,9 @@ import {
   requireRecordField,
   requireStringField,
 } from './saveValidationHelpers.ts'
+import {
+  validateGeneratedEncounterEnemy,
+} from './validateGeneratedEncounterEnemy.ts'
 
 function validateFormation(
   value: unknown,
@@ -288,56 +288,8 @@ function validateStage(
           const enemyPath =
             `${nodePath}.encounter.enemies[${enemyIndex}]`
 
-          if (!isRecord(enemy)) {
-            addSaveIssue(issues, {
-              code: 'LEVEL_ENEMY_INVALID',
-              path: enemyPath,
-              actualValue: enemy,
-              expected: 'an encounter enemy object',
-            })
-            return
-          }
-
-          requireStringField(
+          validateGeneratedEncounterEnemy(
             enemy,
-            'instanceId',
-            enemyPath,
-            issues,
-          )
-          requireStringField(
-            enemy,
-            'monsterId',
-            enemyPath,
-            issues,
-          )
-          requireFiniteNumberField(
-            enemy,
-            'positionRatio',
-            enemyPath,
-            issues,
-          )
-          requireFiniteNumberField(
-            enemy,
-            'statMultiplier',
-            enemyPath,
-            issues,
-            {
-              minimum: 0,
-            },
-          )
-          requireFiniteNumberField(
-            enemy,
-            'activeSkillLevel',
-            enemyPath,
-            issues,
-            {
-              integer: true,
-              minimum: 1,
-            },
-          )
-          requireArrayField(
-            enemy,
-            'passiveAbilities',
             enemyPath,
             issues,
           )
@@ -389,7 +341,6 @@ export function validateRoundReferences(
   round: Record<string, unknown>,
   characterIds: ReadonlySet<string>,
   formationConfig: FormationConfig,
-  levelContent: LevelContentConfig,
   issues: SaveValidationIssue[],
 ): RoundReferenceIndex {
   validateFormation(
@@ -448,25 +399,12 @@ export function validateRoundReferences(
     }
   }
 
-  const rulesVersion = requireStringField(
+  requireStringField(
     roundMap,
     'rulesVersion',
     'currentRound.roundMap',
     issues,
   )
-
-  if (
-    rulesVersion !== null
-    && rulesVersion !== levelContent.rules.rulesVersion
-  ) {
-    addSaveIssue(issues, {
-      code: 'LEVEL_RULES_VERSION_UNSUPPORTED',
-      path: 'currentRound.roundMap.rulesVersion',
-      actualValue: rulesVersion,
-      expected:
-        `supported level rules ${levelContent.rules.rulesVersion}`,
-    })
-  }
 
   const sideStages = requireArrayField(
     roundMap,

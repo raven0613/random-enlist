@@ -94,7 +94,7 @@ test('rejects a champion challenge until the current formation has five legal me
   assert.equal(store.getState().champion, championBefore)
 })
 
-test('defeat preserves the champion while victory atomically promotes the snapshotted team', () => {
+test('keeps one opponent all round and promotes only the last successful snapshot on reset', () => {
   const store = createTestRoundStore()
 
   prepareFullChampionFormation(store)
@@ -116,6 +116,7 @@ test('defeat preserves the champion while victory atomically promotes the snapsh
   store.getState().finishBattle('player_defeat')
 
   assert.equal(store.getState().champion, originalChampion)
+  assert.equal(store.getState().nextChampionCandidate, null)
   store.getState().returnToBattlePreparation()
 
   assert.deepEqual(
@@ -147,24 +148,26 @@ test('defeat preserves the champion while victory atomically promotes the snapsh
   })
   store.getState().finishBattle('player_victory')
 
-  const promotedChampion = store.getState().champion
+  const firstCandidate =
+    store.getState().nextChampionCandidate
 
-  assert.notEqual(promotedChampion.id, originalChampion.id)
-  assert.equal(promotedChampion.name, '我最自豪的五人')
+  assert.equal(store.getState().champion, originalChampion)
+  assert.ok(firstCandidate)
+  assert.equal(firstCandidate.name, '我最自豪的五人')
   assert.deepEqual(
-    promotedChampion.members.map(({ name }) => name),
+    firstCandidate.members.map(({ name }) => name),
     winningSession?.kind === 'champion'
       ? winningSession.challenger.members.map(({ name }) => name)
       : [],
   )
   assert.deepEqual(
-    promotedChampion.members.map(
+    firstCandidate.members.map(
       ({ activeSkillLevel }) => activeSkillLevel,
     ),
     [1, 2, 3, 4, 5],
   )
 
-  for (const member of promotedChampion.members) {
+  for (const member of firstCandidate.members) {
     assert.equal(
       calculateCharacterStatInvestment(
         member.stats,
@@ -175,8 +178,83 @@ test('defeat preserves the champion while victory atomically promotes the snapsh
   }
 
   store.getState().returnToBattlePreparation()
+  store.setState({
+    currentFormation: {
+      ...store.getState().currentFormation,
+      name: '最後一次獲勝隊伍',
+    },
+  })
+
+  assert.deepEqual(
+    store.getState().startChampionChallenge(),
+    {
+      ok: true,
+    },
+  )
+  const laterSession = store.getState().battleSession
+
+  assert.equal(laterSession?.kind, 'champion')
+  assert.deepEqual(
+    laterSession?.setup.teams.enemy.map(({ sourceId }) => sourceId),
+    firstSession?.setup.teams.enemy.map(({ sourceId }) => sourceId),
+  )
+
+  store.getState().finishBattle('player_defeat')
+
+  assert.equal(store.getState().champion, originalChampion)
+  assert.equal(
+    store.getState().nextChampionCandidate,
+    firstCandidate,
+  )
+  store.getState().returnToBattlePreparation()
+
+  assert.deepEqual(
+    store.getState().startChampionChallenge(),
+    {
+      ok: true,
+    },
+  )
+  const finalWinningSession = store.getState().battleSession
+
+  store.getState().finishBattle('player_victory')
+
+  const finalCandidate =
+    store.getState().nextChampionCandidate
+
+  assert.equal(store.getState().champion, originalChampion)
+  assert.ok(finalCandidate)
+  assert.notEqual(finalCandidate.id, firstCandidate.id)
+  assert.equal(finalCandidate.name, '最後一次獲勝隊伍')
+  assert.deepEqual(
+    finalCandidate.members.map(({ name }) => name),
+    finalWinningSession?.kind === 'champion'
+      ? finalWinningSession.challenger.members.map(
+          ({ name }) => name,
+        )
+      : [],
+  )
+
   store.getState().resetRound()
 
-  assert.equal(store.getState().champion, promotedChampion)
+  assert.deepEqual(store.getState().champion, finalCandidate)
+  assert.equal(store.getState().champion.roundsDefended, 0)
+  assert.equal(store.getState().nextChampionCandidate, null)
   assert.equal(store.getState().battleSession, null)
+})
+
+test('increments the incumbent reign when a round ends without a winning candidate', () => {
+  const store = createTestRoundStore()
+  const originalChampion = store.getState().champion
+
+  store.getState().resetRound()
+
+  assert.equal(
+    store.getState().champion.id,
+    originalChampion.id,
+  )
+  assert.equal(
+    store.getState().champion.roundsDefended,
+    originalChampion.roundsDefended + 1,
+  )
+  assert.equal(store.getState().nextChampionCandidate, null)
 })

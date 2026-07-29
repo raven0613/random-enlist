@@ -1,51 +1,16 @@
 import type {
-  LevelContentConfig,
-} from '../../levels/levelTypes.ts'
-import type {
   SaveValidationIssue,
 } from '../saveTypes.ts'
+import {
+  getSavedLevelRuleCompatibility,
+} from '../compatibility/levelRuleCompatibility.ts'
 import {
   addSaveIssue,
   isRecord,
 } from './saveValidationHelpers.ts'
 
-function validateStageConfig(
-  stage: unknown,
-  path: string,
-  expected: {
-    readonly id: string
-    readonly difficulty: string
-    readonly completionMoney: number
-  },
-  issues: SaveValidationIssue[],
-): void {
-  if (!isRecord(stage)) {
-    return
-  }
-
-  const expectedStageId = `stage:${expected.id}`
-  const fields = [
-    ['id', expectedStageId],
-    ['blueprintId', expected.id],
-    ['difficulty', expected.difficulty],
-    ['completionMoney', expected.completionMoney],
-  ] as const
-
-  fields.forEach(([key, expectedValue]) => {
-    if (stage[key] !== expectedValue) {
-      addSaveIssue(issues, {
-        code: 'LEVEL_STAGE_CONFIG_MISMATCH',
-        path: `${path}.${key}`,
-        actualValue: stage[key],
-        expected: String(expectedValue),
-      })
-    }
-  })
-}
-
 export function validateLevelProgress(
   round: Record<string, unknown>,
-  content: LevelContentConfig,
   isLegacyAudit: boolean,
   issues: SaveValidationIssue[],
 ): void {
@@ -59,54 +24,6 @@ export function validateLevelProgress(
   if (!Array.isArray(sideStages)) {
     return
   }
-
-  if (sideStages.length !== content.rules.sideStageCount) {
-    addSaveIssue(issues, {
-      code: 'LEVEL_STAGE_COUNT_INVALID',
-      path: 'currentRound.roundMap.sideStages',
-      actualValue: sideStages.length,
-      expected: `${content.rules.sideStageCount} side stages`,
-    })
-  }
-
-  sideStages.forEach((stage, index) => {
-    if (!isRecord(stage) || typeof stage.blueprintId !== 'string') {
-      return
-    }
-
-    const blueprint = content.stageBlueprints.find(
-      ({ id }) => id === stage.blueprintId,
-    )
-
-    if (blueprint === undefined) {
-      addSaveIssue(issues, {
-        code: 'LEVEL_BLUEPRINT_UNKNOWN',
-        path:
-          `currentRound.roundMap.sideStages[${index}].blueprintId`,
-        actualValue: stage.blueprintId,
-        expected: 'a configured stage blueprint',
-      })
-      return
-    }
-
-    validateStageConfig(
-      stage,
-      `currentRound.roundMap.sideStages[${index}]`,
-      blueprint,
-      issues,
-    )
-  })
-
-  validateStageConfig(
-    round.roundMap.finalStage,
-    'currentRound.roundMap.finalStage',
-    {
-      id: content.finalMission.id,
-      difficulty: 'final',
-      completionMoney: content.finalMission.completionMoney,
-    },
-    issues,
-  )
 
   if (!Array.isArray(completedStageIds)) {
     return
@@ -185,12 +102,19 @@ export function validateLevelProgress(
     })
   }
 
-  const shouldUnlockFinal =
-    completedSideIds.size
-      >= content.rules.finalStageUnlockBossCount
-    || round.isFinalMissionCompleted === true
+  const savedRules = getSavedLevelRuleCompatibility(
+    round.roundMap.rulesVersion,
+  )
+  const shouldUnlockFinal = savedRules === null
+    ? null
+    : completedSideIds.size
+        >= savedRules.finalStageUnlockBossCount
+      || round.isFinalMissionCompleted === true
 
-  if (round.isFinalStageUnlocked !== shouldUnlockFinal) {
+  if (
+    shouldUnlockFinal !== null
+    && round.isFinalStageUnlocked !== shouldUnlockFinal
+  ) {
     addSaveIssue(issues, {
       code: 'FINAL_STAGE_UNLOCK_MISMATCH',
       path: 'currentRound.isFinalStageUnlocked',

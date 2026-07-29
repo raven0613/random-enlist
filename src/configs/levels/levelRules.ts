@@ -24,8 +24,31 @@ export const LEVEL_DIFFICULTY_MODELS = {
   low: {
     id: 'low',
     warningLabel: 'Ⅰ・低',
-    baseStatMultiplier: 0.76,
-    depthStatMultiplier: 0.035,
+    baseStatMultipliers: {
+      health: 0.76,
+      attack: 0.76,
+      defense: 0.76,
+    },
+    depthStatMultipliers: {
+      health: 0.035,
+      attack: 0.035,
+      defense: 0.035,
+    },
+    eliteStatBonuses: {
+      health: 0.08,
+      attack: 0.08,
+      defense: 0.08,
+    },
+    bossStatMultipliers: {
+      health: 1,
+      attack: 1,
+      defense: 1,
+    },
+    bossGuardStatMultipliers: {
+      health: 1,
+      attack: 1,
+      defense: 1,
+    },
     ordinarySkillLevel: 1,
     eliteSkillLevel: 2,
     bossSkillLevel: 2,
@@ -33,8 +56,31 @@ export const LEVEL_DIFFICULTY_MODELS = {
   medium: {
     id: 'medium',
     warningLabel: 'Ⅱ・中',
-    baseStatMultiplier: 0.94,
-    depthStatMultiplier: 0.04,
+    baseStatMultipliers: {
+      health: 0.94,
+      attack: 0.94,
+      defense: 0.94,
+    },
+    depthStatMultipliers: {
+      health: 0.04,
+      attack: 0.04,
+      defense: 0.04,
+    },
+    eliteStatBonuses: {
+      health: 0.08,
+      attack: 0.08,
+      defense: 0.08,
+    },
+    bossStatMultipliers: {
+      health: 1,
+      attack: 1,
+      defense: 1,
+    },
+    bossGuardStatMultipliers: {
+      health: 1,
+      attack: 1,
+      defense: 1,
+    },
     ordinarySkillLevel: 2,
     eliteSkillLevel: 3,
     bossSkillLevel: 3,
@@ -42,8 +88,31 @@ export const LEVEL_DIFFICULTY_MODELS = {
   high: {
     id: 'high',
     warningLabel: 'Ⅲ・高',
-    baseStatMultiplier: 1.08,
-    depthStatMultiplier: 0.045,
+    baseStatMultipliers: {
+      health: 1.08,
+      attack: 1.08,
+      defense: 1.08,
+    },
+    depthStatMultipliers: {
+      health: 0.045,
+      attack: 0.045,
+      defense: 0.045,
+    },
+    eliteStatBonuses: {
+      health: 0.08,
+      attack: 0.08,
+      defense: 0.08,
+    },
+    bossStatMultipliers: {
+      health: 1,
+      attack: 1,
+      defense: 1,
+    },
+    bossGuardStatMultipliers: {
+      health: 1,
+      attack: 1,
+      defense: 1,
+    },
     ordinarySkillLevel: 3,
     eliteSkillLevel: 4,
     bossSkillLevel: 4,
@@ -51,8 +120,31 @@ export const LEVEL_DIFFICULTY_MODELS = {
   final: {
     id: 'final',
     warningLabel: '最終任務',
-    baseStatMultiplier: 1.18,
-    depthStatMultiplier: 0.04,
+    baseStatMultipliers: {
+      health: 1.18,
+      attack: 1.06,
+      defense: 1.09,
+    },
+    depthStatMultipliers: {
+      health: 0.02,
+      attack: 0.02,
+      defense: 0.01,
+    },
+    eliteStatBonuses: {
+      health: 0.06,
+      attack: 0.04,
+      defense: 0.03,
+    },
+    bossStatMultipliers: {
+      health: 0.82,
+      attack: 0.66,
+      defense: 0.8,
+    },
+    bossGuardStatMultipliers: {
+      health: 0.54,
+      attack: 0.47,
+      defense: 0.6,
+    },
     ordinarySkillLevel: 3,
     eliteSkillLevel: 4,
     bossSkillLevel: 4,

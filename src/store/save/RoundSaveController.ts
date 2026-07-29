@@ -1,12 +1,13 @@
 import {
-  createSaveDocumentV1,
+  createSaveDocumentV2,
 } from '../../service/save/createSaveDocument.ts'
 import {
   decodeSaveExport,
   encodeSaveExport,
 } from '../../service/save/codec/saveExportCodec.ts'
 import type {
-  SaveDocumentV1,
+  SaveDocumentV2,
+  SaveRepair,
 } from '../../service/save/saveTypes.ts'
 import {
   validateSaveDocument,
@@ -28,16 +29,17 @@ import type {
 import {
   resetAllSaveRecords,
 } from './resetAllSaveRecords.ts'
-
+import {
+  loadValidatedSave,
+} from './loadValidatedSave.ts'
 export type { SaveControllerSnapshot, SaveOperationResult } from './roundSaveControllerTypes.ts'
-
 export class RoundSaveController {
   readonly #options: RoundSaveControllerOptions
   readonly #listeners = new Set<() => void>()
   #snapshot: SaveControllerSnapshot = {
     status: 'loading',
   }
-  #document: SaveDocumentV1 | null = null
+  #document: SaveDocumentV2 | null = null
   #invalidActive: unknown | null = null
   #initializePromise: Promise<void> | null = null
   #unsubscribeStore: (() => void) | null = null
@@ -49,7 +51,6 @@ export class RoundSaveController {
   public constructor(options: RoundSaveControllerOptions) {
     this.#options = options
   }
-
   public getSnapshot = (): SaveControllerSnapshot =>
     this.#snapshot
 
@@ -68,14 +69,18 @@ export class RoundSaveController {
     })
   }
 
-  #publishReady(document: SaveDocumentV1): void {
+  #publishReady(
+    document: SaveDocumentV2,
+    repairs: readonly SaveRepair[] = [],
+  ): void {
     this.#publish({
       status: 'ready',
       saveId: document.saveId,
+      repairs,
     })
   }
 
-  #hydrate(document: SaveDocumentV1): void {
+  #hydrate(document: SaveDocumentV2): void {
     this.#options.store.setState(
       createRoundStoreHydrationData({
         champion: document.champion,
@@ -107,33 +112,28 @@ export class RoundSaveController {
   }
 
   async #loadExisting(input: unknown): Promise<boolean> {
-    const validation = validateSaveDocument(
+    const result = await loadValidatedSave({
       input,
-      this.#options.validationDependencies,
-    )
+      now: this.#options.now,
+      storage: this.#options.storage,
+      validationDependencies:
+        this.#options.validationDependencies,
+    })
 
-    if (!validation.ok) {
-      const previous = await this.#options.storage.loadPrevious()
-      const previousValidation = previous === null
-        ? null
-        : validateSaveDocument(
-            previous,
-            this.#options.validationDependencies,
-          )
-
+    if (!result.ok) {
       this.#invalidActive = input
       this.#publish({
         status: 'recovery',
-        issues: validation.issues,
-        canRecoverPrevious: previousValidation?.ok === true,
+        issues: result.issues,
+        canRecoverPrevious: result.canRecoverPrevious,
       })
       return false
     }
 
-    this.#hydrate(validation.document)
+    this.#hydrate(result.document)
     this.#dirty = false
     this.#startAutosave()
-    this.#publishReady(validation.document)
+    this.#publishReady(result.document, result.repairs)
     return true
   }
 
@@ -147,7 +147,7 @@ export class RoundSaveController {
       }
 
       const now = this.#options.now()
-      const document = createSaveDocumentV1({
+      const document = createSaveDocumentV2({
         champion: this.#options.store.getState().champion,
         createdAtEpochMilliseconds: now,
         currentRound: createRoundSaveData(
@@ -209,7 +209,7 @@ export class RoundSaveController {
         return
       }
 
-      const nextDocument = createSaveDocumentV1({
+      const nextDocument = createSaveDocumentV2({
         champion: this.#options.store.getState().champion,
         createdAtEpochMilliseconds:
           previousDocument.createdAtEpochMilliseconds,
@@ -285,7 +285,7 @@ export class RoundSaveController {
       return encodeSaveExport(this.#document)
     }
 
-    return encodeSaveExport(createSaveDocumentV1({
+    return encodeSaveExport(createSaveDocumentV2({
       champion: this.#options.store.getState().champion,
       createdAtEpochMilliseconds:
         this.#document.createdAtEpochMilliseconds,
@@ -375,7 +375,7 @@ export class RoundSaveController {
       this.#hydrate(imported)
       this.#dirty = false
       this.#startAutosave()
-      this.#publishReady(imported)
+      this.#publishReady(imported, validation.repairs)
 
       return {
         ok: true,

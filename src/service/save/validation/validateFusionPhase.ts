@@ -3,7 +3,6 @@ import type {
 } from '../saveTypes.ts'
 import {
   addSaveIssue,
-  isRecord,
   requireArrayField,
   requireFiniteNumberField,
   requireRecordField,

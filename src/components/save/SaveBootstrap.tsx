@@ -14,6 +14,9 @@ import {
 import {
   SaveTransferPanel,
 } from './SaveTransferPanel.tsx'
+import {
+  SaveRepairNotice,
+} from './SaveRepairNotice.tsx'
 import './SaveSystem.scss'
 
 function RecoveryScreen() {
@@ -108,6 +111,7 @@ export function SaveBootstrap({
   if (snapshot.status === 'ready') {
     return (
       <Fragment key={snapshot.saveId}>
+        <SaveRepairNotice repairs={snapshot.repairs} />
         {children}
       </Fragment>
     )

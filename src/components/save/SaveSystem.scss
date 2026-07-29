@@ -108,9 +108,12 @@
 }
 
 .save-bootstrap {
-  min-height: 100vh;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
   display: grid;
   place-items: center;
+  overflow-y: auto;
   box-sizing: border-box;
   padding: 1.25rem;
   background: #11151b;
@@ -134,8 +137,13 @@
 
 .save-bootstrap__issues li {
   display: grid;
-  grid-template-columns: minmax(8rem, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.2rem 0.7rem;
+}
+
+.save-bootstrap__issues code {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .save-bootstrap__issues small {
@@ -191,4 +199,57 @@
 
 .save-reset__message {
   color: #ffc1bb;
+}
+
+.save-repair-notice {
+  position: fixed;
+  z-index: 1100;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.7rem 1rem;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  box-sizing: border-box;
+  border: 1px solid rgba(214, 182, 118, 0.6);
+  border-radius: 0.7rem;
+  background: #20242c;
+  color: #f5efe3;
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.45);
+  padding: 1rem;
+}
+
+.save-repair-notice p {
+  margin: 0.3rem 0 0;
+}
+
+.save-repair-notice details {
+  grid-column: 1 / -1;
+}
+
+.save-repair-notice ul {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 14rem;
+  overflow: auto;
+  padding-left: 1.2rem;
+}
+
+.save-repair-notice li {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.save-repair-notice code {
+  overflow-wrap: anywhere;
+}
+
+.save-repair-notice small {
+  color: #d0c8b9;
+}
+
+.save-repair-notice button {
+  align-self: start;
 }

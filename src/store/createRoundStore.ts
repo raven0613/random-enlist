@@ -1,15 +1,11 @@
 import {
   create,
 } from 'zustand'
-import {
-  LEVEL_CONTENT,
-} from '../configs/levels/levelContent.ts'
+import { LEVEL_CONTENT } from '../configs/levels/levelContent.ts'
 import type {
   LevelContentConfig,
 } from '../service/levels/levelTypes.ts'
-import {
-  MONSTERS,
-} from '../configs/combat/monsters.ts'
+import { MONSTERS } from '../configs/combat/monsters.ts'
 import type {
   MonsterConfig,
 } from '../configs/combat/monsters.ts'
@@ -22,15 +18,11 @@ import type {
 import type {
   BattleConfig,
 } from '../configs/combat/battleConfig.ts'
-import {
-  BATTLE_CONFIG,
-} from '../configs/combat/battleConfig.ts'
+import { BATTLE_CONFIG } from '../configs/combat/battleConfig.ts'
 import type {
   FormationConfig,
 } from '../configs/combat/formationConfig.ts'
-import {
-  CHAMPION_CONFIG,
-} from '../configs/champion/championConfig.ts'
+import { CHAMPION_CONFIG } from '../configs/champion/championConfig.ts'
 import type {
   ChampionConfig,
 } from '../configs/champion/championConfig.ts'
@@ -162,6 +154,7 @@ export interface RoundStoreState
   readonly battleOutcome: BattleOutcome | null
   readonly battleSession: RoundBattleSession | null
   readonly champion: ChampionSnapshot
+  readonly nextChampionCandidate: ChampionSnapshot | null
   readonly fusionPhase: FusionPhase
   readonly advanceRoundTime: (elapsedSeconds: number) => void
   readonly openRecruitment: () => OpenRecruitmentResult
@@ -207,8 +200,7 @@ export function createRoundStore({
     })
   }
 
-  const initialChampion =
-    createDefaultChampionSnapshot(championConfig)
+  const initialChampion = createDefaultChampionSnapshot(championConfig)
 
   return create<RoundStoreState>((set, get) => ({
     ...createInitialRoundData(0),
@@ -491,7 +483,16 @@ export function createRoundStore({
 
       set({
         ...createInitialRoundData(state.roundSequence + 1),
-        champion: state.champion,
+        champion: state.nextChampionCandidate
+          ? {
+              ...state.nextChampionCandidate,
+              roundsDefended: 0,
+            }
+          : {
+              ...state.champion,
+              roundsDefended: state.champion.roundsDefended + 1,
+            },
+        nextChampionCandidate: null,
       })
     },
   }))

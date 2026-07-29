@@ -1,31 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  CHARACTER_GENERATION_CONFIG,
-} from '../../src/configs/character/characterGenerationConfig.ts'
-import {
-  CHAMPION_CONFIG,
-} from '../../src/configs/champion/championConfig.ts'
-import {
-  BATTLE_CONFIG,
-} from '../../src/configs/combat/battleConfig.ts'
-import {
-  FORMATION_CONFIG,
-} from '../../src/configs/combat/formationConfig.ts'
-import {
-  MONSTERS,
-} from '../../src/configs/combat/monsters.ts'
-import {
-  FUSION_CONFIG,
-} from '../../src/configs/fusion/fusionConfig.ts'
-import {
-  LEVEL_CONTENT,
-} from '../../src/configs/levels/levelContent.ts'
+import { CHARACTER_GENERATION_CONFIG } from '../../src/configs/character/characterGenerationConfig.ts'
+import { CHAMPION_CONFIG } from '../../src/configs/champion/championConfig.ts'
+import { BATTLE_CONFIG } from '../../src/configs/combat/battleConfig.ts'
+import { FORMATION_CONFIG } from '../../src/configs/combat/formationConfig.ts'
+import { MONSTERS } from '../../src/configs/combat/monsters.ts'
+import { FUSION_CONFIG } from '../../src/configs/fusion/fusionConfig.ts'
+import { LEVEL_CONTENT } from '../../src/configs/levels/levelContent.ts'
 import {
   RECRUITMENT_CONFIG,
 } from '../../src/configs/recruitment/recruitmentConfig.ts'
 import type {
-  SaveDocumentV1,
+  SaveDocumentV2,
 } from '../../src/service/save/saveTypes.ts'
 import type {
   SaveRevisionToken,
@@ -68,8 +54,8 @@ class MemorySaveStorage implements SaveStorage {
   public active: unknown | null
   public previous: unknown | null = null
   public quarantine: unknown | null = null
-  public readonly commits: SaveDocumentV1[] = []
-  public readonly resets: SaveDocumentV1[] = []
+  public readonly commits: SaveDocumentV2[] = []
+  public readonly resets: SaveDocumentV2[] = []
   public forceResetConflict = false
 
   public constructor(active: unknown | null = null) {
@@ -89,7 +75,7 @@ class MemorySaveStorage implements SaveStorage {
   }
 
   public async commit(
-    document: SaveDocumentV1,
+    document: SaveDocumentV2,
     expected: SaveRevisionToken | null,
   ) {
     const actual = getMemoryRevision(this.active)
@@ -124,7 +110,7 @@ class MemorySaveStorage implements SaveStorage {
   }
 
   public async replaceInvalidActive(
-    document: SaveDocumentV1,
+    document: SaveDocumentV2,
     expected: SaveRevisionToken | null,
   ) {
     const actual = getMemoryRevision(this.active)
@@ -149,7 +135,7 @@ class MemorySaveStorage implements SaveStorage {
   }
 
   public async resetAllRecords(
-    document: SaveDocumentV1,
+    document: SaveDocumentV2,
     expected: SaveRevisionToken | null,
   ) {
     const actual = getMemoryRevision(this.active)
@@ -192,8 +178,8 @@ function createController(
   scheduled: Array<() => void> = [],
   saveIdFactory: () => string = () => 'save-test',
   createFreshSaveData: () => {
-    readonly champion: SaveDocumentV1['champion']
-    readonly currentRound: SaveDocumentV1['currentRound']
+    readonly champion: SaveDocumentV2['champion']
+    readonly currentRound: SaveDocumentV2['currentRound']
   } = () => {
     const freshStore = createTestRoundStore()
 
@@ -244,6 +230,15 @@ test('loads a valid active save into the round store', async () => {
   const sourceStorage = new MemorySaveStorage()
   const source = createController(sourceStorage)
   await source.controller.initialize()
+  const nextChampionCandidate = {
+    ...source.store.getState().champion,
+    id: 'saved-next-champion',
+    name: '讀檔後的下輪候選',
+  }
+
+  source.store.setState({
+    nextChampionCandidate,
+  })
   source.store.getState().advanceRoundTime(3)
   await source.controller.flush()
 
@@ -256,22 +251,33 @@ test('loads a valid active save into the round store', async () => {
     target.store.getState().roundElapsedSeconds,
     3,
   )
+  assert.deepEqual(
+    target.store.getState().nextChampionCandidate,
+    nextChampionCandidate,
+  )
   assert.equal(target.controller.getSnapshot().status, 'ready')
+  assert.equal(storage.quarantine, null)
 })
 
-test('blocks invalid active data without overwriting it', async () => {
-  const invalid = {
-    schemaVersion: 1,
-    currentRound: {},
-  }
-  const storage = new MemorySaveStorage(invalid)
+test('repairs missing active fields and quarantines the source', async () => {
+  const incomplete = { schemaVersion: 1, currentRound: {} }
+  const storage = new MemorySaveStorage(incomplete)
   const { controller } = createController(storage)
 
   await controller.initialize()
 
-  assert.equal(controller.getSnapshot().status, 'recovery')
-  assert.equal(storage.commits.length, 0)
-  assert.equal(storage.active, invalid)
+  const snapshot = controller.getSnapshot()
+
+  assert.equal(snapshot.status, 'ready')
+  assert.equal(storage.commits.length, 1)
+  assert.equal(storage.quarantine, incomplete)
+  assert.notEqual(storage.active, incomplete)
+
+  if (snapshot.status !== 'ready') {
+    throw new Error('Expected repaired save to be ready')
+  }
+
+  assert.ok(snapshot.repairs.length > 0)
 })
 
 test('recovers a validated previous save and quarantines the invalid active data', async () => {
@@ -279,10 +285,7 @@ test('recovers a validated previous save and quarantines the invalid active data
   const source = createController(sourceStorage)
   await source.controller.initialize()
   const valid = sourceStorage.active
-  const invalid = {
-    schemaVersion: 1,
-    currentRound: {},
-  }
+  const invalid = { schemaVersion: 999 }
   const storage = new MemorySaveStorage(invalid)
   storage.previous = valid
   const { controller } = createController(storage)
@@ -309,10 +312,7 @@ test('imports over an invalid active save without replacing the legal previous b
   await source.controller.initialize()
   const transferCode = await source.controller.exportCurrent()
   const legalPrevious = sourceStorage.active
-  const invalid = {
-    schemaVersion: 1,
-    currentRound: {},
-  }
+  const invalid = { schemaVersion: 999 }
   const storage = new MemorySaveStorage(invalid)
   storage.previous = legalPrevious
   const target = createController(storage)
@@ -397,7 +397,7 @@ test('resets every save copy and hydrates a fresh round zero save', async () => 
     },
   )
 
-  const active = storage.active as SaveDocumentV1
+  const active = storage.active as SaveDocumentV2
   assert.equal(freshSaveDataCallCount, 1)
   assert.equal(storage.resets.length, 1)
   assert.equal(storage.previous, null)
@@ -464,10 +464,7 @@ test('keeps the current save and store unchanged when reset conflicts', async ()
 })
 
 test('can delete an invalid active save from recovery mode', async () => {
-  const invalid = {
-    schemaVersion: 1,
-    currentRound: {},
-  }
+  const invalid = { schemaVersion: 999 }
   const storage = new MemorySaveStorage(invalid)
   storage.previous = {
     stale: true,
@@ -490,7 +487,7 @@ test('can delete an invalid active save from recovery mode', async () => {
     },
   )
 
-  const active = storage.active as SaveDocumentV1
+  const active = storage.active as SaveDocumentV2
   assert.equal(active.saveId, 'fresh-recovery-save')
   assert.equal(active.revision, 0)
   assert.equal(storage.previous, null)

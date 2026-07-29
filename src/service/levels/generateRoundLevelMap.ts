@@ -1,6 +1,7 @@
 import type {
   EncounterConfig,
   EncounterEnemyConfig,
+  EncounterEnemyStatMultipliers,
 } from '../../configs/combat/encounterTypes.ts'
 import type {
   MonsterConfig,
@@ -23,65 +24,10 @@ import type {
 import {
   validateLevelContent,
 } from './validateLevelContent.ts'
-
-function getRandomIndex(
-  length: number,
-  randomSource: RandomSource,
-): number {
-  const value = Math.min(
-    Math.max(randomSource(), 0),
-    0.999999999999,
-  )
-
-  return Math.floor(value * length)
-}
-
-function selectOne<T>(
-  values: readonly T[],
-  randomSource: RandomSource,
-  context: string,
-): T {
-  if (values.length === 0) {
-    throw new Error(`${context} has no legal candidates`)
-  }
-
-  const selected = values[getRandomIndex(values.length, randomSource)]
-
-  if (selected === undefined) {
-    throw new Error(`${context} failed to select a candidate`)
-  }
-
-  return selected
-}
-
-function selectWithoutReplacement<T>(
-  values: readonly T[],
-  count: number,
-  randomSource: RandomSource,
-  context: string,
-): readonly T[] {
-  const remaining = [...values]
-  const selected: T[] = []
-
-  if (remaining.length < count) {
-    throw new Error(
-      `${context} needs ${count} candidates but only has ${remaining.length}`,
-    )
-  }
-
-  while (selected.length < count) {
-    const index = getRandomIndex(remaining.length, randomSource)
-    const [value] = remaining.splice(index, 1)
-
-    if (value === undefined) {
-      throw new Error(`${context} failed to select candidate ${selected.length}`)
-    }
-
-    selected.push(value)
-  }
-
-  return selected
-}
+import {
+  selectOne,
+  selectWithoutReplacement,
+} from './randomLevelSelection.ts'
 
 function getMonster(
   monsters: readonly MonsterConfig[],
@@ -110,31 +56,74 @@ function getNodeSkillLevel(
   }
 }
 
+function createEncounterStatMultipliers({
+  difficulty,
+  nodeType,
+  roleStatMultipliers,
+  threatDepth,
+}: {
+  readonly difficulty: LevelDifficultyConfig
+  readonly nodeType: GeneratedCombatNode['type']
+  readonly roleStatMultipliers:
+    EncounterEnemyStatMultipliers
+  readonly threatDepth: number
+}): EncounterEnemyStatMultipliers {
+  const calculateMultiplier = (
+    statName: keyof EncounterEnemyStatMultipliers,
+  ) => {
+    const eliteBonus =
+      nodeType === 'elite'
+        ? difficulty.eliteStatBonuses[statName]
+        : 0
+
+    return (
+      difficulty.baseStatMultipliers[statName]
+      + difficulty.depthStatMultipliers[statName]
+        * threatDepth
+      + eliteBonus
+    ) * roleStatMultipliers[statName]
+  }
+
+  return {
+    health: calculateMultiplier('health'),
+    attack: calculateMultiplier('attack'),
+    defense: calculateMultiplier('defense'),
+  }
+}
+
 function createEncounterEnemy({
   difficulty,
   instanceId,
   monster,
-  nodeDepth,
   nodeType,
   positionRatio,
+  roleStatMultipliers,
+  threatDepth,
 }: {
   readonly difficulty: LevelDifficultyConfig
   readonly instanceId: string
   readonly monster: MonsterConfig
-  readonly nodeDepth: number
   readonly nodeType: GeneratedCombatNode['type']
   readonly positionRatio: number
+  readonly roleStatMultipliers:
+    EncounterEnemyStatMultipliers
+  readonly threatDepth: number
 }): EncounterEnemyConfig {
-  const eliteBonus = nodeType === 'elite' ? 0.08 : 0
+  const statMultipliers = createEncounterStatMultipliers({
+    difficulty,
+    nodeType,
+    roleStatMultipliers,
+    threatDepth,
+  })
 
   return {
     instanceId,
     monsterId: monster.id,
     positionRatio,
-    statMultiplier:
-      difficulty.baseStatMultiplier
-      + difficulty.depthStatMultiplier * nodeDepth
-      + eliteBonus,
+    // Keep the scalar fallback so existing encounter snapshots
+    // remain valid while new maps use per-stat balancing.
+    statMultiplier: statMultipliers.health,
+    statMultipliers,
     activeSkillLevel: getNodeSkillLevel(nodeType, difficulty),
     activeSkillBranch: monster.activeSkillBranch,
     passiveAbilities: monster.passiveAbilities.map(
@@ -149,20 +138,20 @@ function createTemplateEncounter({
   difficulty,
   encounterTemplate,
   monsters,
-  nodeDepth,
   nodeId,
   nodeType,
   randomSource,
   stageId,
+  threatDepth,
 }: {
   readonly difficulty: LevelDifficultyConfig
   readonly encounterTemplate: LevelEncounterTemplate
   readonly monsters: readonly MonsterConfig[]
-  readonly nodeDepth: number
   readonly nodeId: string
   readonly nodeType: 'combat' | 'elite'
   readonly randomSource: RandomSource
   readonly stageId: string
+  readonly threatDepth: number
 }): EncounterConfig {
   return {
     id: `${stageId}:${nodeId}`,
@@ -179,9 +168,14 @@ function createTemplateEncounter({
         difficulty,
         instanceId: `${stageId}:${nodeId}:enemy:${index + 1}`,
         monster: getMonster(monsters, monsterId),
-        nodeDepth,
         nodeType,
         positionRatio: slot.positionRatio,
+        roleStatMultipliers: {
+          health: 1,
+          attack: 1,
+          defense: 1,
+        },
+        threatDepth,
       })
     }),
   }
@@ -192,17 +186,17 @@ function createBossEncounter({
   bossMonsterId,
   difficulty,
   monsters,
-  nodeDepth,
   nodeId,
   stageId,
+  threatDepth,
 }: {
   readonly bossGuardMonsterIds: readonly string[]
   readonly bossMonsterId: string
   readonly difficulty: LevelDifficultyConfig
   readonly monsters: readonly MonsterConfig[]
-  readonly nodeDepth: number
   readonly nodeId: string
   readonly stageId: string
+  readonly threatDepth: number
 }): EncounterConfig {
   const boss = getMonster(monsters, bossMonsterId)
   const enemyIds = [bossMonsterId, ...bossGuardMonsterIds]
@@ -216,12 +210,16 @@ function createBossEncounter({
         difficulty,
         instanceId: `${stageId}:${nodeId}:enemy:${index + 1}`,
         monster: getMonster(monsters, monsterId),
-        nodeDepth,
         nodeType: 'boss',
         positionRatio:
           enemyIds.length === 1
             ? 0.5
             : 0.18 + index * (0.7 / (enemyIds.length - 1)),
+        roleStatMultipliers:
+          index === 0
+            ? difficulty.bossStatMultipliers
+            : difficulty.bossGuardStatMultipliers,
+        threatDepth,
       })
     ),
   }
@@ -276,7 +274,7 @@ function createStage({
     ({ id }) => encounterTemplateIds.includes(id),
   )
   const nodes: GeneratedLevelNode[] = route.nodes.map(
-    (node, nodeDepth) => {
+    (node) => {
       if (node.type === 'event' || node.type === 'treasure') {
         return {
           ...node,
@@ -291,9 +289,9 @@ function createStage({
             bossMonsterId,
             difficulty,
             monsters,
-            nodeDepth,
             nodeId: node.id,
             stageId,
+            threatDepth: node.threatDepth,
           }),
           rewardOptionIds: [],
         }
@@ -322,11 +320,11 @@ function createStage({
           difficulty,
           encounterTemplate,
           monsters,
-          nodeDepth,
           nodeId: node.id,
           nodeType,
           randomSource,
           stageId,
+          threatDepth: node.threatDepth,
         }),
         rewardOptionIds: createRewardOptions(
           content,

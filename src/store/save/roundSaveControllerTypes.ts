@@ -5,7 +5,8 @@ import type {
   LevelRulesConfig,
 } from '../../service/levels/levelTypes.ts'
 import type {
-  SaveDocumentV1,
+  SaveDocumentV2,
+  SaveRepair,
   SaveValidationIssue,
 } from '../../service/save/saveTypes.ts'
 import type {
@@ -36,6 +37,7 @@ export type SaveControllerSnapshot =
   | {
       readonly status: 'ready'
       readonly saveId: string
+      readonly repairs: readonly SaveRepair[]
     }
   | {
       readonly status: 'recovery'
@@ -60,8 +62,8 @@ export type SaveOperationResult =
 export interface RoundSaveControllerOptions {
   readonly cancelScheduled: (handle: unknown) => void
   readonly createFreshSaveData: () => {
-    readonly champion: SaveDocumentV1['champion']
-    readonly currentRound: SaveDocumentV1['currentRound']
+    readonly champion: SaveDocumentV2['champion']
+    readonly currentRound: SaveDocumentV2['currentRound']
   }
   readonly gameVersion: string
   readonly levelRules: LevelRulesConfig

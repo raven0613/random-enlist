@@ -49,8 +49,9 @@ export function addSaveIssue(
     expected,
     path,
     severity = 'error',
-  }: Omit<SaveValidationIssue, 'actualValue'> & {
+  }: Omit<SaveValidationIssue, 'actualValue' | 'severity'> & {
     readonly actualValue?: unknown
+    readonly severity?: SaveValidationIssue['severity']
   },
 ): void {
   if (issues.length >= MAXIMUM_REPORTED_ISSUES) {

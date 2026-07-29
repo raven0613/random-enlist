@@ -8,11 +8,18 @@ import type {
   MonsterChallengeRole,
 } from './monsters.ts'
 
+export interface EncounterEnemyStatMultipliers {
+  readonly health: number
+  readonly attack: number
+  readonly defense: number
+}
+
 export interface EncounterEnemyConfig {
   readonly instanceId: string
   readonly monsterId: string
   readonly positionRatio: number
   readonly statMultiplier: number
+  readonly statMultipliers?: EncounterEnemyStatMultipliers
   readonly activeSkillLevel: number
   readonly activeSkillBranch: ActiveSkillBranch | null
   readonly passiveAbilities: readonly PassiveAbilityLoadout[]

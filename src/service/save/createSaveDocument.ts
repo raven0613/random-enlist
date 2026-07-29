@@ -6,11 +6,11 @@ import {
   SAVE_DOCUMENT_FORMAT,
 } from './saveTypes.ts'
 import type {
-  RoundSaveDataV1,
-  SaveDocumentV1,
+  RoundSaveDataV2,
+  SaveDocumentV2,
 } from './saveTypes.ts'
 
-export function createSaveDocumentV1({
+export function createSaveDocumentV2({
   champion,
   createdAtEpochMilliseconds,
   currentRound,
@@ -21,12 +21,12 @@ export function createSaveDocumentV1({
 }: {
   readonly champion: ChampionSnapshot
   readonly createdAtEpochMilliseconds: number
-  readonly currentRound: RoundSaveDataV1
+  readonly currentRound: RoundSaveDataV2
   readonly gameVersion: string
   readonly revision: number
   readonly saveId: string
   readonly savedAtEpochMilliseconds: number
-}): SaveDocumentV1 {
+}): SaveDocumentV2 {
   return {
     format: SAVE_DOCUMENT_FORMAT,
     schemaVersion: CURRENT_SAVE_SCHEMA_VERSION,

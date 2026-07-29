@@ -29,9 +29,9 @@ import type {
 } from '../combat/battle/battleSessionTypes.ts'
 
 export const SAVE_DOCUMENT_FORMAT = 'random-enlist-save'
-export const CURRENT_SAVE_SCHEMA_VERSION = 1
+export const CURRENT_SAVE_SCHEMA_VERSION = 2
 
-export interface RoundSaveDataV1 {
+export interface RoundSaveDataV2 {
   readonly roundSequence: number
   readonly money: number
   readonly economyAudit: EconomyAudit
@@ -52,14 +52,15 @@ export interface RoundSaveDataV1 {
   readonly completedStageIds: readonly string[]
   readonly isFinalStageUnlocked: boolean
   readonly isFinalMissionCompleted: boolean
+  readonly nextChampionCandidate: ChampionSnapshot | null
 }
 
-export interface SaveContentVersionsV1 {
+export interface SaveContentVersionsV2 {
   readonly levelRulesVersion: string
   readonly championRulesVersion: number
 }
 
-export interface SaveDocumentV1 {
+export interface SaveDocumentV2 {
   readonly format: typeof SAVE_DOCUMENT_FORMAT
   readonly schemaVersion: typeof CURRENT_SAVE_SCHEMA_VERSION
   readonly saveId: string
@@ -67,9 +68,9 @@ export interface SaveDocumentV1 {
   readonly createdAtEpochMilliseconds: number
   readonly savedAtEpochMilliseconds: number
   readonly gameVersion: string
-  readonly contentVersions: SaveContentVersionsV1
+  readonly contentVersions: SaveContentVersionsV2
   readonly champion: ChampionSnapshot
-  readonly currentRound: RoundSaveDataV1
+  readonly currentRound: RoundSaveDataV2
 }
 
 export interface SaveValidationIssue {
@@ -80,18 +81,30 @@ export interface SaveValidationIssue {
   readonly expected: string
 }
 
+export interface SaveRepair {
+  readonly path: string
+  readonly source:
+    | 'derived'
+    | 'migration'
+    | 'version_default'
+    | 'safe_default'
+  readonly effect: string
+  readonly valueSummary: string
+}
+
 export type SaveValidationResult =
   | {
       readonly ok: true
-      readonly document: SaveDocumentV1
+      readonly document: SaveDocumentV2
       readonly issues: readonly []
+      readonly repairs: readonly SaveRepair[]
     }
   | {
       readonly ok: false
       readonly issues: readonly SaveValidationIssue[]
     }
 
-export interface MigratedSaveCandidateV1
+export interface MigratedSaveCandidateV2
   extends Record<string, unknown> {
   readonly schemaVersion: typeof CURRENT_SAVE_SCHEMA_VERSION
   readonly currentRound: Record<string, unknown>
@@ -100,8 +113,8 @@ export interface MigratedSaveCandidateV1
 export type SaveMigrationResult =
   | {
       readonly ok: true
-      readonly document: MigratedSaveCandidateV1
-      readonly sourceSchemaVersion: 0 | 1
+      readonly document: MigratedSaveCandidateV2
+      readonly sourceSchemaVersion: 0 | 1 | 2
       readonly issues: readonly []
     }
   | {

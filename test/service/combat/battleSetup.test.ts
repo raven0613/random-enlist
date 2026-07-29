@@ -292,6 +292,71 @@ test('creates every configured enemy including duplicates beyond five members', 
   }
 })
 
+test('applies per-stat enemy scaling with the legacy scalar as fallback', () => {
+  const monster = MONSTERS[0]
+  assert.ok(monster)
+  const createEncounter = (
+    statMultiplier: number,
+    statMultipliers?: {
+      readonly health: number
+      readonly attack: number
+      readonly defense: number
+    },
+  ) => ({
+    id: 'enemy-stat-scaling',
+    displayName: '敵方數值倍率測試',
+    challengeTags: monster.challengeRoles,
+    enemies: [{
+      instanceId: 'enemy-stat-scaling:1',
+      monsterId: monster.id,
+      positionRatio: 0.5,
+      statMultiplier,
+      ...(statMultipliers
+        ? {
+            statMultipliers,
+          }
+        : {}),
+      activeSkillLevel: monster.activeSkillLevel,
+      activeSkillBranch: monster.activeSkillBranch,
+      passiveAbilities: monster.passiveAbilities,
+    }],
+  })
+  const perStatMultipliers = {
+    health: 1.25,
+    attack: 0.75,
+    defense: 1.1,
+  }
+  const perStatTeam = createEnemyBattleTeam({
+    battleConfig: BATTLE_CONFIG,
+    encounter: createEncounter(2, perStatMultipliers),
+    monsters: MONSTERS,
+  })
+  const legacyMultiplier = 1.4
+  const legacyTeam = createEnemyBattleTeam({
+    battleConfig: BATTLE_CONFIG,
+    encounter: createEncounter(legacyMultiplier),
+    monsters: MONSTERS,
+  })
+
+  assert.deepEqual(perStatTeam[0]?.stats, {
+    health:
+      monster.stats.health * perStatMultipliers.health,
+    attack:
+      monster.stats.attack * perStatMultipliers.attack,
+    defense:
+      monster.stats.defense * perStatMultipliers.defense,
+    attacksPerSecond: monster.stats.attacksPerSecond,
+    movementSpeed: monster.stats.movementSpeed,
+  })
+  assert.deepEqual(legacyTeam[0]?.stats, {
+    health: monster.stats.health * legacyMultiplier,
+    attack: monster.stats.attack * legacyMultiplier,
+    defense: monster.stats.defense * legacyMultiplier,
+    attacksPerSecond: monster.stats.attacksPerSecond,
+    movementSpeed: monster.stats.movementSpeed,
+  })
+})
+
 test('carries configured monster passive ids and levels into battle input', () => {
   const monster = MONSTERS.find(
     ({ passiveAbilities }) =>
@@ -310,6 +375,11 @@ test('carries configured monster passive ids and levels into battle input', () =
         monsterId: monster.id,
         positionRatio: 0.5,
         statMultiplier: 1,
+        statMultipliers: {
+          health: 1,
+          attack: 1,
+          defense: 1,
+        },
         activeSkillLevel: monster.activeSkillLevel,
         activeSkillBranch: monster.activeSkillBranch,
         passiveAbilities: monster.passiveAbilities,
@@ -337,6 +407,11 @@ test('reports an encounter monster id that has no matching config', () => {
           monsterId: 'missing-monster',
           positionRatio: 0.5,
           statMultiplier: 1,
+          statMultipliers: {
+            health: 1,
+            attack: 1,
+            defense: 1,
+          },
           activeSkillLevel: 1,
           activeSkillBranch: null,
           passiveAbilities: [],

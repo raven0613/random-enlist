@@ -1,12 +1,12 @@
 import type {
-  SaveDocumentV1,
+  SaveDocumentV2,
 } from '../../service/save/saveTypes.ts'
 import type {
   SaveRevisionToken,
 } from '../../service/save/storage/saveStorage.ts'
 
 export function createRevisionToken(
-  document: SaveDocumentV1,
+  document: SaveDocumentV2,
 ): SaveRevisionToken {
   return {
     saveId: document.saveId,

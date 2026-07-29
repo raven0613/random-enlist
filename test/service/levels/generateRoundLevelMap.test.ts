@@ -12,6 +12,10 @@ import {
 import {
   validateLevelContent,
 } from '../../../src/service/levels/validateLevelContent.ts'
+import type {
+  LevelContentConfig,
+  RouteTemplate,
+} from '../../../src/service/levels/levelTypes.ts'
 
 function createSequenceRandomSource(
   values: readonly number[],
@@ -25,7 +29,7 @@ function createSequenceRandomSource(
   }
 }
 
-test('accepts the configured first-version level content', () => {
+test('accepts the configured level content', () => {
   assert.deepEqual(
     validateLevelContent({
       content: LEVEL_CONTENT,
@@ -34,6 +38,69 @@ test('accepts the configured first-version level content', () => {
     {
       ok: true,
     },
+  )
+})
+
+test('rejects invalid threat depth and per-stat role multipliers', () => {
+  const finalRoute =
+    LEVEL_CONTENT.routeTemplates.find(
+      ({ difficulty }) => difficulty === 'final',
+    )
+  assert.ok(finalRoute)
+  const invalidRoute: RouteTemplate = {
+    ...finalRoute,
+    nodes: finalRoute.nodes.map((node) =>
+      node.id === finalRoute.bossNodeId
+      && 'threatDepth' in node
+        ? {
+            ...node,
+            threatDepth: -1,
+          }
+        : node
+    ),
+  }
+  const invalidContent: LevelContentConfig = {
+    ...LEVEL_CONTENT,
+    difficultyModels: {
+      ...LEVEL_CONTENT.difficultyModels,
+      final: {
+        ...LEVEL_CONTENT.difficultyModels.final,
+        bossGuardStatMultipliers: {
+          ...LEVEL_CONTENT.difficultyModels.final
+            .bossGuardStatMultipliers,
+          attack: 0,
+        },
+      },
+    },
+    routeTemplates: LEVEL_CONTENT.routeTemplates.map(
+      (route) =>
+        route.id === invalidRoute.id
+          ? invalidRoute
+          : route,
+    ),
+  }
+
+  const result = validateLevelContent({
+    content: invalidContent,
+    monsters: MONSTERS,
+  })
+
+  assert.equal(result.ok, false)
+
+  if (result.ok) {
+    return
+  }
+
+  assert.ok(
+    result.errors.some(
+      (error) => error.includes('invalid threat depth'),
+    ),
+  )
+  assert.ok(
+    result.errors.some(
+      (error) =>
+        error.includes('invalid boss guard stat multiplier'),
+    ),
   )
 })
 
@@ -143,6 +210,108 @@ test('resolves every combat node and fixed boss before returning the map', () =>
       }
     }
   }
+})
+
+test('uses explicit threat depth and separate boss role stat multipliers', () => {
+  const finalRoute =
+    LEVEL_CONTENT.routeTemplates.find(
+      ({ difficulty }) => difficulty === 'final',
+    )
+  const bossRouteNode = finalRoute?.nodes.find(
+    ({ id }) => id === finalRoute.bossNodeId,
+  )
+
+  assert.ok(
+    bossRouteNode
+    && 'threatDepth' in bossRouteNode,
+  )
+
+  if (
+    !bossRouteNode
+    || !('threatDepth' in bossRouteNode)
+  ) {
+    return
+  }
+
+  const reorderedFinalRoute: RouteTemplate = {
+    ...finalRoute,
+    nodes: [
+      bossRouteNode,
+      ...finalRoute.nodes.filter(
+        ({ id }) => id !== bossRouteNode.id,
+      ),
+    ],
+  }
+  const content: LevelContentConfig = {
+    ...LEVEL_CONTENT,
+    routeTemplates: LEVEL_CONTENT.routeTemplates.map(
+      (route) =>
+        route.id === reorderedFinalRoute.id
+          ? reorderedFinalRoute
+          : route,
+    ),
+  }
+  const roundMap = generateRoundLevelMap({
+    content,
+    monsters: MONSTERS,
+    randomSource: () => 0,
+  })
+  const bossNode = roundMap.finalStage.nodes.find(
+    ({ id }) => id === roundMap.finalStage.bossNodeId,
+  )
+
+  assert.equal(bossNode?.type, 'boss')
+
+  if (bossNode?.type !== 'boss') {
+    return
+  }
+
+  const difficulty = LEVEL_CONTENT.difficultyModels.final
+  const expectedBase = {
+    health:
+      difficulty.baseStatMultipliers.health
+      + difficulty.depthStatMultipliers.health
+        * bossRouteNode.threatDepth,
+    attack:
+      difficulty.baseStatMultipliers.attack
+      + difficulty.depthStatMultipliers.attack
+        * bossRouteNode.threatDepth,
+    defense:
+      difficulty.baseStatMultipliers.defense
+      + difficulty.depthStatMultipliers.defense
+        * bossRouteNode.threatDepth,
+  }
+  const boss = bossNode.encounter.enemies[0]
+  const guard = bossNode.encounter.enemies[1]
+
+  assert.ok(boss?.statMultipliers)
+  assert.ok(guard?.statMultipliers)
+
+  for (const statName of [
+    'health',
+    'attack',
+    'defense',
+  ] as const) {
+    assert.equal(
+      boss.statMultipliers[statName],
+      expectedBase[statName]
+        * difficulty.bossStatMultipliers[statName],
+    )
+    assert.equal(
+      guard.statMultipliers[statName],
+      expectedBase[statName]
+        * difficulty.bossGuardStatMultipliers[statName],
+    )
+  }
+
+  assert.equal(
+    boss.statMultiplier,
+    boss.statMultipliers.health,
+  )
+  assert.equal(
+    guard.statMultiplier,
+    guard.statMultipliers.health,
+  )
 })
 
 test('uses deterministic generation for identical random input', () => {

@@ -66,6 +66,28 @@ function validateRoute(
   }
 
   for (const node of route.nodes) {
+    const isCombatNode =
+      node.type === 'combat'
+      || node.type === 'elite'
+      || node.type === 'boss'
+    const threatDepth =
+      'threatDepth' in node
+        ? node.threatDepth
+        : undefined
+
+    if (
+      isCombatNode
+      && (
+        threatDepth === undefined
+        || !Number.isInteger(threatDepth)
+        || threatDepth < 0
+      )
+    ) {
+      errors.push(
+        `Route ${route.id} node ${node.id} has invalid threat depth`,
+      )
+    }
+
     for (const nextNodeId of node.nextNodeIds) {
       if (!nodesById.has(nextNodeId)) {
         errors.push(
@@ -218,15 +240,64 @@ export function validateLevelContent({
   for (const difficulty of Object.values(
     content.difficultyModels,
   )) {
-    if (
-      !Number.isFinite(difficulty.baseStatMultiplier)
-      || difficulty.baseStatMultiplier <= 0
-      || !Number.isFinite(difficulty.depthStatMultiplier)
-      || difficulty.depthStatMultiplier < 0
-    ) {
-      errors.push(
-        `Difficulty ${difficulty.id} has invalid stat multipliers`,
-      )
+    const multiplierCollections: readonly {
+      readonly label: string
+      readonly multipliers:
+        typeof difficulty.baseStatMultipliers
+      readonly minimumExclusive?: number
+      readonly minimumInclusive?: number
+    }[] = [
+      {
+        label: 'base stat multiplier',
+        multipliers: difficulty.baseStatMultipliers,
+        minimumExclusive: 0,
+      },
+      {
+        label: 'depth stat multiplier',
+        multipliers: difficulty.depthStatMultipliers,
+        minimumInclusive: 0,
+      },
+      {
+        label: 'elite stat bonus',
+        multipliers: difficulty.eliteStatBonuses,
+        minimumInclusive: 0,
+      },
+      {
+        label: 'boss stat multiplier',
+        multipliers: difficulty.bossStatMultipliers,
+        minimumExclusive: 0,
+      },
+      {
+        label: 'boss guard stat multiplier',
+        multipliers: difficulty.bossGuardStatMultipliers,
+        minimumExclusive: 0,
+      },
+    ] as const
+
+    for (const {
+      label,
+      minimumExclusive,
+      minimumInclusive,
+      multipliers,
+    } of multiplierCollections) {
+      for (const value of Object.values(multipliers)) {
+        if (
+          !Number.isFinite(value)
+          || (
+            minimumExclusive !== undefined
+            && value <= minimumExclusive
+          )
+          || (
+            minimumInclusive !== undefined
+            && value < minimumInclusive
+          )
+        ) {
+          errors.push(
+            `Difficulty ${difficulty.id} has invalid ${label}`,
+          )
+          break
+        }
+      }
     }
 
     for (const skillLevel of [

@@ -2,7 +2,7 @@ import type {
   LevelRulesConfig,
 } from '../../service/levels/levelTypes.ts'
 import type {
-  RoundSaveDataV1,
+  RoundSaveDataV2,
 } from '../../service/save/saveTypes.ts'
 import {
   calculateRecruitmentCost,
@@ -32,6 +32,7 @@ export type RoundStoreHydrationData = Pick<
   | 'levelRules'
   | 'money'
   | 'nextRecruitmentCost'
+  | 'nextChampionCandidate'
   | 'purchasedRecruitmentBatchCount'
   | 'recruitmentPhase'
   | 'roster'
@@ -52,7 +53,7 @@ type RoundSaveSourceData = Omit<
 
 export function createRoundSaveData(
   state: RoundSaveSourceData,
-): RoundSaveDataV1 {
+): RoundSaveDataV2 {
   return {
     roundSequence: state.roundSequence,
     money: state.money,
@@ -80,6 +81,7 @@ export function createRoundSaveData(
     completedStageIds: state.completedStageIds,
     isFinalStageUnlocked: state.isFinalStageUnlocked,
     isFinalMissionCompleted: state.isFinalMissionCompleted,
+    nextChampionCandidate: state.nextChampionCandidate,
   }
 }
 
@@ -90,7 +92,7 @@ export function createRoundStoreHydrationData({
   recruitmentConfig,
 }: {
   readonly champion: RoundStoreState['champion']
-  readonly currentRound: RoundSaveDataV1
+  readonly currentRound: RoundSaveDataV2
   readonly levelRules: LevelRulesConfig
   readonly recruitmentConfig: RecruitmentConfig
 }): RoundStoreHydrationData {

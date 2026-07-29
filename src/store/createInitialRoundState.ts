@@ -68,6 +68,7 @@ export function createInitialRoundState({
     battleStatus: 'preparing' as const,
     battleOutcome: null,
     battleSession: null,
+    nextChampionCandidate: null,
     fusionPhase: {
       status: 'closed' as const,
     },

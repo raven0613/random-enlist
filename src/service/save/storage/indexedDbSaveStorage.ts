@@ -1,5 +1,5 @@
 import type {
-  SaveDocumentV1,
+  SaveDocumentV2,
 } from '../saveTypes.ts'
 import type {
   SaveRevisionToken,
@@ -145,7 +145,7 @@ export class IndexedDbSaveStorage implements SaveStorage {
   }
 
   public async commit(
-    document: SaveDocumentV1,
+    document: SaveDocumentV2,
     expectedRevision: SaveRevisionToken | null,
   ): Promise<SaveStorageCommitResult> {
     const database = await this.#databasePromise
@@ -212,7 +212,7 @@ export class IndexedDbSaveStorage implements SaveStorage {
   }
 
   public async replaceInvalidActive(
-    document: SaveDocumentV1,
+    document: SaveDocumentV2,
     expectedRevision: SaveRevisionToken | null,
   ): Promise<SaveStorageCommitResult> {
     const database = await this.#databasePromise
@@ -275,7 +275,7 @@ export class IndexedDbSaveStorage implements SaveStorage {
   }
 
   public async resetAllRecords(
-    document: SaveDocumentV1,
+    document: SaveDocumentV2,
     expectedRevision: SaveRevisionToken | null,
   ): Promise<SaveStorageCommitResult> {
     const database = await this.#databasePromise

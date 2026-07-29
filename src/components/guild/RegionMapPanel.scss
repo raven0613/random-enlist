@@ -135,6 +135,19 @@
     font: 600 0.46rem/1.2 var(--font-mono);
   }
 
+  .special-location__candidate {
+    display: grid;
+    gap: 2px;
+    color: var(--color-accent-dark);
+    font-weight: 800;
+
+    span {
+      color: var(--color-ink-soft);
+      font-weight: 600;
+      line-height: 1.25;
+    }
+  }
+
   button {
     margin-top: 3px;
     padding: 4px 6px;

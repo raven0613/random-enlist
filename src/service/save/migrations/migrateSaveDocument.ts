@@ -2,7 +2,7 @@ import {
   CURRENT_SAVE_SCHEMA_VERSION,
 } from '../saveTypes.ts'
 import type {
-  MigratedSaveCandidateV1,
+  MigratedSaveCandidateV2,
   SaveMigrationResult,
 } from '../saveTypes.ts'
 
@@ -42,12 +42,16 @@ export function migrateSaveDocument(
     )
   }
 
-  const schemaVersion = input.schemaVersion
+  const hasSchemaVersion = Object.prototype.hasOwnProperty.call(
+    input,
+    'schemaVersion',
+  )
+  const schemaVersion = hasSchemaVersion
+    ? input.schemaVersion
+    : 0
 
-  if (
-    schemaVersion !== 0
-    && schemaVersion !== CURRENT_SAVE_SCHEMA_VERSION
-  ) {
+  if (schemaVersion !== 0 && schemaVersion !== 1
+    && schemaVersion !== CURRENT_SAVE_SCHEMA_VERSION) {
     return createMigrationFailure(
       'SAVE_SCHEMA_VERSION_UNSUPPORTED',
       schemaVersion,
@@ -55,13 +59,16 @@ export function migrateSaveDocument(
     )
   }
 
-  if (!isRecord(input.currentRound)) {
+  if (
+    Object.prototype.hasOwnProperty.call(input, 'currentRound')
+    && !isRecord(input.currentRound)
+  ) {
     return {
       ok: false,
       issues: [
         {
           severity: 'error',
-          code: 'SAVE_REQUIRED_FIELD_MISSING',
+          code: 'SAVE_FIELD_TYPE_INVALID',
           path: 'currentRound',
           actualValue: input.currentRound,
           expected: 'a current round object',
@@ -70,57 +77,52 @@ export function migrateSaveDocument(
     }
   }
 
-  if (schemaVersion === CURRENT_SAVE_SCHEMA_VERSION) {
-    return {
-      ok: true,
-      sourceSchemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
-      document: {
-        ...input,
-        schemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
-        currentRound: input.currentRound,
-      },
-      issues: [],
+  const currentRound: Record<string, unknown> = isRecord(
+    input.currentRound,
+  )
+    ? { ...input.currentRound }
+    : {}
+
+  if (schemaVersion === 0) {
+    const legacyMoney = currentRound.money
+
+    if (
+      !Object.prototype.hasOwnProperty.call(
+        currentRound,
+        'economyAudit',
+      )
+      && typeof legacyMoney === 'number'
+      && Number.isFinite(legacyMoney)
+      && legacyMoney >= 0
+    ) {
+      currentRound.economyAudit = {
+        initialMoney: legacyMoney,
+        duesIncome: 0,
+        stageRewardIncome: 0,
+        recruitmentSpending: 0,
+        legacyBaseline: true,
+      }
     }
   }
 
-  const legacyMoney = input.currentRound.money
-
   if (
-    typeof legacyMoney !== 'number'
-    || !Number.isFinite(legacyMoney)
-    || legacyMoney < 0
+    schemaVersion < 2
+    && !Object.prototype.hasOwnProperty.call(
+      currentRound,
+      'nextChampionCandidate',
+    )
   ) {
-    return {
-      ok: false,
-      issues: [
-        {
-          severity: 'error',
-          code: 'SAVE_MIGRATION_SOURCE_INVALID',
-          path: 'currentRound.money',
-          actualValue: legacyMoney,
-          expected: 'a finite non-negative legacy balance',
-        },
-      ],
-    }
+    currentRound.nextChampionCandidate = null
   }
 
   return {
     ok: true,
-    sourceSchemaVersion: 0,
+    sourceSchemaVersion: schemaVersion,
     document: {
       ...input,
       schemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
-      currentRound: {
-        ...input.currentRound,
-        economyAudit: {
-          initialMoney: legacyMoney,
-          duesIncome: 0,
-          stageRewardIncome: 0,
-          recruitmentSpending: 0,
-          legacyBaseline: true,
-        },
-      },
-    },
+      currentRound,
+    } as MigratedSaveCandidateV2,
     issues: [],
   }
 }

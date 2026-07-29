@@ -1,5 +1,6 @@
 import type {
   EncounterConfig,
+  EncounterEnemyStatMultipliers,
 } from '../../configs/combat/encounterTypes.ts'
 import type {
   MonsterConfig,
@@ -34,8 +35,11 @@ export interface LevelRulesConfig {
 export interface LevelDifficultyConfig {
   readonly id: LevelDifficulty
   readonly warningLabel: string
-  readonly baseStatMultiplier: number
-  readonly depthStatMultiplier: number
+  readonly baseStatMultipliers: EncounterEnemyStatMultipliers
+  readonly depthStatMultipliers: EncounterEnemyStatMultipliers
+  readonly eliteStatBonuses: EncounterEnemyStatMultipliers
+  readonly bossStatMultipliers: EncounterEnemyStatMultipliers
+  readonly bossGuardStatMultipliers: EncounterEnemyStatMultipliers
   readonly ordinarySkillLevel: number
   readonly eliteSkillLevel: number
   readonly bossSkillLevel: number
@@ -68,6 +72,7 @@ export type RouteNodeTemplate =
     }
   | RouteNodeTemplateBase & {
       readonly type: 'combat' | 'elite' | 'boss'
+      readonly threatDepth: number
     }
 
 export interface RouteTemplate {
