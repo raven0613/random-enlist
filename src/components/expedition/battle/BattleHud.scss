@@ -221,6 +221,18 @@
   font: 600 0.52rem/1.35 var(--font-mono);
 }
 
+.battle-log-panel__load-earlier {
+  display: block;
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 4px 5px;
+  border: 1px solid rgba(65, 58, 47, 0.48);
+  background: var(--color-paper-deep);
+  color: var(--color-ink);
+  cursor: pointer;
+  font: 750 0.5rem/1.2 var(--font-mono);
+}
+
 .battle-log-panel__entry {
   padding: 4px 5px;
   border-bottom: 1px dashed rgba(65, 58, 47, 0.24);

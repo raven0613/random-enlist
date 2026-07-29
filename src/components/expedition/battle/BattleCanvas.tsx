@@ -50,6 +50,8 @@ interface BattleCanvasProps {
   ) => void
 }
 
+const MILLISECONDS_PER_SECOND = 1_000
+
 export function BattleCanvas({
   setup,
   onBattleFinished,
@@ -74,6 +76,8 @@ export function BattleCanvas({
     let isDisposed = false
     let hasReportedOutcome = false
     let hudElapsedSeconds = 0
+    let previousSimulationTimestampMilliseconds =
+      performance.now()
     let tickerCallback: ((ticker: Ticker) => void) | null = null
     let portraitTextures: CharacterPortraitTextureMap | null = null
 
@@ -130,14 +134,31 @@ export function BattleCanvas({
       )
 
       tickerCallback = (ticker) => {
-        const elapsedSeconds = ticker.deltaMS / 1_000
-        const events = runner.advance(elapsedSeconds)
+        const currentSimulationTimestampMilliseconds =
+          performance.now()
+        const elapsedSeconds = Math.max(
+          0,
+          (
+            currentSimulationTimestampMilliseconds
+            - previousSimulationTimestampMilliseconds
+          ) / MILLISECONDS_PER_SECOND,
+        )
+        const animationElapsedSeconds =
+          ticker.deltaMS / MILLISECONDS_PER_SECOND
+        const isCatchUp =
+          elapsedSeconds
+          > BATTLE_CONFIG.maximumAdvanceSecondsPerTick
+
+        previousSimulationTimestampMilliseconds =
+          currentSimulationTimestampMilliseconds
+
+        const events = runner.advanceElapsedTime(elapsedSeconds)
         const renderFrame = runner.getRenderFrame()
 
         battleScene?.sync(
           renderFrame,
-          events,
-          elapsedSeconds,
+          isCatchUp ? [] : events,
+          animationElapsedSeconds,
           application.screen.width,
           application.screen.height,
         )

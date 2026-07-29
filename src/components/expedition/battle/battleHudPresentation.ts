@@ -95,16 +95,37 @@ export function createBattleHudSnapshot(
 export function appendBattleLogEntries(
   existingEntries: readonly BattleLogEntry[],
   newEntries: readonly BattleLogEntry[],
-  maximumEntries: number,
 ): readonly BattleLogEntry[] {
-  if (maximumEntries <= 0) {
-    return []
-  }
-
-  const combinedEntries = [
+  return [
     ...existingEntries,
     ...newEntries,
   ]
+}
 
-  return combinedEntries.slice(-maximumEntries)
+export function getVisibleBattleLogEntries(
+  entries: readonly BattleLogEntry[],
+  visibleEntryCount: number,
+): readonly BattleLogEntry[] {
+  const normalizedVisibleEntryCount = Math.max(
+    0,
+    Math.floor(visibleEntryCount),
+  )
+
+  if (normalizedVisibleEntryCount === 0) {
+    return []
+  }
+
+  return entries.slice(-normalizedVisibleEntryCount)
+}
+
+export function calculateNextBattleLogVisibleCount(
+  currentVisibleEntryCount: number,
+  totalEntryCount: number,
+  pageSize: number,
+): number {
+  return Math.min(
+    Math.max(0, Math.floor(totalEntryCount)),
+    Math.max(0, Math.floor(currentVisibleEntryCount))
+      + Math.max(0, Math.floor(pageSize)),
+  )
 }

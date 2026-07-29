@@ -136,6 +136,34 @@ export class BattleRunner {
     return events
   }
 
+  public advanceElapsedTime(
+    elapsedSeconds: number,
+  ): readonly BattleEvent[] {
+    if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < 0) {
+      throw new Error(
+        `BattleRunner received invalid elapsed seconds: ${elapsedSeconds}`,
+      )
+    }
+
+    const events: BattleEvent[] = []
+    let remainingSeconds = elapsedSeconds
+
+    while (
+      remainingSeconds > 0
+      && this.#currentState.phase !== 'finished'
+    ) {
+      const batchSeconds = Math.min(
+        remainingSeconds,
+        this.#battleConfig.maximumAdvanceSecondsPerTick,
+      )
+
+      events.push(...this.advance(batchSeconds))
+      remainingSeconds -= batchSeconds
+    }
+
+    return events
+  }
+
   public getSnapshot(): BattleState {
     return cloneBattleState(this.#currentState)
   }

@@ -5,7 +5,9 @@ import {
 } from '../../../src/configs/combat/combatHud.ts'
 import {
   appendBattleLogEntries,
+  calculateNextBattleLogVisibleCount,
   createBattleHudSnapshot,
+  getVisibleBattleLogEntries,
 } from '../../../src/components/expedition/battle/battleHudPresentation.ts'
 import {
   createBattleLogEntries,
@@ -104,7 +106,10 @@ test('provides valid combat HUD limits and update timing', () => {
     ),
   )
   assert.ok(
-    Number.isInteger(COMBAT_HUD_CONFIG.maximumLogEntries),
+    Number.isInteger(COMBAT_HUD_CONFIG.initialVisibleLogEntries),
+  )
+  assert.ok(
+    Number.isInteger(COMBAT_HUD_CONFIG.earlierLogEntriesPageSize),
   )
 })
 
@@ -198,7 +203,7 @@ test('formats actual healing and applied shields from their configured sources',
   )
 })
 
-test('ignores action-only events and retains only configured recent log entries', () => {
+test('ignores action-only events and retains the complete battle log', () => {
   const entries = createBattleLogEntries({
     combatants: createPresentationState().combatants,
     events: [{
@@ -211,7 +216,7 @@ test('ignores action-only events and retains only configured recent log entries'
   })
   const existingEntries = Array.from(
     {
-      length: COMBAT_HUD_CONFIG.maximumLogEntries,
+      length: COMBAT_HUD_CONFIG.initialVisibleLogEntries,
     },
     (_, index) => ({
       id: `existing:${index}`,
@@ -228,14 +233,70 @@ test('ignores action-only events and retains only configured recent log entries'
       isLethal: false,
       kind: 'healing',
     }],
-    COMBAT_HUD_CONFIG.maximumLogEntries,
   )
 
   assert.deepEqual(entries, [])
   assert.equal(
     appended.length,
-    COMBAT_HUD_CONFIG.maximumLogEntries,
+    COMBAT_HUD_CONFIG.initialVisibleLogEntries + 1,
   )
-  assert.equal(appended[0]?.id, 'existing:1')
+  assert.equal(appended[0]?.id, 'existing:0')
   assert.equal(appended.at(-1)?.id, 'latest')
+})
+
+test('shows recent battle logs first and reveals earlier entries by page', () => {
+  const entries = Array.from(
+    {
+      length:
+        COMBAT_HUD_CONFIG.initialVisibleLogEntries
+        + COMBAT_HUD_CONFIG.earlierLogEntriesPageSize
+        + 1,
+    },
+    (_, index) => ({
+      id: `entry:${index}`,
+      text: `戰報 ${index}`,
+      isLethal: false,
+      kind: 'damage' as const,
+    }),
+  )
+  const initialVisibleEntries = getVisibleBattleLogEntries(
+    entries,
+    COMBAT_HUD_CONFIG.initialVisibleLogEntries,
+  )
+  const expandedVisibleCount =
+    calculateNextBattleLogVisibleCount(
+      COMBAT_HUD_CONFIG.initialVisibleLogEntries,
+      entries.length,
+      COMBAT_HUD_CONFIG.earlierLogEntriesPageSize,
+    )
+  const expandedVisibleEntries = getVisibleBattleLogEntries(
+    entries,
+    expandedVisibleCount,
+  )
+
+  assert.equal(
+    initialVisibleEntries.length,
+    COMBAT_HUD_CONFIG.initialVisibleLogEntries,
+  )
+  assert.equal(
+    initialVisibleEntries[0]?.id,
+    `entry:${
+      entries.length
+      - COMBAT_HUD_CONFIG.initialVisibleLogEntries
+    }`,
+  )
+  assert.equal(
+    expandedVisibleEntries.length,
+    expandedVisibleCount,
+  )
+  assert.equal(
+    calculateNextBattleLogVisibleCount(
+      expandedVisibleCount,
+      entries.length,
+      COMBAT_HUD_CONFIG.earlierLogEntriesPageSize,
+    ),
+    entries.length,
+  )
+  assert.equal(expandedVisibleEntries.at(-1)?.id, entries.at(-1)?.id)
+  assert.deepEqual(getVisibleBattleLogEntries(entries, 0), [])
 })

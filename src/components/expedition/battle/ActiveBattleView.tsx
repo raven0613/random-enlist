@@ -3,9 +3,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  COMBAT_HUD_CONFIG,
-} from '../../../configs/combat/combatHud.ts'
 import type {
   BattleOutcome,
   BattleSetup,
@@ -86,7 +83,6 @@ export function ActiveBattleView({
         appendBattleLogEntries(
           existingEntries,
           newEntries,
-          COMBAT_HUD_CONFIG.maximumLogEntries,
         )
       )
     },
