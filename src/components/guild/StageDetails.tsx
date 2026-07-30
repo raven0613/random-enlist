@@ -28,10 +28,6 @@ export function StageDetails({
       <p>{stage.description}</p>
       <dl>
         <div>
-          <dt>主要課題</dt>
-          <dd>{stage.challengeTags.join('・')}</dd>
-        </div>
-        <div>
           <dt>區域 Boss</dt>
           <dd>{stage.bossDisplayName}</dd>
         </div>

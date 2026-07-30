@@ -36,13 +36,12 @@ export function StageMapCard({
         {stage.warningLabel}
       </span>
       <strong>{stage.displayName}</strong>
-      <small>Boss・{stage.bossDisplayName}</small>
       <em>
         {isLocked
           ? lockedLabel
           : isCompleted
             ? '已完成'
-            : stage.challengeTags.join('・')}
+            : stage.description}
       </em>
     </button>
   )

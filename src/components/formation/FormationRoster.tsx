@@ -58,6 +58,7 @@ export function FormationRoster({
                 <RosterMemberCard
                   character={character}
                   isInCurrentFormation={isAssigned}
+                  presentation="detailed"
                 />
                 <button
                   type="button"

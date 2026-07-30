@@ -113,6 +113,7 @@ export function RosterPanel() {
               <li key={character.id}>
                 <RosterMemberCard
                   character={character}
+                  presentation={isExpanded ? 'detailed' : 'compact'}
                   isInCurrentFormation={
                     assignedCharacterIds.has(character.id)
                   }

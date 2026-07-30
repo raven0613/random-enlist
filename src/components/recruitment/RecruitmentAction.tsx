@@ -36,16 +36,23 @@ export function RecruitmentAction() {
     (state) => state.recruitmentPhase,
   )
   const openRecruitment = useRoundStore((state) => state.openRecruitment)
+  const openRecruitmentOverlay = useRoundStore(
+    (state) => state.openRecruitmentOverlay,
+  )
   const isBatchPending = recruitmentPhase.status !== 'closed'
   const isMoneyInsufficient = money < nextRecruitmentCost
   const amountMissing = nextRecruitmentCost - money
-  const disabledReason = isBatchPending
-    ? '請先完成目前這批履歷。'
-    : isMoneyInsufficient
+  const disabledReason = !isBatchPending && isMoneyInsufficient
       ? `金錢不足，還需要 $${MONEY_FORMATTER.format(amountMissing)}。`
       : ''
 
   const handleOpenRecruitment = () => {
+    if (isBatchPending) {
+      openRecruitmentOverlay()
+      setInteractionMessage('')
+      return
+    }
+
     const result = openRecruitment()
 
     setInteractionMessage(
@@ -57,13 +64,15 @@ export function RecruitmentAction() {
     <div className="recruitment-action">
       <button
         type="button"
-        disabled={isBatchPending || isMoneyInsufficient}
+        disabled={!isBatchPending && isMoneyInsufficient}
         aria-describedby="recruitment-action-message"
         onClick={handleOpenRecruitment}
       >
-        <span>{isBatchPending ? '履歷審核中' : '招募新成員'}</span>
+        <span>
+          {isBatchPending ? '查看本批候選人' : '招募新成員'}
+        </span>
         <strong>
-          {isBatchPending ? '處理中' : `$${nextRecruitmentCost}`}
+          {isBatchPending ? '已付款' : `$${nextRecruitmentCost}`}
         </strong>
       </button>
       <p

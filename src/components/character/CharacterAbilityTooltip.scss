@@ -42,6 +42,13 @@
   animation: character-ability-tooltip-in 100ms ease;
 }
 
+.character-ability-tooltip__content--interactive {
+  width: min(360px, calc(100vw - 16px));
+  max-height: min(640px, calc(100dvh - 16px));
+  overflow: auto;
+  pointer-events: auto;
+}
+
 @keyframes character-ability-tooltip-in {
   from {
     opacity: 0;

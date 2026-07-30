@@ -29,7 +29,10 @@
 
 .recruitment-overlay__heading {
   display: grid;
-  grid-template-columns: minmax(220px, 0.8fr) minmax(280px, 1fr);
+  grid-template-columns:
+    minmax(220px, 0.8fr)
+    minmax(280px, 1fr)
+    auto;
   gap: 22px;
   align-items: end;
   padding: 16px 20px 14px;
@@ -43,6 +46,10 @@
   & > p {
     color: var(--color-ink-soft);
     font-size: 0.78rem;
+  }
+
+  & > button {
+    align-self: center;
   }
 }
 
@@ -71,5 +78,19 @@
 @media (max-width: 1000px) {
   .recruitment-overlay__candidates {
     grid-template-columns: 1fr;
+  }
+
+  .recruitment-overlay__heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    & > p {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    & > button {
+      grid-column: 2;
+      grid-row: 1;
+    }
   }
 }

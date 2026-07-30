@@ -26,6 +26,9 @@ import type {
 import {
   useRoundStore,
 } from '../../store/useRoundStore.ts'
+import {
+  useAbilityGrowthModal,
+} from '../character/abilityGrowthModalContext.ts'
 import type {
   RoundStoreState,
 } from '../../store/useRoundStore.ts'
@@ -87,6 +90,8 @@ function FormationDialog({
   onRenameFormationTemplate,
   onSaveCurrentFormationAsTemplate,
 }: FormationDialogProps) {
+  const { isAbilityGrowthModalActive } =
+    useAbilityGrowthModal()
   const dialogRef = useRef<HTMLElement>(null)
   const [draftFormation, setDraftFormation] =
     useState(currentFormation)
@@ -115,6 +120,10 @@ function FormationDialog({
     getFocusableElements(dialog ?? document.body)[0]?.focus()
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (isAbilityGrowthModalActive()) {
+        return
+      }
+
       if (event.key === 'Escape') {
         onCancel()
         return
@@ -155,7 +164,7 @@ function FormationDialog({
       globalThis.removeEventListener('keydown', handleKeyDown)
       previouslyFocusedElement?.focus()
     }
-  }, [onCancel])
+  }, [isAbilityGrowthModalActive, onCancel])
 
   const updateFormationFromResult = (
     result: ReturnType<typeof assignFormationMember>,

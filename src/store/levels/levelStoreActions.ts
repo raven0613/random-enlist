@@ -27,7 +27,6 @@ import {
 } from '../../service/levels/applyExpeditionAbilities.ts'
 import {
   completeExpeditionNode,
-  createStageExpedition,
   selectExpeditionNode,
 } from '../../service/levels/levelProgress.ts'
 import type {
@@ -40,6 +39,12 @@ import {
 import type {
   EconomyAudit,
 } from '../../service/economy/economyAudit.ts'
+import {
+  createExpeditionExitStoreActions,
+} from './expeditionExitStoreActions.ts'
+import {
+  createStageSelectionStoreActions,
+} from './stageSelectionStoreActions.ts'
 
 type LevelActionFailureReason =
   | 'stage_not_found'
@@ -49,6 +54,16 @@ type LevelActionFailureReason =
   | 'node_unavailable'
   | 'reward_unavailable'
   | 'formation_empty'
+  | 'confirmation_unavailable'
+
+export type ExpeditionExitConfirmation =
+  | {
+      readonly kind: 'abandon'
+    }
+  | {
+      readonly kind: 'switch'
+      readonly destinationStageId: string
+    }
 
 export type LevelActionResult =
   | {
@@ -65,6 +80,8 @@ export interface LevelStoreState {
   readonly roundMap: RoundLevelMap
   readonly selectedStageId: string | null
   readonly activeExpedition: StageExpedition | null
+  readonly pendingExpeditionExitConfirmation:
+    ExpeditionExitConfirmation | null
   readonly completedStageIds: readonly string[]
   readonly isFinalStageUnlocked: boolean
   readonly isFinalMissionCompleted: boolean
@@ -92,6 +109,8 @@ export interface LevelStoreActions {
   readonly chooseExpeditionAbility:
     (abilityId: string) => LevelActionResult
   readonly abandonActiveExpedition: () => void
+  readonly confirmExpeditionExit: () => LevelActionResult
+  readonly cancelExpeditionExit: () => void
 }
 
 interface CreateLevelStoreActionsOptions {
@@ -131,69 +150,14 @@ export function createLevelStoreActions({
   set,
 }: CreateLevelStoreActionsOptions): LevelStoreActions {
   return {
-    selectStage: (stageId) => {
-      const state = get()
-      const stage = getStage(state, stageId)
-
-      if (!stage) {
-        return {
-          ok: false,
-          reason: 'stage_not_found',
-        }
-      }
-
-      set({
-        selectedStageId: stage.id,
-      })
-
-      return {
-        ok: true,
-      }
-    },
-    startSelectedStage: () => {
-      const state = get()
-
-      if (state.battleStatus !== 'preparing') {
-        return {
-          ok: false,
-          reason: 'battle_unavailable',
-        }
-      }
-
-      if (!state.selectedStageId) {
-        return {
-          ok: false,
-          reason: 'stage_not_found',
-        }
-      }
-
-      const stage = getStage(state, state.selectedStageId)
-
-      if (!stage) {
-        return {
-          ok: false,
-          reason: 'stage_not_found',
-        }
-      }
-
-      if (
-        stage.id === state.roundMap.finalStage.id
-        && !state.isFinalStageUnlocked
-      ) {
-        return {
-          ok: false,
-          reason: 'stage_locked',
-        }
-      }
-
-      set({
-        activeExpedition: createStageExpedition(stage),
-      })
-
-      return {
-        ok: true,
-      }
-    },
+    ...createExpeditionExitStoreActions({
+      get,
+      set: (state) => set(state),
+    }),
+    ...createStageSelectionStoreActions({
+      get,
+      set: (state) => set(state),
+    }),
     selectActiveExpeditionNode: (nodeId) => {
       const state = get()
       const stage = getActiveStage(state)
@@ -482,15 +446,6 @@ export function createLevelStoreActions({
       return {
         ok: true,
       }
-    },
-    abandonActiveExpedition: () => {
-      if (get().battleStatus !== 'preparing') {
-        return
-      }
-
-      set({
-        activeExpedition: null,
-      })
     },
   }
 }

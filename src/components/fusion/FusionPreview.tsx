@@ -6,8 +6,11 @@ import type {
   RosterFusionPreviewResult,
 } from '../../service/fusion/fusionTypes.ts'
 import {
-  getCharacterAbilityDetails,
-} from '../character/getCharacterAbilityDetails.ts'
+  AbilityGrowthButton,
+} from '../character/AbilityGrowthButton.tsx'
+import {
+  getFusionSkillPresentation,
+} from './fusionSkillPresentation.ts'
 
 interface FusionPreviewProps {
   readonly previewResult: RosterFusionPreviewResult
@@ -27,23 +30,21 @@ function formatProgress(
     : `${levelText} · ${progress.experience}/${experienceRequiredForNextLevel} EXP`
 }
 
-function getTargetSkillName(
+function getTargetSkillPresentation(
   preview: RosterFusionPreviewData,
-): string {
-  const abilityKind = preview.targetSkillType === 'active'
-    ? 'active_skill'
-    : 'passive_ability'
-  const ability = getCharacterAbilityDetails(
-    preview.mainCharacter,
-  ).find(({ kind }) => kind === abilityKind)
+) {
+  const isActive = preview.targetSkillType === 'active'
 
-  if (!ability) {
-    throw new Error(
-      `Cannot render fusion preview: ${abilityKind} detail was not found`,
-    )
-  }
-
-  return ability.displayName
+  return getFusionSkillPresentation({
+    abilityId: isActive
+      ? preview.mainCharacter.activeSkillId
+      : preview.mainCharacter.passiveAbilityId,
+    activeBranch: isActive
+      ? preview.mainCharacter.activeSkillProgress.branch
+      : null,
+    progress: preview.projectedSkillProgress,
+    type: preview.targetSkillType,
+  })
 }
 
 export function FusionPreview({
@@ -70,6 +71,7 @@ export function FusionPreview({
   }
 
   const { preview } = previewResult
+  const targetSkill = getTargetSkillPresentation(preview)
   const chanceFormatter = new Intl.NumberFormat('zh-TW', {
     style: 'percent',
     maximumFractionDigits: 2,
@@ -127,7 +129,7 @@ export function FusionPreview({
         <strong>
           {preview.targetSkillType === 'active' ? '主動' : '被動'}
           {' · '}
-          {getTargetSkillName(preview)}
+          {targetSkill.displayName}
         </strong>
         <span>
           {formatProgress(
@@ -147,6 +149,22 @@ export function FusionPreview({
             preview.projectedExperienceRequiredForNextLevel,
           )}
         </span>
+        <p>{targetSkill.description}</p>
+        {targetSkill.nextLevelDescription ? (
+          <small>
+            下一級改變：{targetSkill.nextLevelDescription}
+          </small>
+        ) : null}
+        <AbilityGrowthButton
+          abilityId={targetSkill.abilityId}
+          currentBranch={targetSkill.currentBranch}
+          displayName={targetSkill.displayName}
+          kind={
+            targetSkill.type === 'active'
+              ? 'active_skill'
+              : 'passive_ability'
+          }
+        />
       </div>
 
       <ul className="fusion-preview__materials">

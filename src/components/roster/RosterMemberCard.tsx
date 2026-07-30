@@ -1,6 +1,3 @@
-import {
-  PROFESSIONS,
-} from '../../configs/character/professions.ts'
 import type {
   RosterCharacter,
 } from '../../service/character/characterTypes.ts'
@@ -19,17 +16,18 @@ import {
 import {
   CharacterStatList,
 } from '../character/CharacterStatList.tsx'
-import {
-  getCharacterAbilityDetails,
-} from '../character/getCharacterAbilityDetails.ts'
 import type {
   CharacterAbilityDetail,
 } from '../character/getCharacterAbilityDetails.ts'
+import {
+  getRosterMemberCardPresentation,
+} from './rosterMemberCardPresentation.ts'
 import './RosterMemberCard.scss'
 
 interface RosterMemberCardProps {
   readonly character: RosterCharacter
   readonly isInCurrentFormation?: boolean
+  readonly presentation?: 'compact' | 'detailed'
   readonly onSelectActiveSkillBranch?: (
     characterId: string,
   ) => void
@@ -51,23 +49,21 @@ function getCompactAbilityLabel(
 export function RosterMemberCard({
   character,
   isInCurrentFormation = false,
+  presentation = 'compact',
   onSelectActiveSkillBranch,
 }: RosterMemberCardProps) {
-  const profession = PROFESSIONS.find(
-    ({ id }) => id === character.professionId,
-  )
-  const abilityDetails = getCharacterAbilityDetails(character)
-
-  if (!profession) {
-    throw new Error(
-      `Cannot render roster member: profession config "${character.professionId}" was not found`,
-    )
-  }
+  const cardPresentation =
+    getRosterMemberCardPresentation(character)
 
   return (
     <article
-      className="roster-member-card"
-      aria-label={`${profession.displayName} ${character.name}`}
+      className={[
+        'roster-member-card',
+        `roster-member-card--${presentation}`,
+      ].join(' ')}
+      aria-label={
+        `${cardPresentation.profession.displayName} ${character.name}`
+      }
     >
       <CharacterPortraitFrame
         character={character}
@@ -77,7 +73,7 @@ export function RosterMemberCard({
 
       <div className="roster-member-card__identity">
         <div className="roster-member-card__classification">
-          <span>{profession.displayName}</span>
+          <span>{cardPresentation.profession.displayName}</span>
           {isInCurrentFormation ? (
             <span className="roster-member-card__formation-badge">
               編隊中
@@ -88,33 +84,33 @@ export function RosterMemberCard({
         <p>{CHARACTER_STATUS_LABELS[character.status]}</p>
         {requiresActiveSkillBranch(character.activeSkillProgress)
           && onSelectActiveSkillBranch ? (
-            <button
-              className="roster-member-card__branch-action"
-              type="button"
-              onClick={() =>
-                onSelectActiveSkillBranch(character.id)}
-            >
-              選分支
-            </button>
-          ) : null}
+          <button
+            className="roster-member-card__branch-action"
+            type="button"
+            onClick={() =>
+              onSelectActiveSkillBranch(character.id)}
+          >
+            選分支
+          </button>
+        ) : null}
       </div>
 
       <CharacterStatList
-        stats={character.stats}
+        items={cardPresentation.stats}
         className="roster-member-card__stats"
       />
 
       <div className="roster-member-card__details">
         <dl>
           <dt>會費</dt>
-          <dd>+${profession.baseDuesPerSecond}/秒</dd>
+          <dd>+${cardPresentation.duesPerSecond}/秒</dd>
         </dl>
 
         <ul
           className="roster-member-card__abilities"
           aria-label={`${character.name}的能力`}
         >
-          {abilityDetails.map((ability) => (
+          {cardPresentation.abilities.map((ability) => (
             <li key={ability.kind}>
               <CharacterAbilityTooltip
                 ability={ability}

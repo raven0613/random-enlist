@@ -47,6 +47,7 @@ type CharacterAbilitySource = Pick<
 >
 
 interface CharacterAbilityDetailBase {
+  readonly abilityId: string
   readonly label: string
   readonly iconId: string
   readonly displayName: string
@@ -56,11 +57,19 @@ interface CharacterAbilityDetailBase {
 export type CharacterAbilityDetail =
   | CharacterAbilityDetailBase & {
       readonly kind: 'basic_attack'
+      readonly branch: null
       readonly level: null
       readonly progressText: null
     }
   | CharacterAbilityDetailBase & {
-      readonly kind: 'active_skill' | 'passive_ability'
+      readonly kind: 'active_skill'
+      readonly branch: ActiveSkillProgress['branch']
+      readonly level: number
+      readonly progressText: string
+    }
+  | CharacterAbilityDetailBase & {
+      readonly kind: 'passive_ability'
+      readonly branch: null
       readonly level: number
       readonly progressText: string
     }
@@ -156,19 +165,23 @@ export function getCharacterAbilityDetails({
   return [
     {
       kind: 'basic_attack',
+      abilityId: basicAttack.id,
       label: '普通攻擊',
       iconId: basicAttack.iconId,
       displayName: basicAttack.displayName,
       description: formatBasicAttack(basicAttack),
+      branch: null,
       level: null,
       progressText: null,
     },
     {
       kind: 'active_skill',
-      label: `主動技能 · ${activeSkill.cooldownSeconds} 秒`,
+      abilityId: activeSkill.id,
+      label: '主動技能',
       iconId: activeSkill.iconId,
       displayName: activeSkill.displayName,
       description: formatActiveSkill(activeSkill),
+      branch: activeSkillProgress.branch,
       level: activeSkillProgress.level,
       progressText: formatActiveSkillProgress(
         activeSkillProgress,
@@ -176,12 +189,14 @@ export function getCharacterAbilityDetails({
     },
     {
       kind: 'passive_ability',
+      abilityId: passiveAbility.id,
       label: '被動能力',
       iconId: passiveAbility.iconId,
       displayName: passiveAbility.displayName,
       description: formatPassiveAbility(
         resolvedPassiveAbility,
       ),
+      branch: null,
       level: passiveAbilityProgress.level,
       progressText: formatSkillProgress(
         passiveAbilityProgress,

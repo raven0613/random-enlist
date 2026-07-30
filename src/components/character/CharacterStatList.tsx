@@ -4,17 +4,30 @@ import type {
 import {
   getCharacterStatPresentation,
 } from './characterStatPresentation.ts'
+import type {
+  CharacterStatPresentation,
+} from './characterStatPresentation.ts'
 import './CharacterStatList.scss'
 
-interface CharacterStatListProps {
-  readonly stats: CharacterStats
+type CharacterStatListProps = {
   readonly className?: string
-}
+} & (
+  | {
+      readonly items: readonly CharacterStatPresentation[]
+      readonly stats?: never
+    }
+  | {
+      readonly items?: never
+      readonly stats: CharacterStats
+    }
+)
 
-export function CharacterStatList({
-  stats,
-  className = '',
-}: CharacterStatListProps) {
+export function CharacterStatList(
+  props: CharacterStatListProps,
+) {
+  const className = props.className ?? ''
+  const items = props.items
+    ?? getCharacterStatPresentation(props.stats)
   const combinedClassName = [
     'character-stat-list',
     className,
@@ -22,7 +35,7 @@ export function CharacterStatList({
 
   return (
     <dl className={combinedClassName}>
-      {getCharacterStatPresentation(stats).map((stat) => (
+      {items.map((stat) => (
         <div key={stat.id}>
           <dt>{stat.label}</dt>
           <dd>{stat.value}</dd>

@@ -224,11 +224,8 @@ export function BattleViewport() {
             )}
             <div className="battle-viewport__start-panel">
               <span>{currentNode.type === 'boss' ? 'Boss' : '遭遇'}</span>
-              <strong>{currentNode.encounter.displayName}</strong>
-              <small>
-                敵方 {currentNode.encounter.enemies.length} 名・
-                {currentNode.encounter.challengeTags.join('・')}
-              </small>
+              <strong>{currentNode.displayName}</strong>
+              <small>{stage.description}</small>
               <button
                 type="button"
                 disabled={assignedMemberCount === 0}

@@ -91,7 +91,7 @@ export const LEVEL_ROUTE_TEMPLATES = [
         id: 'inner-event',
         type: 'event',
         displayName: '殘留痕跡',
-        description: '從戰場痕跡辨認 Boss 的主要課題。',
+        description: '沿途痕跡逐漸顯露 Boss 的行動方式。',
         nextNodeIds: ['elite'],
       },
       {
@@ -99,7 +99,7 @@ export const LEVEL_ROUTE_TEMPLATES = [
         type: 'elite',
         threatDepth: 5,
         displayName: '菁英守門者',
-        description: '互補壓力加入原本課題。',
+        description: '另一類敵人加入，與原有守軍互相掩護。',
         nextNodeIds: ['boss'],
       },
       {
@@ -169,7 +169,7 @@ export const LEVEL_ROUTE_TEMPLATES = [
         type: 'combat',
         threatDepth: 6,
         displayName: '深處守軍',
-        description: '主要課題進入完整形態。',
+        description: '敵方的速度、體型與攻擊距離開始互相配合。',
         nextNodeIds: ['last-line'],
       },
       {
@@ -213,8 +213,8 @@ export const LEVEL_ROUTE_TEMPLATES = [
       { id: 'armory', type: 'treasure', displayName: '封存軍械庫', description: '選擇較安全的整備路線。', nextNodeIds: ['spire'] },
       { id: 'chapel', type: 'elite', threatDepth: 7, displayName: '灰燼禮拜堂', description: '擊破祭司取得額外強化。', nextNodeIds: ['spire'] },
       { id: 'spire', type: 'combat', threatDepth: 8, displayName: '燃燒尖塔', description: '範圍爆發與前排阻擋同時出現。', nextNodeIds: ['war-room'] },
-      { id: 'war-room', type: 'combat', threatDepth: 9, displayName: '魔軍議事廳', description: '最終課題在王座前完整成形。', nextNodeIds: ['throne-guard'] },
-      { id: 'throne-guard', type: 'elite', threatDepth: 10, displayName: '王座親衛', description: '最終 Boss 前的完整課題預演。', nextNodeIds: ['boss'] },
+      { id: 'war-room', type: 'combat', threatDepth: 9, displayName: '魔軍議事廳', description: '不同體型與攻擊距離的敵軍在王座前會合。', nextNodeIds: ['throne-guard'] },
+      { id: 'throne-guard', type: 'elite', threatDepth: 10, displayName: '王座親衛', description: '親衛以厚實前排掩護後方施法者。', nextNodeIds: ['boss'] },
       { id: 'boss', type: 'boss', threatDepth: 11, displayName: '灰燼王座', description: '討伐本輪最終 Boss。', nextNodeIds: [] },
     ],
   },

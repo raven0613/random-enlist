@@ -180,6 +180,84 @@ test('starts the selected stage and builds battle from its fixed node encounter'
   )
 })
 
+test('keeps the current expedition until a switch or abandon confirmation is accepted', () => {
+  const store = createTestRoundStore(() => 0.25)
+  const currentStage = store.getState().roundMap.sideStages[0]
+  const destinationStage = store.getState().roundMap.sideStages[1]
+  assert.ok(currentStage)
+  assert.ok(destinationStage)
+
+  store.getState().selectStage(currentStage.id)
+  assert.deepEqual(store.getState().startSelectedStage(), {
+    ok: true,
+  })
+  const currentExpedition = store.getState().activeExpedition
+  assert.ok(currentExpedition)
+
+  store.getState().selectStage(destinationStage.id)
+  assert.deepEqual(store.getState().startSelectedStage(), {
+    ok: true,
+  })
+  assert.equal(store.getState().activeExpedition, currentExpedition)
+  assert.deepEqual(
+    store.getState().pendingExpeditionExitConfirmation,
+    {
+      kind: 'switch',
+      destinationStageId: destinationStage.id,
+    },
+  )
+
+  store.getState().cancelExpeditionExit()
+  assert.equal(store.getState().activeExpedition, currentExpedition)
+  assert.equal(
+    store.getState().pendingExpeditionExitConfirmation,
+    null,
+  )
+
+  store.getState().abandonActiveExpedition()
+  assert.equal(store.getState().activeExpedition, currentExpedition)
+  assert.deepEqual(
+    store.getState().pendingExpeditionExitConfirmation,
+    {
+      kind: 'abandon',
+    },
+  )
+
+  assert.deepEqual(store.getState().confirmExpeditionExit(), {
+    ok: true,
+  })
+  assert.equal(store.getState().activeExpedition, null)
+  assert.equal(
+    store.getState().pendingExpeditionExitConfirmation,
+    null,
+  )
+})
+
+test('starts the selected destination atomically after confirming an expedition switch', () => {
+  const store = createTestRoundStore(() => 0.25)
+  const currentStage = store.getState().roundMap.sideStages[0]
+  const destinationStage = store.getState().roundMap.sideStages[1]
+  assert.ok(currentStage)
+  assert.ok(destinationStage)
+
+  store.getState().selectStage(currentStage.id)
+  store.getState().startSelectedStage()
+  store.getState().selectStage(destinationStage.id)
+  store.getState().startSelectedStage()
+
+  assert.deepEqual(store.getState().confirmExpeditionExit(), {
+    ok: true,
+  })
+  assert.equal(
+    store.getState().activeExpedition?.stageId,
+    destinationStage.id,
+  )
+  assert.equal(
+    store.getState().pendingExpeditionExitConfirmation,
+    null,
+  )
+})
+
 test('offers only the generated three choices after a non-boss victory', () => {
   const store = createTestRoundStore(() => 0.25)
   prepareFormation(store)

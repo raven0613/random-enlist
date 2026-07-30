@@ -32,6 +32,21 @@ import {
 import {
   NewSkillChoice,
 } from './NewSkillChoice.tsx'
+import {
+  getCharacterAbilityGrowth,
+} from '../character/getCharacterAbilityGrowth.ts'
+import {
+  useAbilityGrowthModal,
+} from '../character/abilityGrowthModalContext.ts'
+import {
+  getFusionSkillPresentation,
+} from './fusionSkillPresentation.ts'
+import {
+  SkillUpgradeResult,
+} from './SkillUpgradeResult.tsx'
+import type {
+  SkillUpgradeResultData,
+} from './SkillUpgradeResult.tsx'
 import './FusionOverlay.scss'
 
 function getFailureMessage(
@@ -88,8 +103,18 @@ function getFailureMessage(
 }
 
 export function FusionOverlay() {
+  const { isAbilityGrowthModalActive } =
+    useAbilityGrowthModal()
   const dialogRef = useRef<HTMLElement>(null)
+  const upgradeContextRef = useRef<{
+    readonly characterId: string
+    readonly characterName: string
+    readonly fromLevel: number
+    readonly type: 'active' | 'passive'
+  } | null>(null)
   const [interactionMessage, setInteractionMessage] = useState('')
+  const [skillUpgradeResult, setSkillUpgradeResult] =
+    useState<SkillUpgradeResultData | null>(null)
   const fusionPhase = useRoundStore((state) => state.fusionPhase)
   const roster = useRoundStore((state) => state.roster)
   const battleStatus = useRoundStore((state) => state.battleStatus)
@@ -133,6 +158,7 @@ export function FusionOverlay() {
 
   useEffect(() => {
     if (fusionPhase.status === 'closed') {
+      upgradeContextRef.current = null
       return
     }
 
@@ -145,8 +171,10 @@ export function FusionOverlay() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         event.key === 'Escape'
+        && !isAbilityGrowthModalActive()
         && fusionPhase.status === 'configuring'
       ) {
+        upgradeContextRef.current = null
         setInteractionMessage('')
         closeFusion()
       }
@@ -158,11 +186,11 @@ export function FusionOverlay() {
       globalThis.removeEventListener('keydown', handleKeyDown)
       previouslyFocusedElement?.focus()
     }
-  }, [closeFusion, fusionPhase.status])
-
-  if (fusionPhase.status === 'closed') {
-    return null
-  }
+  }, [
+    closeFusion,
+    fusionPhase.status,
+    isAbilityGrowthModalActive,
+  ])
 
   const unavailableCharacterIds =
     getUnavailableFusionCharacterIds({
@@ -177,15 +205,109 @@ export function FusionOverlay() {
       ? recruitmentPhase.batch.candidates
       : []
 
+  const finalizeSkillUpgradeResult = () => {
+    const context = upgradeContextRef.current
+    const state = useRoundStore.getState()
+
+    if (!context || state.fusionPhase.status !== 'closed') {
+      return
+    }
+
+    const character = state.roster.find(
+      ({ id }) => id === context.characterId,
+    )
+
+    if (!character) {
+      upgradeContextRef.current = null
+      return
+    }
+
+    const isActive = context.type === 'active'
+    const progress = isActive
+      ? character.activeSkillProgress
+      : character.passiveAbilityProgress
+    const abilityId = isActive
+      ? character.activeSkillId
+      : character.passiveAbilityId
+    const presentation = getFusionSkillPresentation({
+      abilityId,
+      activeBranch: isActive
+        ? character.activeSkillProgress.branch
+        : null,
+      progress,
+      type: context.type,
+    })
+    const growth = isActive
+      ? getCharacterAbilityGrowth({
+          kind: 'active_skill',
+          skillId: abilityId,
+        })
+      : getCharacterAbilityGrowth({
+          kind: 'passive_ability',
+          skillId: abilityId,
+        })
+    const levelEffects = growth.kind === 'passive_ability'
+      ? growth.levels
+      : [
+          ...growth.commonLevels,
+          ...growth.branches
+            .filter(
+              ({ branch }) =>
+                branch === character.activeSkillProgress.branch,
+            )
+            .flatMap(({ levels }) => levels),
+        ]
+
+    setSkillUpgradeResult({
+      abilityId,
+      characterName: context.characterName,
+      currentBranch: isActive
+        ? character.activeSkillProgress.branch
+        : null,
+      description: presentation.description,
+      displayName: presentation.displayName,
+      fromLevel: context.fromLevel,
+      gainedLevelEffects: levelEffects.filter(
+        ({ level }) =>
+          level > context.fromLevel
+          && level <= progress.level,
+      ).map(({ level, changeDescription }) => ({
+        level,
+        description: changeDescription,
+      })),
+      kind: isActive ? 'active_skill' : 'passive_ability',
+      toLevel: progress.level,
+    })
+    upgradeContextRef.current = null
+  }
+
   const handleConfirm = () => {
+    if (
+      previewResult?.ok
+      && previewResult.preview.levelsGained > 0
+    ) {
+      upgradeContextRef.current = {
+        characterId: previewResult.preview.mainCharacter.id,
+        characterName:
+          previewResult.preview.mainCharacter.name,
+        fromLevel:
+          previewResult.preview.currentSkillProgress.level,
+        type: previewResult.preview.targetSkillType,
+      }
+    } else {
+      upgradeContextRef.current = null
+    }
+
     const result = confirmFusion()
 
     if (!result.ok) {
+      upgradeContextRef.current = null
       setInteractionMessage(getFailureMessage(result.reason))
       return
     }
 
     setInteractionMessage('')
+    finalizeSkillUpgradeResult()
   }
 
   const handleNewSkillChoice = (
@@ -199,6 +321,7 @@ export function FusionOverlay() {
     }
 
     setInteractionMessage('')
+    finalizeSkillUpgradeResult()
   }
 
   const handleActiveSkillBranchChoice = (
@@ -212,6 +335,7 @@ export function FusionOverlay() {
     }
 
     setInteractionMessage('')
+    finalizeSkillUpgradeResult()
   }
 
   const branchChoiceCharacter =
@@ -223,6 +347,15 @@ export function FusionOverlay() {
             ({ id }) => id === fusionPhase.characterId,
           ) ?? null
       : null
+
+  if (fusionPhase.status === 'closed') {
+    return skillUpgradeResult ? (
+      <SkillUpgradeResult
+        result={skillUpgradeResult}
+        onClose={() => setSkillUpgradeResult(null)}
+      />
+    ) : null
+  }
 
   return (
     <div className="fusion-overlay">
@@ -257,6 +390,7 @@ export function FusionOverlay() {
             <button
               type="button"
               onClick={() => {
+                upgradeContextRef.current = null
                 setInteractionMessage('')
                 closeFusion()
               }}

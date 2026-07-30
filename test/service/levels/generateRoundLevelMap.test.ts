@@ -41,6 +41,35 @@ test('accepts the configured level content', () => {
   )
 })
 
+test('keeps player-facing stage descriptions observational and challenge tags internal', () => {
+  const stageDescriptions = [
+    ...LEVEL_CONTENT.stageBlueprints.map(
+      ({ description }) => description,
+    ),
+    LEVEL_CONTENT.finalMission.stageDescription,
+  ]
+  const descriptions = [
+    ...stageDescriptions,
+    ...LEVEL_CONTENT.routeTemplates.flatMap(
+      ({ nodes }) => nodes.map(({ description }) => description),
+    ),
+  ]
+
+  assert.ok(descriptions.every(
+    (description) =>
+      !/考驗|課題|建議|需要/.test(description),
+  ))
+  assert.ok(stageDescriptions.every(
+    (description) =>
+      !/前排|後排|戰線|位置壓力|安全空間|共同推進|高機動/.test(
+        description,
+      ),
+  ))
+  assert.ok(LEVEL_CONTENT.stageBlueprints.every(
+    ({ challengeTags }) => challengeTags.length > 0,
+  ))
+})
+
 test('rejects invalid threat depth and per-stat role multipliers', () => {
   const finalRoute =
     LEVEL_CONTENT.routeTemplates.find(

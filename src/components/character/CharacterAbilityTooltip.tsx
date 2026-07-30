@@ -24,6 +24,12 @@ import {
 import {
   getAbilityTooltipPosition,
 } from './abilityTooltipPosition.ts'
+import {
+  AbilityGrowthButton,
+} from './AbilityGrowthButton.tsx'
+import {
+  useAbilityGrowthModal,
+} from './abilityGrowthModalContext.ts'
 import type {
   AbilityTooltipPosition,
 } from './abilityTooltipPosition.ts'
@@ -42,6 +48,8 @@ export function CharacterAbilityTooltip({
   className = '',
   triggerClassName = '',
 }: CharacterAbilityTooltipProps) {
+  const { isAbilityGrowthModalActive } =
+    useAbilityGrowthModal()
   const tooltipId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -64,9 +72,16 @@ export function CharacterAbilityTooltip({
     }
 
     const handlePointerDown = (event: PointerEvent) => {
+      if (isAbilityGrowthModalActive()) {
+        return
+      }
+
       if (
         event.target instanceof Node
-        && containerRef.current?.contains(event.target)
+        && (
+          containerRef.current?.contains(event.target)
+          || tooltipRef.current?.contains(event.target)
+        )
       ) {
         return
       }
@@ -76,7 +91,10 @@ export function CharacterAbilityTooltip({
       })
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (
+        event.key === 'Escape'
+        && !isAbilityGrowthModalActive()
+      ) {
         dispatch({
           type: 'dismiss',
         })
@@ -93,7 +111,7 @@ export function CharacterAbilityTooltip({
       )
       globalThis.removeEventListener('keydown', handleKeyDown)
     }
-  }, [state.isPinned])
+  }, [isAbilityGrowthModalActive, state.isPinned])
 
   useLayoutEffect(() => {
     if (!isVisible) {
@@ -164,7 +182,7 @@ export function CharacterAbilityTooltip({
         true,
       )
     }
-  }, [isVisible])
+  }, [isVisible, state.isPinned])
 
   const tooltipStyle: CSSProperties | undefined = tooltipPosition
     ? {
@@ -180,6 +198,9 @@ export function CharacterAbilityTooltip({
             tooltipPosition
               ? 'character-ability-tooltip__content--positioned'
               : '',
+            state.isPinned
+              ? 'character-ability-tooltip__content--interactive'
+              : '',
           ].filter(Boolean).join(' ')}
           data-placement={tooltipPosition?.placement}
           id={tooltipId}
@@ -189,12 +210,13 @@ export function CharacterAbilityTooltip({
         >
           <span>
             {ability.label}
-            {ability.progressText
-              ? ` · ${ability.progressText}`
-              : ''}
+            {ability.level === null
+              ? ''
+              : ` · Lv.${ability.level}`}
           </span>
           <strong>{ability.displayName}</strong>
           <p>{ability.description}</p>
+          <AbilityGrowthButton ability={ability} />
         </div>,
         document.body,
       )
@@ -218,11 +240,15 @@ export function CharacterAbilityTooltip({
         aria-expanded={isVisible}
         aria-label={[
           `${ability.label}：${ability.displayName}`,
-          ability.progressText,
+          ability.level === null ? null : `Lv.${ability.level}`,
         ].filter(Boolean).join('，')}
-        onBlur={() => dispatch({
-          type: 'blur',
-        })}
+        onBlur={() => {
+          if (!isAbilityGrowthModalActive()) {
+            dispatch({
+              type: 'blur',
+            })
+          }
+        }}
         onClick={() => dispatch({
           type: 'toggle_pin',
         })}

@@ -204,7 +204,7 @@ export function RegionMapPanel() {
             <strong>
               本輪 {roundMap.sideStages.length} 個關卡已生成
             </strong>
-            <p>選擇任一地點查看 Boss、課題與完整遠征。</p>
+            <p>選擇任一地點查看異象、Boss 與遠征獎勵。</p>
             {actionError ? <p role="alert">{actionError}</p> : null}
           </aside>
         )}

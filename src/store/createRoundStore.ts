@@ -48,21 +48,10 @@ import {
 } from '../service/economy/calculateDuesIncome.ts'
 import {
   addDuesIncome,
-  addRecruitmentSpending,
 } from '../service/economy/economyAudit.ts'
 import type {
   EconomyAudit,
 } from '../service/economy/economyAudit.ts'
-import {
-  calculateRecruitmentCost,
-} from '../service/recruitment/calculateRecruitmentCost.ts'
-import {
-  generateRecruitmentBatch,
-} from '../service/recruitment/generateRecruitmentBatch.ts'
-import {
-  resolveReplacement,
-  resolveRecruitment,
-} from '../service/recruitment/resolveRecruitment.ts'
 import {
   renameFormation,
   saveFormationTemplate as createSavedFormationTemplates,
@@ -116,7 +105,7 @@ import {
   createInitialRoundState,
 } from './createInitialRoundState.ts'
 import {
-  createReturnToCandidateSelectionAction,
+  createRecruitmentStoreActions,
   type RecruitmentStoreActions,
 } from './recruitment/recruitmentStoreActions.ts'
 
@@ -149,6 +138,7 @@ export interface RoundStoreState
   readonly purchasedRecruitmentBatchCount: number
   readonly nextRecruitmentCost: number
   readonly recruitmentPhase: RecruitmentPhase
+  readonly isRecruitmentOverlayOpen: boolean
   readonly currentFormation: FormationData
   readonly formationTemplates: readonly FormationData[]
   readonly isFormationOverlayOpen: boolean
@@ -229,6 +219,14 @@ export function createRoundStore({
       get,
       set: (state) => set(state),
     }),
+    ...createRecruitmentStoreActions({
+      characterGenerationConfig,
+      characterIdFactory,
+      get,
+      randomSource,
+      recruitmentConfig,
+      set: (state) => set(state),
+    }),
     advanceRoundTime: (elapsedSeconds) => {
       const state = get()
       const moneyEarned = calculateDuesIncome(
@@ -253,137 +251,6 @@ export function createRoundStore({
         ),
       })
     },
-    openRecruitment: () => {
-      const state = get()
-
-      if (state.recruitmentPhase.status !== 'closed') {
-        return {
-          ok: false,
-          reason: 'batch_pending',
-        }
-      }
-
-      if (state.money < state.nextRecruitmentCost) {
-        return {
-          ok: false,
-          reason: 'insufficient_funds',
-        }
-      }
-
-      const recruitmentBatch = generateRecruitmentBatch({
-        characterGenerationConfig,
-        recruitmentConfig,
-        randomSource,
-        characterIdFactory,
-      })
-      const purchasedRecruitmentBatchCount =
-        state.purchasedRecruitmentBatchCount + 1
-
-      set({
-        money: state.money - state.nextRecruitmentCost,
-        economyAudit: addRecruitmentSpending(
-          state.economyAudit,
-          state.nextRecruitmentCost,
-        ),
-        purchasedRecruitmentBatchCount,
-        nextRecruitmentCost: calculateRecruitmentCost(
-          recruitmentConfig,
-          purchasedRecruitmentBatchCount,
-        ),
-        recruitmentPhase: {
-          status: 'choosing_candidate',
-          batch: recruitmentBatch,
-        },
-      })
-
-      return {
-        ok: true,
-      }
-    },
-    selectCandidate: (candidateId) => {
-      const state = get()
-
-      if (state.recruitmentPhase.status !== 'choosing_candidate') {
-        return {
-          ok: false,
-          reason: 'no_batch',
-        }
-      }
-
-      const recruitmentResult = resolveRecruitment({
-        batch: state.recruitmentPhase.batch,
-        candidateId,
-        recruitedAtRoundSeconds: state.roundElapsedSeconds,
-        roster: state.roster,
-        rosterCapacity: state.rosterCapacity,
-      })
-
-      if (!recruitmentResult.ok) {
-        if (recruitmentResult.reason === 'roster_full') {
-          set({
-            recruitmentPhase: {
-              status: 'choosing_replacement',
-              batch: state.recruitmentPhase.batch,
-              selectedCandidateId: candidateId,
-            },
-          })
-
-          return {
-            ok: true,
-          }
-        }
-
-        return recruitmentResult
-      }
-
-      set({
-        roster: recruitmentResult.roster,
-        recruitmentPhase: {
-          status: 'closed',
-        },
-      })
-
-      return {
-        ok: true,
-      }
-    },
-    confirmReplacement: (replacedCharacterId) => {
-      const state = get()
-
-      if (state.recruitmentPhase.status !== 'choosing_replacement') {
-        return {
-          ok: false,
-          reason: 'no_replacement_pending',
-        }
-      }
-
-      const replacementResult = resolveReplacement({
-        batch: state.recruitmentPhase.batch,
-        candidateId: state.recruitmentPhase.selectedCandidateId,
-        replacedCharacterId,
-        recruitedAtRoundSeconds: state.roundElapsedSeconds,
-        roster: state.roster,
-      })
-
-      if (!replacementResult.ok) {
-        return replacementResult
-      }
-
-      set({
-        roster: replacementResult.roster,
-        recruitmentPhase: {
-          status: 'closed',
-        },
-      })
-
-      return {
-        ok: true,
-      }
-    },
-    returnToCandidateSelection: createReturnToCandidateSelectionAction(
-      () => get().recruitmentPhase,
-      (recruitmentPhase) => set({ recruitmentPhase }),
-    ),
     openFormationOverlay: () => {
       if (get().battleStatus !== 'preparing') {
         return

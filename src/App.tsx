@@ -1,5 +1,11 @@
 import './App.scss'
+import {
+  AbilityGrowthModalProvider,
+} from './components/character/AbilityGrowthModal.tsx'
 import { BattleViewport } from './components/expedition/BattleViewport.tsx'
+import {
+  ExpeditionExitConfirmation,
+} from './components/expedition/ExpeditionExitConfirmation.tsx'
 import { FormationOverlay } from './components/formation/FormationOverlay.tsx'
 import { FusionOverlay } from './components/fusion/FusionOverlay.tsx'
 import { GameHeader } from './components/game/GameHeader.tsx'
@@ -17,25 +23,28 @@ function App() {
   )
 
   return (
-    <div className="game-shell">
-      <GameHeader />
+    <AbilityGrowthModalProvider>
+      <div className="game-shell">
+        <GameHeader />
 
-      <main className="game-workspace">
-        <div className="game-workspace__guild">
-          <RegionMapPanel />
-          <GuildNoticeBoard />
-        </div>
+        <main className="game-workspace">
+          <div className="game-workspace__guild">
+            <RegionMapPanel />
+            <GuildNoticeBoard />
+          </div>
 
-        <div className="game-workspace__expedition">
-          <BattleViewport key={roundSequence} />
-          <RosterPanel />
-        </div>
-      </main>
+          <div className="game-workspace__expedition">
+            <BattleViewport key={roundSequence} />
+            <RosterPanel />
+          </div>
+        </main>
 
-      <RecruitmentOverlay />
-      <FormationOverlay />
-      <FusionOverlay />
-    </div>
+        <RecruitmentOverlay />
+        <FormationOverlay />
+        <FusionOverlay />
+        <ExpeditionExitConfirmation />
+      </div>
+    </AbilityGrowthModalProvider>
   )
 }
 

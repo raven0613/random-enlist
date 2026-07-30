@@ -1,0 +1,67 @@
+.skill-upgrade-result {
+  position: fixed;
+  z-index: 1100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(37, 31, 22, 0.56);
+}
+
+.skill-upgrade-result__dialog {
+  display: grid;
+  gap: 8px;
+  width: min(480px, 100%);
+  max-height: min(720px, calc(100dvh - 36px));
+  padding: clamp(20px, 4vw, 34px);
+  overflow: auto;
+  border: 3px solid var(--color-ink);
+  background: var(--color-paper);
+  box-shadow: 8px 9px 0 rgba(37, 31, 22, 0.3);
+
+  h2,
+  h3,
+  p,
+  dl,
+  dd {
+    margin: 0;
+  }
+
+  h2 {
+    font: 800 1.7rem/1 var(--font-display);
+  }
+
+  h3 {
+    font: 800 1.25rem/1.1 var(--font-display);
+  }
+
+  > span,
+  > strong {
+    color: var(--color-accent-dark);
+    font: 800 0.68rem/1.3 var(--font-mono);
+  }
+
+  > p,
+  dd {
+    color: var(--color-ink-soft);
+    font-size: 0.72rem;
+  }
+
+  dl {
+    display: grid;
+    gap: 5px;
+    padding: 8px;
+    background: var(--color-paper-deep);
+  }
+
+  dl div {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  dt {
+    color: var(--color-accent-dark);
+    font: 800 0.62rem/1.4 var(--font-mono);
+  }
+}

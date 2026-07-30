@@ -43,6 +43,11 @@
     background: var(--color-paper);
   }
 
+  .active-skill-branch-choice__option--selected {
+    outline: 3px solid var(--color-accent);
+    outline-offset: -3px;
+  }
+
   article > span {
     color: var(--color-accent-dark);
     font: 800 0.62rem/1.2 var(--font-mono);
@@ -88,6 +93,23 @@
   button {
     align-self: end;
     margin-top: auto;
+  }
+}
+
+.active-skill-branch-choice__details {
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-accent-dark);
+}
+
+.active-skill-branch-choice__confirm {
+  display: block;
+  min-width: min(320px, 100%);
+  margin: 16px auto 0;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 }
 

@@ -1,4 +1,6 @@
 import {
+  useEffect,
+  useRef,
   useState,
 } from 'react'
 import {
@@ -17,6 +19,9 @@ import {
 import {
   CandidateCard,
 } from './CandidateCard.tsx'
+import {
+  useAbilityGrowthModal,
+} from '../character/abilityGrowthModalContext.ts'
 import {
   ReplacementPanel,
 } from './ReplacementPanel.tsx'
@@ -73,11 +78,17 @@ function getCandidateFusionErrorMessage(
 }
 
 export function RecruitmentOverlay() {
+  const { isAbilityGrowthModalActive } =
+    useAbilityGrowthModal()
+  const dialogRef = useRef<HTMLElement>(null)
   const [interactionMessage, setInteractionMessage] = useState('')
   const recruitmentPhase = useRoundStore(
     (state) => state.recruitmentPhase,
   )
   const fusionPhase = useRoundStore((state) => state.fusionPhase)
+  const isRecruitmentOverlayOpen = useRoundStore(
+    (state) => state.isRecruitmentOverlayOpen,
+  )
   const roster = useRoundStore((state) => state.roster)
   const currentFormation = useRoundStore(
     (state) => state.currentFormation,
@@ -92,8 +103,45 @@ export function RecruitmentOverlay() {
   const openFusionWithCandidate = useRoundStore(
     (state) => state.openFusionWithCandidate,
   )
+  const closeRecruitmentOverlay = useRoundStore(
+    (state) => state.closeRecruitmentOverlay,
+  )
+
+  useEffect(() => {
+    if (
+      !isRecruitmentOverlayOpen
+      || fusionPhase.status !== 'closed'
+      || recruitmentPhase.status === 'closed'
+    ) {
+      return
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key === 'Escape'
+        && !isAbilityGrowthModalActive()
+      ) {
+        closeRecruitmentOverlay()
+      }
+    }
+
+    dialogRef.current?.focus()
+    globalThis.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      globalThis.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [
+    closeRecruitmentOverlay,
+    fusionPhase.status,
+    isRecruitmentOverlayOpen,
+    isAbilityGrowthModalActive,
+    recruitmentPhase.status,
+  ])
 
   if (
+    !isRecruitmentOverlayOpen
+    ||
     recruitmentPhase.status === 'closed'
     || fusionPhase.status !== 'closed'
   ) {
@@ -125,12 +173,21 @@ export function RecruitmentOverlay() {
   }
 
   return (
-    <div className="recruitment-overlay">
+    <div
+      className="recruitment-overlay"
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) {
+          closeRecruitmentOverlay()
+        }
+      }}
+    >
       <section
         className="recruitment-overlay__dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="recruitment-overlay-heading"
+        ref={dialogRef}
+        tabIndex={-1}
       >
         <header className="recruitment-overlay__heading">
           <div>
@@ -148,6 +205,12 @@ export function RecruitmentOverlay() {
               ? '只能錄用一名；確認後，其餘履歷會立即作廢。'
               : '選擇一名現有角色，確認後才會完成替換。'}
           </p>
+          <button
+            type="button"
+            onClick={closeRecruitmentOverlay}
+          >
+            關閉
+          </button>
         </header>
 
         <div className="recruitment-overlay__body">

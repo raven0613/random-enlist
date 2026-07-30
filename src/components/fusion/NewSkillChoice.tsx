@@ -1,16 +1,13 @@
-import {
-  ACTIVE_SKILLS,
-} from '../../configs/combat/activeSkills.ts'
-import {
-  PASSIVE_ABILITIES,
-} from '../../configs/combat/passiveAbilities.ts'
 import type {
   FusionNewSkillChoice,
   PendingRosterFusionResult,
 } from '../../service/fusion/fusionTypes.ts'
 import {
-  getCharacterAbilityDetails,
-} from '../character/getCharacterAbilityDetails.ts'
+  AbilityGrowthButton,
+} from '../character/AbilityGrowthButton.tsx'
+import {
+  getFusionSkillPresentation,
+} from './fusionSkillPresentation.ts'
 
 interface NewSkillChoiceProps {
   readonly pendingResult: PendingRosterFusionResult
@@ -18,34 +15,35 @@ interface NewSkillChoiceProps {
   readonly onChoose: (choice: FusionNewSkillChoice) => void
 }
 
-function getSkillNames(
+function getSkillOptions(
   pendingResult: PendingRosterFusionResult,
 ): {
   readonly typeName: string
-  readonly originalName: string
-  readonly newName: string
+  readonly original: ReturnType<typeof getFusionSkillPresentation>
+  readonly discovered: ReturnType<typeof getFusionSkillPresentation>
 } {
   const { newSkill, preview } = pendingResult
-  const originalAbilityKind = newSkill.type === 'active'
-    ? 'active_skill'
-    : 'passive_ability'
-  const originalAbility = getCharacterAbilityDetails(
-    preview.mainCharacter,
-  ).find(({ kind }) => kind === originalAbilityKind)
-  const newAbility = newSkill.type === 'active'
-    ? ACTIVE_SKILLS.find(({ id }) => id === newSkill.id)
-    : PASSIVE_ABILITIES.find(({ id }) => id === newSkill.id)
-
-  if (!originalAbility || !newAbility) {
-    throw new Error(
-      `Cannot render new fusion skill choice: ${newSkill.type} ability config was not found`,
-    )
-  }
+  const isActive = newSkill.type === 'active'
+  const progress = preview.projectedSkillProgress
 
   return {
-    typeName: newSkill.type === 'active' ? '主動技能' : '被動能力',
-    originalName: originalAbility.displayName,
-    newName: newAbility.displayName,
+    typeName: isActive ? '主動技能' : '被動能力',
+    original: getFusionSkillPresentation({
+      abilityId: isActive
+        ? preview.mainCharacter.activeSkillId
+        : preview.mainCharacter.passiveAbilityId,
+      activeBranch: isActive
+        ? preview.mainCharacter.activeSkillProgress.branch
+        : null,
+      progress,
+      type: newSkill.type,
+    }),
+    discovered: getFusionSkillPresentation({
+      abilityId: newSkill.id,
+      activeBranch: null,
+      progress,
+      type: newSkill.type,
+    }),
   }
 }
 
@@ -54,7 +52,7 @@ export function NewSkillChoice({
   interactionMessage,
   onChoose,
 }: NewSkillChoiceProps) {
-  const names = getSkillNames(pendingResult)
+  const options = getSkillOptions(pendingResult)
   const settledProgress =
     pendingResult.preview.projectedSkillProgress
   const requiresBranchAfterChoice =
@@ -64,7 +62,7 @@ export function NewSkillChoice({
   return (
     <div className="new-skill-choice">
       <p className="section-kicker">Unexpected Discovery</p>
-      <h3>發現新的{names.typeName}</h3>
+      <h3>發現新的{options.typeName}</h3>
       <p>
         結果已固定，現在必須二選一。此階段不可取消或重新抽取。
         {requiresBranchAfterChoice
@@ -74,13 +72,27 @@ export function NewSkillChoice({
 
       <div className="new-skill-choice__options">
         <article>
-          <span>保留原本的{names.typeName}</span>
-          <h4>{names.originalName}</h4>
-          <p>
-            保留原技能套用本次經驗後的
-            {' '}Lv.{settledProgress.level}，
-            目前經驗為 {settledProgress.experience} EXP。
-          </p>
+          <span>保留原本的{options.typeName}</span>
+          <h4>
+            {options.original.displayName}
+            {' '}Lv.{options.original.level}
+          </h4>
+          <p>{options.original.description}</p>
+          {options.original.nextLevelDescription ? (
+            <small>
+              下一級改變：{options.original.nextLevelDescription}
+            </small>
+          ) : null}
+          <AbilityGrowthButton
+            abilityId={options.original.abilityId}
+            currentBranch={options.original.currentBranch}
+            displayName={options.original.displayName}
+            kind={
+              options.original.type === 'active'
+                ? 'active_skill'
+                : 'passive_ability'
+            }
+          />
           <button
             type="button"
             onClick={() => onChoose('keep_original')}
@@ -90,13 +102,27 @@ export function NewSkillChoice({
         </article>
 
         <article>
-          <span>接受新的{names.typeName}</span>
-          <h4>{names.newName}</h4>
-          <p>
-            新技能繼承原{names.typeName}結算後的
-            {' '}Lv.{settledProgress.level}，目前經驗歸零。
-            本次完整經驗仍計入角色的終身受灌經驗。
-          </p>
+          <span>接受新的{options.typeName}</span>
+          <h4>
+            {options.discovered.displayName}
+            {' '}Lv.{options.discovered.level}
+          </h4>
+          <p>{options.discovered.description}</p>
+          {options.discovered.nextLevelDescription ? (
+            <small>
+              下一級改變：{options.discovered.nextLevelDescription}
+            </small>
+          ) : null}
+          <AbilityGrowthButton
+            abilityId={options.discovered.abilityId}
+            currentBranch={options.discovered.currentBranch}
+            displayName={options.discovered.displayName}
+            kind={
+              options.discovered.type === 'active'
+                ? 'active_skill'
+                : 'passive_ability'
+            }
+          />
           <button
             className="new-skill-choice__accept"
             type="button"

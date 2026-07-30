@@ -58,6 +58,7 @@ export function createInitialRoundState({
     recruitmentPhase: {
       status: 'closed' as const,
     },
+    isRecruitmentOverlayOpen: false,
     currentFormation: createEmptyFormation({
       config: formationConfig,
       formationId: 'current-formation',
@@ -80,6 +81,7 @@ export function createInitialRoundState({
     }),
     selectedStageId: null,
     activeExpedition: null,
+    pendingExpeditionExitConfirmation: null,
     completedStageIds: [],
     isFinalStageUnlocked: false,
     isFinalMissionCompleted: false,

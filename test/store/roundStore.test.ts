@@ -106,6 +106,7 @@ test('starts a round from recruitment config values', () => {
   assert.deepEqual(state.recruitmentPhase, {
     status: 'closed',
   })
+  assert.equal(state.isRecruitmentOverlayOpen, false)
 })
 
 test('pays once to open a batch and blocks another batch while it is pending', () => {
@@ -141,6 +142,33 @@ test('pays once to open a batch and blocks another batch while it is pending', (
     reason: 'batch_pending',
   })
   assert.equal(store.getState().money, stateAfterFirstRecruitment.money)
+})
+
+test('closes and reopens the same paid candidate batch without changing round resources', () => {
+  const store = createTestRoundStore()
+
+  assert.deepEqual(store.getState().openRecruitment(), {
+    ok: true,
+  })
+  const phase = store.getState().recruitmentPhase
+  const money = store.getState().money
+  const purchasedBatchCount =
+    store.getState().purchasedRecruitmentBatchCount
+
+  store.getState().closeRecruitmentOverlay()
+
+  assert.equal(store.getState().isRecruitmentOverlayOpen, false)
+  assert.equal(store.getState().recruitmentPhase, phase)
+  assert.equal(store.getState().money, money)
+
+  store.getState().openRecruitmentOverlay()
+
+  assert.equal(store.getState().isRecruitmentOverlayOpen, true)
+  assert.equal(store.getState().recruitmentPhase, phase)
+  assert.equal(
+    store.getState().purchasedRecruitmentBatchCount,
+    purchasedBatchCount,
+  )
 })
 
 test('does not change round state when money cannot cover recruitment', () => {

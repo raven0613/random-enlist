@@ -95,6 +95,12 @@
   }
 }
 
+.roster-member-card--compact {
+  .roster-member-card__details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .roster-member-card__stats {
   grid-column: 1 / -1;
 

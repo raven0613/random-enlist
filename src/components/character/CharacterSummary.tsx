@@ -3,14 +3,16 @@ import {
 } from '../../configs/character/professions.ts'
 import type {
   CandidateCharacter,
-  RosterCharacter,
 } from '../../service/character/characterTypes.ts'
-import {
-  CHARACTER_STATUS_LABELS,
-} from './characterStatusLabels.ts'
 import {
   getCharacterAbilityDetails,
 } from './getCharacterAbilityDetails.ts'
+import type {
+  CharacterAbilityDetail,
+} from './getCharacterAbilityDetails.ts'
+import {
+  AbilityGrowthButton,
+} from './AbilityGrowthButton.tsx'
 import {
   CharacterPortraitFrame,
 } from './CharacterPortraitFrame.tsx'
@@ -20,7 +22,20 @@ import {
 import './CharacterSummary.scss'
 
 interface CharacterSummaryProps {
-  readonly character: CandidateCharacter | RosterCharacter
+  readonly character: CandidateCharacter
+}
+
+function getCandidateAbilityLabel(
+  kind: CharacterAbilityDetail['kind'],
+): string {
+  switch (kind) {
+    case 'basic_attack':
+      return '普通攻擊'
+    case 'active_skill':
+      return '主動技能'
+    case 'passive_ability':
+      return '被動能力'
+  }
 }
 
 export function CharacterSummary({
@@ -55,9 +70,6 @@ export function CharacterSummary({
             {profession.displayName}
           </p>
           <h3>{character.name}</h3>
-          <p className="character-summary__status">
-            {CHARACTER_STATUS_LABELS[character.status]}
-          </p>
         </div>
 
         <div className="character-summary__dues">
@@ -75,13 +87,11 @@ export function CharacterSummary({
         {abilityDetails.map((ability) => (
           <section key={ability.kind}>
             <span>
-              {ability.label}
-              {ability.progressText
-                ? ` · ${ability.progressText}`
-                : ''}
+              {getCandidateAbilityLabel(ability.kind)}
             </span>
             <strong>{ability.displayName}</strong>
             <p>{ability.description}</p>
+            <AbilityGrowthButton ability={ability} />
           </section>
         ))}
       </div>

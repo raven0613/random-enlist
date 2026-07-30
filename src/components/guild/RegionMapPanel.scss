@@ -80,7 +80,11 @@
   }
 
   em {
+    display: -webkit-box;
     font-style: normal;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   &[aria-disabled="true"] {
