@@ -1,3 +1,6 @@
+import {
+  RecruitmentAction,
+} from '../recruitment/RecruitmentAction.tsx'
 import './GuildNoticeBoard.scss'
 
 export function GuildNoticeBoard() {
@@ -11,9 +14,8 @@ export function GuildNoticeBoard() {
         <h2 id="guild-notice-heading">隊伍布告欄</h2>
       </div>
 
-      <div className="guild-notice-board__seal" aria-hidden="true">
-        RANDOM
-        <span>ENLIST</span>
+      <div className="guild-notice-board__recruitment">
+        <RecruitmentAction />
       </div>
 
       <blockquote className="guild-notice-board__message">

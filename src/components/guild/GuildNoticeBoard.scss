@@ -24,6 +24,7 @@
 
 .guild-notice-board__label {
   align-self: start;
+  padding-right: 124px;
   color: #f3ecd9;
 
   .section-kicker {
@@ -78,22 +79,9 @@
   }
 }
 
-.guild-notice-board__seal {
+.guild-notice-board__recruitment {
   position: absolute;
-  right: 20px;
-  bottom: 18px;
-  display: grid;
-  place-items: center;
-  width: 84px;
-  height: 84px;
-  border: 4px double rgba(239, 206, 168, 0.74);
-  border-radius: 50%;
-  color: rgba(244, 221, 187, 0.82);
-  font: 900 0.68rem/1 var(--font-mono);
-  transform: rotate(8deg);
-
-  span {
-    font-size: 0.52rem;
-    letter-spacing: 0.1em;
-  }
+  z-index: 2;
+  top: 12px;
+  right: 16px;
 }

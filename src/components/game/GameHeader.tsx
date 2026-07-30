@@ -8,9 +8,6 @@ import {
   useRoundStore,
 } from '../../store/useRoundStore.ts'
 import {
-  RecruitmentAction,
-} from '../recruitment/RecruitmentAction.tsx'
-import {
   SaveControls,
 } from '../save/SaveControls.tsx'
 import './GameHeader.scss'
@@ -50,9 +47,8 @@ export function GameHeader() {
         </div>
       </dl>
 
-      <div className="game-header__actions">
+      <div className="game-header__save">
         <SaveControls />
-        <RecruitmentAction />
       </div>
     </header>
   )

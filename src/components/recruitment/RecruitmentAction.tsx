@@ -7,11 +7,10 @@ import type {
 import {
   useRoundStore,
 } from '../../store/useRoundStore.ts'
+import {
+  getRecruitmentActionPresentation,
+} from './recruitmentActionPresentation.ts'
 import './RecruitmentAction.scss'
-
-const MONEY_FORMATTER = new Intl.NumberFormat('en-US', {
-  maximumFractionDigits: 2,
-})
 
 function getOpenRecruitmentErrorMessage(
   result: Exclude<OpenRecruitmentResult, { ok: true }>,
@@ -40,11 +39,11 @@ export function RecruitmentAction() {
     (state) => state.openRecruitmentOverlay,
   )
   const isBatchPending = recruitmentPhase.status !== 'closed'
-  const isMoneyInsufficient = money < nextRecruitmentCost
-  const amountMissing = nextRecruitmentCost - money
-  const disabledReason = !isBatchPending && isMoneyInsufficient
-      ? `金錢不足，還需要 $${MONEY_FORMATTER.format(amountMissing)}。`
-      : ''
+  const presentation = getRecruitmentActionPresentation({
+    isBatchPending,
+    money,
+    nextRecruitmentCost,
+  })
 
   const handleOpenRecruitment = () => {
     if (isBatchPending) {
@@ -60,27 +59,39 @@ export function RecruitmentAction() {
     )
   }
 
+  const actionMessage =
+    presentation.disabledReason || interactionMessage
+  const buttonClassName = presentation.isRecruitmentAvailable
+    ? 'recruitment-action__button recruitment-action__button--available'
+    : 'recruitment-action__button'
+
   return (
     <div className="recruitment-action">
       <button
+        aria-label={presentation.accessibleLabel}
+        aria-describedby={
+          actionMessage ? 'recruitment-action-message' : undefined
+        }
+        className={buttonClassName}
         type="button"
-        disabled={!isBatchPending && isMoneyInsufficient}
-        aria-describedby="recruitment-action-message"
+        disabled={presentation.isDisabled}
         onClick={handleOpenRecruitment}
       >
-        <span>
-          {isBatchPending ? '查看本批候選人' : '招募新成員'}
+        <span className="recruitment-action__label">
+          {presentation.label}
         </span>
-        <strong>
-          {isBatchPending ? '已付款' : `$${nextRecruitmentCost}`}
+        <strong className="recruitment-action__detail">
+          {presentation.detail}
         </strong>
       </button>
-      <p
-        id="recruitment-action-message"
-        aria-live={interactionMessage ? 'polite' : undefined}
-      >
-        {disabledReason || interactionMessage}
-      </p>
+      {actionMessage && (
+        <p
+          id="recruitment-action-message"
+          aria-live={interactionMessage ? 'polite' : undefined}
+        >
+          {actionMessage}
+        </p>
+      )}
     </div>
   )
 }

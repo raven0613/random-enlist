@@ -1,6 +1,3 @@
-import {
-  PROFESSIONS,
-} from '../../configs/character/professions.ts'
 import type {
   CandidateCharacter,
   RosterCharacter,
@@ -14,6 +11,9 @@ import {
 import {
   CharacterStatList,
 } from '../character/CharacterStatList.tsx'
+import {
+  getFusionCharacterCardPresentation,
+} from './fusionCharacterCardPresentation.ts'
 
 interface FusionCharacterCardProps {
   readonly character: CandidateCharacter | RosterCharacter
@@ -38,20 +38,15 @@ export function FusionCharacterCard({
   onChange,
   statusMessage,
 }: FusionCharacterCardProps) {
-  const profession = PROFESSIONS.find(
-    ({ id }) => id === character.professionId,
-  )
-
-  if (!profession) {
-    throw new Error(
-      `Cannot render fusion character card: profession config "${character.professionId}" was not found`,
-    )
-  }
+  const presentation =
+    getFusionCharacterCardPresentation(character)
 
   return (
     <article
       className="fusion-character-card"
-      aria-label={`${profession.displayName} ${character.name}`}
+      aria-label={
+        `${presentation.profession.displayName} ${character.name}`
+      }
     >
       <label className="fusion-character-card__selection">
         <input
@@ -67,7 +62,7 @@ export function FusionCharacterCard({
           className="fusion-character-card__portrait"
         />
         <span className="fusion-character-card__identity">
-          <small>{profession.displayName}</small>
+          <small>{presentation.profession.displayName}</small>
           {isInCurrentFormation ? (
             <span className="fusion-character-card__formation-badge">
               編隊中
@@ -75,6 +70,9 @@ export function FusionCharacterCard({
           ) : null}
           <strong>{character.name}</strong>
           <span>{detail}</span>
+          <span className="fusion-character-card__dues">
+            會費 +${presentation.duesPerSecond}/秒
+          </span>
           {statusMessage ? <em>{statusMessage}</em> : null}
         </span>
       </label>
