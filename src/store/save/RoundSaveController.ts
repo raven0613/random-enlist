@@ -148,10 +148,9 @@ export class RoundSaveController {
       const now = this.#options.now()
       const document = createSaveDocument({
         champion: this.#options.store.getState().champion,
+        championConfig: this.#options.validationDependencies.championConfig,
         createdAtEpochMilliseconds: now,
-        currentRound: createRoundSaveData(
-          this.#options.store.getState(),
-        ),
+        currentRound: createRoundSaveData(this.#options.store.getState()),
         gameVersion: this.#options.gameVersion,
         revision: 0,
         saveId: this.#options.saveIdFactory(),
@@ -210,11 +209,10 @@ export class RoundSaveController {
 
       const nextDocument = createSaveDocument({
         champion: this.#options.store.getState().champion,
+        championConfig: this.#options.validationDependencies.championConfig,
         createdAtEpochMilliseconds:
           previousDocument.createdAtEpochMilliseconds,
-        currentRound: createRoundSaveData(
-          this.#options.store.getState(),
-        ),
+        currentRound: createRoundSaveData(this.#options.store.getState()),
         gameVersion: this.#options.gameVersion,
         revision: previousDocument.revision + 1,
         saveId: previousDocument.saveId,
@@ -286,11 +284,10 @@ export class RoundSaveController {
 
     return encodeSaveExport(createSaveDocument({
       champion: this.#options.store.getState().champion,
+      championConfig: this.#options.validationDependencies.championConfig,
       createdAtEpochMilliseconds:
         this.#document.createdAtEpochMilliseconds,
-      currentRound: createRoundSaveData(
-        this.#options.store.getState(),
-      ),
+      currentRound: createRoundSaveData(this.#options.store.getState()),
       gameVersion: this.#options.gameVersion,
       revision: this.#document.revision + 1,
       saveId: this.#document.saveId,
@@ -451,6 +448,7 @@ export class RoundSaveController {
         ? readRevisionToken(this.#invalidActive)
         : createRevisionToken(this.#document)
       const result = await resetAllSaveRecords({
+        championConfig: this.#options.validationDependencies.championConfig,
         createFreshSaveData:
           this.#options.createFreshSaveData,
         expectedRevision,

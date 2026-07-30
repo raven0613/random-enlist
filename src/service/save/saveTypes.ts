@@ -15,24 +15,30 @@ import type {
   FormationSlot,
 } from '../combat/formation/formationTypes.ts'
 import type {
-  EncounterConfig,
-  EncounterEnemyConfig,
-  EncounterEnemyStatMultipliers,
-} from '../../configs/combat/encounterTypes.ts'
-import type {
   DiscoveredSkill,
   RosterFusionSelection,
   FusionTargetSkillType,
 } from '../fusion/fusionTypes.ts'
 import type {
-  GeneratedCombatNode,
-  GeneratedNonCombatNode,
-  GeneratedStage,
-  RoundLevelMap,
+  GeneratedEncounterRecord,
+  GeneratedStageRecord,
+  RoundLevelMapRecord,
 } from '../levels/levelTypes.ts'
 
 export const SAVE_DOCUMENT_FORMAT = 'random-enlist-save'
-export const CURRENT_SAVE_SCHEMA_VERSION = 3
+export const CURRENT_SAVE_SCHEMA_VERSION = 4
+
+export interface SavedDefaultChampion {
+  readonly source: 'default'
+  readonly definitionId: string
+  readonly rulesVersion: number
+  readonly createdRoundSequence: number
+  readonly roundsDefended: number
+}
+
+export type SavedChampion =
+  | SavedDefaultChampion
+  | ChampionSnapshot
 
 export type SavedCandidateCharacter =
   Omit<
@@ -68,40 +74,9 @@ export type SavedFormationData =
     readonly slots: readonly SavedFormationSlot[]
   }
 
-export type SavedEncounterEnemy =
-  Omit<
-    EncounterEnemyConfig,
-    'statMultiplier' | 'statMultipliers'
-  > & {
-    readonly statMultipliers: EncounterEnemyStatMultipliers
-  }
-
-export type SavedEncounter =
-  Omit<EncounterConfig, 'enemies'> & {
-    readonly enemies: readonly SavedEncounterEnemy[]
-  }
-
-export type SavedGeneratedLevelNode =
-  | GeneratedNonCombatNode
-  | (
-      Omit<GeneratedCombatNode, 'encounter'> & {
-        readonly encounter: SavedEncounter
-      }
-    )
-
-export type SavedGeneratedStage =
-  Omit<GeneratedStage, 'bossDisplayName' | 'nodes'> & {
-    readonly nodes: readonly SavedGeneratedLevelNode[]
-  }
-
-export type SavedRoundLevelMap =
-  Omit<
-    RoundLevelMap,
-    'finalMissionId' | 'sideStages' | 'finalStage'
-  > & {
-    readonly sideStages: readonly SavedGeneratedStage[]
-    readonly finalStage: SavedGeneratedStage
-  }
+export type SavedEncounter = GeneratedEncounterRecord
+export type SavedGeneratedStage = GeneratedStageRecord
+export type SavedRoundLevelMap = RoundLevelMapRecord
 
 export interface SavedStageExpedition {
   readonly status: 'exploring' | 'awaiting_reward'
@@ -158,7 +133,11 @@ export type SavedFusionPhase =
       readonly status: 'awaiting_active_skill_branch_choice'
       readonly source: 'fusion'
       readonly transaction: SavedFusionTransaction & {
-        readonly settledMainCharacter: RosterCharacter
+        readonly settledActiveSkillId:
+          RosterCharacter['activeSkillId']
+        readonly settledActiveSkillProgress:
+          RosterCharacter['activeSkillProgress']
+        readonly settledLifetimeFusionExperienceReceived: number
       }
     }
   | {
@@ -193,7 +172,7 @@ export interface SaveDocument {
   readonly createdAtEpochMilliseconds: number
   readonly savedAtEpochMilliseconds: number
   readonly gameVersion: string
-  readonly champion: ChampionSnapshot
+  readonly champion: SavedChampion
   readonly currentRound: RoundSaveData
 }
 
@@ -238,7 +217,7 @@ export type SaveMigrationResult =
   | {
       readonly ok: true
       readonly document: MigratedSaveCandidate
-      readonly sourceSchemaVersion: 0 | 1 | 2 | 3
+      readonly sourceSchemaVersion: 0 | 1 | 2 | 3 | 4
       readonly repairs: readonly SaveRepair[]
       readonly issues: readonly []
     }

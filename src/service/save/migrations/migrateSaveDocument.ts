@@ -6,6 +6,12 @@ import type {
   SaveMigrationResult,
   SaveRepair,
 } from '../saveTypes.ts'
+import type {
+  SaveValidationDependencies,
+} from '../validation/saveValidationTypes.ts'
+import {
+  migrateLegacyRoundMap,
+} from './migrateLegacyRoundMap.ts'
 import {
   normalizeLegacyRoundState,
 } from './normalizeLegacyRoundState.ts'
@@ -44,7 +50,7 @@ function addMigrationRepair(
     path,
     source: 'migration',
     effect,
-    valueSummary: 'schema 3 單一權威格式',
+    valueSummary: 'schema 4 單一權威格式',
   })
 }
 
@@ -146,130 +152,55 @@ function normalizeFormations(round: JsonRecord): void {
   }
 }
 
-function normalizeEnemy(
-  enemy: unknown,
-  path: string,
+function normalizeRoundMap(
+  round: JsonRecord,
+  dependencies: SaveValidationDependencies,
   repairs: SaveRepair[],
 ): void {
-  if (!isRecord(enemy)) {
-    return
-  }
-
-  const hasScalar =
-    typeof enemy.statMultiplier === 'number'
-    && Number.isFinite(enemy.statMultiplier)
-  const scalar = hasScalar
-      ? enemy.statMultiplier as number
-      : 1
-  const multipliers = isRecord(enemy.statMultipliers)
-    ? enemy.statMultipliers
-    : {}
-  const hasCompleteMultipliers =
-    typeof multipliers.health === 'number'
-    && Number.isFinite(multipliers.health)
-    && typeof multipliers.attack === 'number'
-    && Number.isFinite(multipliers.attack)
-    && typeof multipliers.defense === 'number'
-    && Number.isFinite(multipliers.defense)
-
-  enemy.statMultipliers = {
-    health:
-      typeof multipliers.health === 'number'
-      && Number.isFinite(multipliers.health)
-        ? multipliers.health
-        : scalar,
-    attack:
-      typeof multipliers.attack === 'number'
-      && Number.isFinite(multipliers.attack)
-        ? multipliers.attack
-        : scalar,
-    defense:
-      typeof multipliers.defense === 'number'
-      && Number.isFinite(multipliers.defense)
-        ? multipliers.defense
-        : scalar,
-  }
-
-  if (!hasCompleteMultipliers) {
-    repairs.push({
-      path: `${path}.statMultipliers`,
-      source: hasScalar ? 'migration' : 'safe_default',
-      effect: hasScalar
-        ? '將舊共用倍率遷移為逐屬性倍率'
-        : '缺少敵人倍率時套用中立倍率 1',
-      valueSummary: 'health、attack、defense 倍率',
-    })
-  }
-
-  if (hasScalar) {
-    addMigrationRepair(
-      repairs,
-      `${path}.statMultiplier`,
-      '移除舊敵人共用倍率副本',
-    )
-  }
-  delete enemy.statMultiplier
-}
-
-function normalizeStage(
-  stage: unknown,
-  path: string,
-  repairs: SaveRepair[],
-): void {
-  if (!isRecord(stage)) {
-    return
-  }
-
-  delete stage.bossDisplayName
-
-  if (!Array.isArray(stage.nodes)) {
-    return
-  }
-
-  stage.nodes.forEach((node, nodeIndex) => {
-    if (
-      !isRecord(node)
-      || !isRecord(node.encounter)
-      || !Array.isArray(node.encounter.enemies)
-    ) {
-      return
-    }
-
-    node.encounter.enemies.forEach((enemy, enemyIndex) => {
-      normalizeEnemy(
-        enemy,
-        `${path}.nodes[${nodeIndex}]`
-          + `.encounter.enemies[${enemyIndex}]`,
-        repairs,
-      )
-    })
+  round.roundMap = migrateLegacyRoundMap({
+    dependencies,
+    repairs,
+    roundMap: round.roundMap,
   })
 }
 
-function normalizeRoundMap(
-  round: JsonRecord,
+function normalizeDefaultChampion(
+  document: JsonRecord,
+  dependencies: SaveValidationDependencies,
   repairs: SaveRepair[],
 ): void {
-  if (!isRecord(round.roundMap)) {
+  if (
+    !isRecord(document.champion)
+    || document.champion.source === 'default'
+    || typeof document.champion.id !== 'string'
+  ) {
     return
   }
 
-  delete round.roundMap.finalMissionId
+  const champion = document.champion
+  const config = Object.values(
+    dependencies.championConfigVersions,
+  ).find(
+    ({ defaultChampion }) =>
+      defaultChampion.id === champion.id,
+  )
 
-  if (Array.isArray(round.roundMap.sideStages)) {
-    round.roundMap.sideStages.forEach((stage, index) => {
-      normalizeStage(
-        stage,
-        `currentRound.roundMap.sideStages[${index}]`,
-        repairs,
-      )
-    })
+  if (!config) {
+    return
   }
 
-  normalizeStage(
-    round.roundMap.finalStage,
-    'currentRound.roundMap.finalStage',
+  document.champion = {
+    source: 'default',
+    definitionId: config.defaultChampion.id,
+    rulesVersion: config.rulesVersion,
+    createdRoundSequence:
+      champion.createdRoundSequence,
+    roundsDefended: champion.roundsDefended,
+  }
+  addMigrationRepair(
     repairs,
+    'champion',
+    '將預設冠軍完整定義縮減為版本化定義 ID 與動態資料',
   )
 }
 
@@ -290,6 +221,7 @@ function includeLegacyFinalCompletion(round: JsonRecord): void {
 
 function normalizeRound(
   round: JsonRecord,
+  dependencies: SaveValidationDependencies,
   repairs: SaveRepair[],
 ): void {
   deriveLegacyMoney(round)
@@ -297,7 +229,7 @@ function normalizeRound(
   normalizeLegacyRoundState(round)
   normalizeRecruitmentPhase(round)
   normalizeFormations(round)
-  normalizeRoundMap(round, repairs)
+  normalizeRoundMap(round, dependencies, repairs)
 
   const legacyFields = [
     'economyAudit',
@@ -338,6 +270,7 @@ function createMigrationFailure(
 
 export function migrateSaveDocument(
   input: unknown,
+  dependencies: SaveValidationDependencies,
 ): SaveMigrationResult {
   if (!isRecord(input)) {
     return createMigrationFailure(
@@ -359,6 +292,7 @@ export function migrateSaveDocument(
     schemaVersion !== 0
     && schemaVersion !== 1
     && schemaVersion !== 2
+    && schemaVersion !== 3
     && schemaVersion !== CURRENT_SAVE_SCHEMA_VERSION
   ) {
     return createMigrationFailure(
@@ -383,7 +317,8 @@ export function migrateSaveDocument(
     currentRound.nextChampionCandidate = null
   }
 
-  normalizeRound(currentRound, repairs)
+  normalizeRound(currentRound, dependencies, repairs)
+  normalizeDefaultChampion(document, dependencies, repairs)
   removeLegacyField(
     document,
     'contentVersions',

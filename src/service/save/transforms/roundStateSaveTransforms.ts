@@ -272,8 +272,14 @@ export function createSavedFusionPhase(
       selection: phase.pendingResult.preview.selection,
       mainCharacterId:
         phase.pendingResult.preview.mainCharacter.id,
-      settledMainCharacter:
-        phase.pendingResult.settledMainCharacter,
+      settledActiveSkillId:
+        phase.pendingResult.settledMainCharacter.activeSkillId,
+      settledActiveSkillProgress:
+        phase.pendingResult.settledMainCharacter
+          .activeSkillProgress,
+      settledLifetimeFusionExperienceReceived:
+        phase.pendingResult.settledMainCharacter
+          .lifetimeFusionExperienceReceived,
     },
   }
 }
@@ -384,8 +390,15 @@ export function hydrateFusionPhase(
     }
   }
 
-  const settledMainCharacter =
-    phase.transaction.settledMainCharacter
+  const settledMainCharacter: RosterCharacter = {
+    ...mainCharacter,
+    activeSkillId: phase.transaction.settledActiveSkillId,
+    activeSkillProgress:
+      phase.transaction.settledActiveSkillProgress,
+    lifetimeFusionExperienceReceived:
+      phase.transaction
+        .settledLifetimeFusionExperienceReceived,
+  }
   const preview = createHydratedFusionPreview({
     mainCharacter,
     projectedSkillProgress:

@@ -1,4 +1,7 @@
 import type {
+  ChampionConfig,
+} from '../../configs/champion/championConfig.ts'
+import type {
   ChampionSnapshot,
 } from '../champion/championTypes.ts'
 import {
@@ -9,9 +12,13 @@ import type {
   RoundSaveData,
   SaveDocument,
 } from './saveTypes.ts'
+import {
+  createSavedChampion,
+} from './transforms/championSaveTransforms.ts'
 
 export function createSaveDocument({
   champion,
+  championConfig,
   createdAtEpochMilliseconds,
   currentRound,
   gameVersion,
@@ -20,6 +27,7 @@ export function createSaveDocument({
   savedAtEpochMilliseconds,
 }: {
   readonly champion: ChampionSnapshot
+  readonly championConfig: ChampionConfig
   readonly createdAtEpochMilliseconds: number
   readonly currentRound: RoundSaveData
   readonly gameVersion: string
@@ -35,7 +43,7 @@ export function createSaveDocument({
     createdAtEpochMilliseconds,
     savedAtEpochMilliseconds,
     gameVersion,
-    champion,
+    champion: createSavedChampion(champion, championConfig),
     currentRound,
   }
 }

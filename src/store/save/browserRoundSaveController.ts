@@ -1,5 +1,6 @@
 import {
   CHAMPION_CONFIG,
+  CHAMPION_CONFIG_VERSIONS,
 } from '../../configs/champion/championConfig.ts'
 import {
   CHARACTER_GENERATION_CONFIG,
@@ -18,6 +19,7 @@ import {
 } from '../../configs/fusion/fusionConfig.ts'
 import {
   LEVEL_CONTENT,
+  LEVEL_CONTENT_VERSIONS,
 } from '../../configs/levels/levelContent.ts'
 import {
   RECRUITMENT_CONFIG,
@@ -84,9 +86,11 @@ export const browserRoundSaveController =
       characterGenerationConfig: CHARACTER_GENERATION_CONFIG,
       battleConfig: BATTLE_CONFIG,
       championConfig: CHAMPION_CONFIG,
+      championConfigVersions: CHAMPION_CONFIG_VERSIONS,
       formationConfig: FORMATION_CONFIG,
       fusionConfig: FUSION_CONFIG,
       levelContent: LEVEL_CONTENT,
+      levelContentVersions: LEVEL_CONTENT_VERSIONS,
       monsters: MONSTERS,
       recruitmentConfig: RECRUITMENT_CONFIG,
     },

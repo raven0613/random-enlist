@@ -14,11 +14,15 @@ import {
   calculateRecruitmentCost,
 } from '../../service/recruitment/calculateRecruitmentCost.ts'
 import {
-  getSavedLevelRuleCompatibility,
-} from '../../service/save/compatibility/levelRuleCompatibility.ts'
+  getLevelContentForSave,
+} from '../../service/save/compatibility/levelContentCompatibility.ts'
+import {
+  hydrateSavedChampion,
+} from '../../service/save/transforms/championSaveTransforms.ts'
 import type {
   RoundSaveData,
   SavedBattleSession,
+  SavedChampion,
 } from '../../service/save/saveTypes.ts'
 import {
   createSavedExpedition,
@@ -213,22 +217,18 @@ function createSetupFromSavedSession({
 }
 
 function deriveFinalStageUnlocked(
-  currentRound: RoundSaveData,
+  completedStageIds: readonly string[],
+  roundMap: RoundStoreState['roundMap'],
+  finalStageUnlockBossCount: number,
 ): boolean {
-  const savedRules = getSavedLevelRuleCompatibility(
-    currentRound.roundMap.rulesVersion,
-  )
-  const requiredBossCount =
-    savedRules?.finalStageUnlockBossCount
-      ?? Number.POSITIVE_INFINITY
-  const completedIds = new Set(currentRound.completedStageIds)
+  const completedIds = new Set(completedStageIds)
   const completedSideBossCount =
-    currentRound.roundMap.sideStages.filter(
+    roundMap.sideStages.filter(
       ({ id }) => completedIds.has(id),
     ).length
 
-  return completedIds.has(currentRound.roundMap.finalStage.id)
-    || completedSideBossCount >= requiredBossCount
+  return completedIds.has(roundMap.finalStage.id)
+    || completedSideBossCount >= finalStageUnlockBossCount
 }
 
 export function createRoundStoreHydrationData({
@@ -236,11 +236,24 @@ export function createRoundStoreHydrationData({
   currentRound,
   dependencies,
 }: {
-  readonly champion: RoundStoreState['champion']
+  readonly champion: SavedChampion
   readonly currentRound: RoundSaveData
   readonly dependencies: SaveValidationDependencies
 }): RoundStoreHydrationData {
-  const roundMap = hydrateRoundMap(currentRound.roundMap)
+  const levelContent = getLevelContentForSave(
+    currentRound.roundMap.rulesVersion,
+    dependencies,
+  )
+  const roundMap = hydrateRoundMap(
+    currentRound.roundMap,
+    levelContent,
+    dependencies.monsters,
+  )
+  const hydratedChampion = hydrateSavedChampion(
+    champion,
+    dependencies.championConfigVersions,
+    dependencies.championConfig,
+  )
   const completedStageIds = [
     ...currentRound.completedStageIds,
   ]
@@ -252,7 +265,7 @@ export function createRoundStoreHydrationData({
     battle: currentRound.battle,
     createSetup: (session) =>
       createSetupFromSavedSession({
-        champion,
+        champion: hydratedChampion,
         currentRound,
         dependencies,
         roundMap,
@@ -291,13 +304,17 @@ export function createRoundStoreHydrationData({
     ),
     completedStageIds,
     isFinalStageUnlocked:
-      deriveFinalStageUnlocked(currentRound),
+      deriveFinalStageUnlocked(
+        completedStageIds,
+        roundMap,
+        levelContent.rules.finalStageUnlockBossCount,
+      ),
     isFinalMissionCompleted:
       completedStageIds.includes(roundMap.finalStage.id),
     nextChampionCandidate:
       currentRound.nextChampionCandidate,
-    champion,
-    levelRules: dependencies.levelContent.rules,
+    champion: hydratedChampion,
+    levelRules: levelContent.rules,
     nextRecruitmentCost: calculateRecruitmentCost(
       dependencies.recruitmentConfig,
       currentRound.purchasedRecruitmentBatchCount,

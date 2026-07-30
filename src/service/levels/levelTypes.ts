@@ -67,13 +67,13 @@ interface RouteNodeTemplateBase {
 }
 
 export type RouteNodeTemplate =
-  | RouteNodeTemplateBase & {
+  | (RouteNodeTemplateBase & {
       readonly type: 'event' | 'treasure'
-    }
-  | RouteNodeTemplateBase & {
+    })
+  | (RouteNodeTemplateBase & {
       readonly type: 'combat' | 'elite' | 'boss'
       readonly threatDepth: number
-    }
+    })
 
 export interface RouteTemplate {
   readonly id: string
@@ -153,6 +153,7 @@ export interface GeneratedNonCombatNode
 export interface GeneratedCombatNode
   extends GeneratedLevelNodeBase {
   readonly type: 'combat' | 'elite' | 'boss'
+  readonly encounterTemplateId: string | null
   readonly encounter: EncounterConfig
   readonly rewardOptionIds: readonly string[]
 }
@@ -164,6 +165,7 @@ export type GeneratedLevelNode =
 export interface GeneratedStage {
   readonly id: string
   readonly blueprintId: string
+  readonly routeTemplateId: string
   readonly displayName: string
   readonly description: string
   readonly difficulty: LevelDifficulty
@@ -182,6 +184,25 @@ export interface RoundLevelMap {
   readonly finalMissionId: string
   readonly sideStages: readonly GeneratedStage[]
   readonly finalStage: GeneratedStage
+}
+
+export interface GeneratedEncounterRecord {
+  readonly nodeId: string
+  readonly encounterTemplateId: string
+  readonly monsterIds: readonly string[]
+  readonly rewardOptionIds: readonly string[]
+}
+
+export interface GeneratedStageRecord {
+  readonly blueprintId: string
+  readonly routeTemplateId: string
+  readonly encounters: readonly GeneratedEncounterRecord[]
+}
+
+export interface RoundLevelMapRecord {
+  readonly rulesVersion: string
+  readonly sideStages: readonly GeneratedStageRecord[]
+  readonly finalStage: GeneratedStageRecord
 }
 
 export interface StageExpedition {

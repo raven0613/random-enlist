@@ -60,7 +60,7 @@ export type SaveOperationResult =
 export interface RoundSaveControllerOptions {
   readonly cancelScheduled: (handle: unknown) => void
   readonly createFreshSaveData: () => {
-    readonly champion: SaveDocument['champion']
+    readonly champion: RoundStoreState['champion']
     readonly currentRound: SaveDocument['currentRound']
   }
   readonly gameVersion: string

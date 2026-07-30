@@ -30,3 +30,8 @@ export const LEVEL_CONTENT = {
   stageBlueprints: LEVEL_STAGE_BLUEPRINTS,
   finalMission: DEFAULT_FINAL_MISSION,
 } as const satisfies LevelContentConfig
+
+export const LEVEL_CONTENT_VERSIONS:
+Readonly<Record<string, LevelContentConfig>> = {
+  [LEVEL_CONTENT.rules.rulesVersion]: LEVEL_CONTENT,
+}

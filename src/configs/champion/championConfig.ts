@@ -152,3 +152,8 @@ export const CHAMPION_CONFIG = {
     ],
   },
 } as const satisfies ChampionConfig
+
+export const CHAMPION_CONFIG_VERSIONS:
+Readonly<Record<number, ChampionConfig>> = {
+  [CHAMPION_CONFIG.rulesVersion]: CHAMPION_CONFIG,
+}

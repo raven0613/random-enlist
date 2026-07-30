@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CHARACTER_GENERATION_CONFIG } from '../../src/configs/character/characterGenerationConfig.ts'
-import { CHAMPION_CONFIG } from '../../src/configs/champion/championConfig.ts'
+import { CHAMPION_CONFIG, CHAMPION_CONFIG_VERSIONS } from '../../src/configs/champion/championConfig.ts'
 import { BATTLE_CONFIG } from '../../src/configs/combat/battleConfig.ts'
 import { FORMATION_CONFIG } from '../../src/configs/combat/formationConfig.ts'
 import { MONSTERS } from '../../src/configs/combat/monsters.ts'
 import { FUSION_CONFIG } from '../../src/configs/fusion/fusionConfig.ts'
-import { LEVEL_CONTENT } from '../../src/configs/levels/levelContent.ts'
+import {
+  LEVEL_CONTENT,
+  LEVEL_CONTENT_VERSIONS,
+} from '../../src/configs/levels/levelContent.ts'
 import {
   RECRUITMENT_CONFIG,
 } from '../../src/configs/recruitment/recruitmentConfig.ts'
 import type {
   SaveDocument,
 } from '../../src/service/save/saveTypes.ts'
+import type { ChampionSnapshot } from '../../src/service/champion/championTypes.ts'
 import type {
   SaveRevisionToken,
   SaveStorage,
@@ -166,9 +170,11 @@ const VALIDATION_DEPENDENCIES = {
   characterGenerationConfig: CHARACTER_GENERATION_CONFIG,
   battleConfig: BATTLE_CONFIG,
   championConfig: CHAMPION_CONFIG,
+  championConfigVersions: CHAMPION_CONFIG_VERSIONS,
   formationConfig: FORMATION_CONFIG,
   fusionConfig: FUSION_CONFIG,
   levelContent: LEVEL_CONTENT,
+  levelContentVersions: LEVEL_CONTENT_VERSIONS,
   monsters: MONSTERS,
   recruitmentConfig: RECRUITMENT_CONFIG,
 }
@@ -178,7 +184,7 @@ function createController(
   scheduled: Array<() => void> = [],
   saveIdFactory: () => string = () => 'save-test',
   createFreshSaveData: () => {
-    readonly champion: SaveDocument['champion']
+    readonly champion: ChampionSnapshot
     readonly currentRound: SaveDocument['currentRound']
   } = () => {
     const freshStore = createTestRoundStore()

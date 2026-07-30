@@ -129,11 +129,42 @@ function normalizeFusionPhase(round: JsonRecord): void {
   if (
     phase.status === 'awaiting_active_skill_branch_choice'
     && phase.source === 'fusion'
+    && isRecord(phase.transaction)
+    && isRecord(phase.transaction.settledMainCharacter)
+  ) {
+    const transaction = phase.transaction
+    const settledMainCharacter =
+      transaction.settledMainCharacter as JsonRecord
+
+    round.fusionPhase = {
+      status: phase.status,
+      source: phase.source,
+      transaction: {
+        selection: transaction.selection,
+        mainCharacterId: transaction.mainCharacterId,
+        settledActiveSkillId:
+          settledMainCharacter.activeSkillId,
+        settledActiveSkillProgress:
+          settledMainCharacter.activeSkillProgress,
+        settledLifetimeFusionExperienceReceived:
+          settledMainCharacter
+            .lifetimeFusionExperienceReceived,
+      },
+    }
+    return
+  }
+
+  if (
+    phase.status === 'awaiting_active_skill_branch_choice'
+    && phase.source === 'fusion'
     && isRecord(phase.pendingResult)
+    && isRecord(phase.pendingResult.settledMainCharacter)
   ) {
     const transaction = createFusionTransaction(
       phase.pendingResult,
     )
+    const settledMainCharacter =
+      phase.pendingResult.settledMainCharacter
 
     round.fusionPhase = transaction === null
       ? { status: 'closed' }
@@ -142,8 +173,13 @@ function normalizeFusionPhase(round: JsonRecord): void {
           source: 'fusion',
           transaction: {
             ...transaction,
-            settledMainCharacter:
-              phase.pendingResult.settledMainCharacter,
+            settledActiveSkillId:
+              settledMainCharacter.activeSkillId,
+            settledActiveSkillProgress:
+              settledMainCharacter.activeSkillProgress,
+            settledLifetimeFusionExperienceReceived:
+              settledMainCharacter
+                .lifetimeFusionExperienceReceived,
           },
         }
   }

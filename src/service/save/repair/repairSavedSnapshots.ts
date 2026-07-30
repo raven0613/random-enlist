@@ -1,6 +1,12 @@
 import type {
   SaveRepair,
 } from '../saveTypes.ts'
+import type {
+  SaveValidationDependencies,
+} from '../validation/saveValidationTypes.ts'
+import {
+  repairRoundMapRecord,
+} from './repairRoundMapRecord.ts'
 
 type JsonRecord = Record<string, unknown>
 
@@ -242,195 +248,10 @@ function repairFormation(
   return formation
 }
 
-function createStageDefaults(
-  identifier: string,
-): JsonRecord {
-  return {
-    id: identifier,
-    blueprintId: identifier,
-    displayName: '修復關卡',
-    description: '',
-    difficulty: 'low',
-    warningLabel: '',
-    challengeTags: [],
-    rewardLabel: '',
-    completionMoney: 0,
-    entryNodeId: '',
-    bossNodeId: '',
-    nodes: [],
-  }
-}
-
-function repairEnemy(
-  value: unknown,
-  path: string,
-  index: number,
-  repairs: SaveRepair[],
-): JsonRecord {
-  const defaults = {
-    instanceId: `repaired-enemy-${index + 1}`,
-    monsterId: 'moss_slime',
-    positionRatio: 0.5,
-    statMultipliers: {
-      health: 1,
-      attack: 1,
-      defense: 1,
-    },
-    activeSkillLevel: 0,
-    activeSkillBranch: null,
-    passiveAbilities: [],
-  }
-
-  if (!isRecord(value)) {
-    addRepair(repairs, path, defaults)
-    return defaults
-  }
-
-  repairRecord(value, defaults, path, repairs)
-  return value
-}
-
-function repairNode(
-  value: unknown,
-  path: string,
-  index: number,
-  repairs: SaveRepair[],
-): JsonRecord {
-  const node = isRecord(value)
-    ? value
-    : {
-        id: `repaired-node-${index + 1}`,
-        displayName: '修復節點',
-        description: '',
-        nextNodeIds: [],
-        type: 'event',
-      }
-
-  if (!isRecord(value)) {
-    addRepair(repairs, path, node)
-  }
-
-  repairRecord(node, {
-    id: `repaired-node-${index + 1}`,
-    displayName: '修復節點',
-    description: '',
-    nextNodeIds: [],
-    type: 'event',
-  }, path, repairs)
-
-  if (
-    node.type !== 'combat'
-    && node.type !== 'elite'
-    && node.type !== 'boss'
-  ) {
-    if (node.type !== 'event' && node.type !== 'treasure') {
-      node.type = 'event'
-      addRepair(repairs, `${path}.type`, 'event')
-    }
-    return node
-  }
-
-  const encounterPath = `${path}.encounter`
-  const encounter = isRecord(node.encounter)
-    ? node.encounter
-    : {
-        id: `${String(node.id)}-encounter`,
-        displayName: '修復遭遇',
-        challengeTags: [],
-        enemies: [],
-      }
-
-  if (!isRecord(node.encounter)) {
-    node.encounter = encounter
-    addRepair(repairs, encounterPath, encounter)
-  }
-
-  repairRecord(encounter, {
-    id: `${String(node.id)}-encounter`,
-    displayName: '修復遭遇',
-    challengeTags: [],
-    enemies: [],
-  }, encounterPath, repairs)
-  encounter.enemies = (encounter.enemies as unknown[]).map(
-    (enemy, enemyIndex) =>
-      repairEnemy(
-        enemy,
-        `${encounterPath}.enemies[${enemyIndex}]`,
-        enemyIndex,
-        repairs,
-      ),
-  )
-  repairRecord(node, {
-    rewardOptionIds: [],
-  }, path, repairs)
-
-  return node
-}
-
-function repairStage(
-  value: unknown,
-  path: string,
-  index: number,
-  repairs: SaveRepair[],
-): JsonRecord {
-  const defaults = createStageDefaults(
-    `repaired-stage-${index + 1}`,
-  )
-  const stage = isRecord(value) ? value : defaults
-
-  if (!isRecord(value)) {
-    addRepair(repairs, path, stage)
-  }
-
-  repairRecord(stage, defaults, path, repairs)
-  stage.nodes = (stage.nodes as unknown[]).map(
-    (node, nodeIndex) =>
-      repairNode(
-        node,
-        `${path}.nodes[${nodeIndex}]`,
-        nodeIndex,
-        repairs,
-      ),
-  )
-
-  return stage
-}
-
-function repairRoundMap(
-  round: JsonRecord,
-  repairs: SaveRepair[],
-): void {
-  if (!isRecord(round.roundMap)) {
-    return
-  }
-
-  const map = round.roundMap
-  repairRecord(map, {
-    rulesVersion: 'round-level-v1',
-    sideStages: [],
-    finalStage: createStageDefaults('repaired-final-stage'),
-  }, 'currentRound.roundMap', repairs)
-  const sideStages = (map.sideStages as unknown[]).map(
-    (stage, index) =>
-      repairStage(
-        stage,
-        `currentRound.roundMap.sideStages[${index}]`,
-        index,
-        repairs,
-      ),
-  )
-  map.sideStages = sideStages
-  map.finalStage = repairStage(
-    map.finalStage,
-    'currentRound.roundMap.finalStage',
-    sideStages.length,
-    repairs,
-  )
-}
-
 export function repairSavedSnapshots(
   document: JsonRecord,
   repairs: SaveRepair[],
+  dependencies: SaveValidationDependencies,
 ): void {
   if (!isRecord(document.currentRound)) {
     return
@@ -477,5 +298,9 @@ export function repairSavedSnapshots(
     )
   }
 
-  repairRoundMap(round, repairs)
+  round.roundMap = repairRoundMapRecord({
+    dependencies,
+    repairs,
+    value: round.roundMap,
+  })
 }

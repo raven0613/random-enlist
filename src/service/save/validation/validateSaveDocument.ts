@@ -138,28 +138,16 @@ function validateStageIdentifiers(
   path: string,
   issues: SaveValidationIssue[],
 ): void {
-  if (!isRecord(stage) || !Array.isArray(stage.nodes)) {
+  if (!isRecord(stage) || !Array.isArray(stage.encounters)) {
     return
   }
 
-  validateUniqueIds(stage.nodes, `${path}.nodes`, issues)
-
-  stage.nodes.forEach((node, nodeIndex) => {
-    if (
-      !isRecord(node)
-      || !isRecord(node.encounter)
-      || !Array.isArray(node.encounter.enemies)
-    ) {
-      return
-    }
-
-    validateUniqueIds(
-      node.encounter.enemies,
-      `${path}.nodes[${nodeIndex}].encounter.enemies`,
-      issues,
-      'instanceId',
-    )
-  })
+  validateUniqueIds(
+    stage.encounters,
+    `${path}.encounters`,
+    issues,
+    'nodeId',
+  )
 }
 
 function validatePrimaryIdentifiers(
@@ -208,6 +196,7 @@ function validatePrimaryIdentifiers(
       stages,
       'currentRound.roundMap.stages',
       issues,
+      'blueprintId',
     )
     sideStages.forEach((stage, index) => {
       validateStageIdentifiers(
@@ -368,7 +357,10 @@ export function validateSaveDocument(
     }
   }
 
-  const migrationResult = migrateSaveDocument(input)
+  const migrationResult = migrateSaveDocument(
+    input,
+    dependencies,
+  )
 
   if (!migrationResult.ok) {
     return migrationResult

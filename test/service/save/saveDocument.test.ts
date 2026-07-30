@@ -32,6 +32,7 @@ import {
   createRosterCharacter,
 } from '../../fixtures/createRosterCharacter.ts'
 import {
+  createSchemaThreeSaveDocument,
   createValidSaveDocument,
   SAVE_VALIDATION_DEPENDENCIES as VALIDATION_DEPENDENCIES,
 } from './saveDocumentTestFactory.ts'
@@ -51,13 +52,15 @@ test('accepts a save document created from current round state', () => {
 
 test('accepts and validates a saved next champion candidate', () => {
   const document = createValidSaveDocument()
+  const championSnapshot =
+    createSchemaThreeSaveDocument().champion
   const result = validateSaveDocument(
     {
       ...document,
       currentRound: {
         ...document.currentRound,
         nextChampionCandidate: {
-          ...document.champion,
+          ...championSnapshot,
           id: 'next-champion-candidate',
           name: '下輪候選',
         },
@@ -71,10 +74,9 @@ test('accepts and validates a saved next champion candidate', () => {
 })
 
 test('accepts an earlier round snapshot with only uniform enemy scaling', () => {
-  const document = createValidSaveDocument()
   const scalarOnlyDocument = JSON.parse(
     JSON.stringify(
-      document,
+      createSchemaThreeSaveDocument(),
       (key, value) =>
         key === 'statMultipliers'
           ? undefined
@@ -91,11 +93,10 @@ test('accepts an earlier round snapshot with only uniform enemy scaling', () => 
   assert.deepEqual(result.issues, [])
 })
 
-test('keeps per-stat scaling as the sole saved authority', () => {
-  const document = createValidSaveDocument()
+test('removes legacy enemy scaling after static ID migration', () => {
   const perStatOnlyDocument = JSON.parse(
     JSON.stringify(
-      document,
+      createSchemaThreeSaveDocument(),
       (key, value) =>
         key === 'statMultiplier'
           ? undefined
@@ -114,25 +115,17 @@ test('keeps per-stat scaling as the sole saved authority', () => {
     return
   }
 
-  const enemy = result.document.currentRound.roundMap.sideStages
-    .flatMap(({ nodes }) => nodes)
-    .flatMap(({ encounter }) => encounter?.enemies ?? [])[0]
-
-  assert.ok(enemy?.statMultipliers)
   assert.equal(
-    Object.prototype.hasOwnProperty.call(
-      enemy,
-      'statMultiplier',
-    ),
+    JSON.stringify(result.document.currentRound.roundMap)
+      .includes('statMultiplier'),
     false,
   )
 })
 
-test('uses neutral scaling when both enemy scaling fields are missing', () => {
-  const document = createValidSaveDocument()
+test('uses archived static scaling when legacy scaling is missing', () => {
   const result = validateSaveDocument(
     JSON.parse(JSON.stringify(
-      document,
+      createSchemaThreeSaveDocument(),
       (key, value) =>
         key === 'statMultiplier'
         || key === 'statMultipliers'
@@ -148,12 +141,10 @@ test('uses neutral scaling when both enemy scaling fields are missing', () => {
     return
   }
 
-  assert.ok(
-    result.repairs.some(
-      ({ source, effect }) =>
-        source === 'safe_default'
-        && effect.includes('倍率 1'),
-    ),
+  assert.equal(
+    JSON.stringify(result.document.currentRound.roundMap)
+      .includes('statMultipliers'),
+    false,
   )
 })
 
@@ -222,7 +213,10 @@ test('migrates a legacy document without economy audit using its current balance
     currentRound: legacyRound,
   }
 
-  const result = migrateSaveDocument(legacyDocument)
+  const result = migrateSaveDocument(
+    legacyDocument,
+    VALIDATION_DEPENDENCIES,
+  )
 
   assert.equal(result.ok, true)
 
@@ -264,11 +258,14 @@ test('migrates schema one saves with no champion candidate to an empty candidate
   } as Record<string, unknown>
   delete currentRound.nextChampionCandidate
 
-  const result = migrateSaveDocument({
-    ...document,
-    schemaVersion: 1,
-    currentRound,
-  })
+  const result = migrateSaveDocument(
+    {
+      ...document,
+      schemaVersion: 1,
+      currentRound,
+    },
+    VALIDATION_DEPENDENCIES,
+  )
 
   assert.equal(result.ok, true)
 
@@ -358,10 +355,13 @@ test('validates an old generated map independently of live level tuning', () => 
 test('rejects a save document from an unknown future schema', () => {
   const document = createValidSaveDocument()
 
-  const result = migrateSaveDocument({
-    ...document,
-    schemaVersion: 999,
-  })
+  const result = migrateSaveDocument(
+    {
+      ...document,
+      schemaVersion: 999,
+    },
+    VALIDATION_DEPENDENCIES,
+  )
 
   assert.equal(result.ok, false)
   assert.ok(

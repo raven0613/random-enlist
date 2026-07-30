@@ -5,7 +5,7 @@ import {
   createEmptyFormation,
 } from '../../combat/formation/formationOperations.ts'
 import {
-  generateRoundLevelMap,
+  generateRoundLevelMapRecord,
 } from '../../levels/generateRoundLevelMap.ts'
 import {
   CURRENT_SAVE_SCHEMA_VERSION,
@@ -18,9 +18,6 @@ import type {
 import {
   createSavedFormation,
 } from '../transforms/roundStateSaveTransforms.ts'
-import {
-  createSavedRoundMap,
-} from '../transforms/roundMapSaveTransforms.ts'
 import type {
   SaveValidationDependencies,
 } from '../validation/saveValidationTypes.ts'
@@ -30,6 +27,11 @@ import {
 import {
   repairRoundTransactions,
 } from './repairRoundTransactions.ts'
+import {
+  compactRepairedDefaultChampion,
+  isSavedDefaultChampionRecord,
+  repairSavedDefaultChampion,
+} from './repairSavedChampion.ts'
 
 type JsonRecord = Record<string, unknown>
 
@@ -402,11 +404,11 @@ function createRepairDefaults(
       : 0
   const savedRoundMap = isRecord(candidate.currentRound.roundMap)
     ? candidate.currentRound.roundMap
-    : createSavedRoundMap(generateRoundLevelMap({
+    : generateRoundLevelMapRecord({
         content: dependencies.levelContent,
         monsters: dependencies.monsters,
         randomSource: () => 0,
-      }))
+      })
   const emptyFormation = createEmptyFormation({
     config: dependencies.formationConfig,
     formationId: 'current-formation',
@@ -463,18 +465,29 @@ export function repairSaveDocument(
     candidate,
   ) as MigratedSaveCandidate
   const repairs: SaveRepair[] = []
+  const defaults = createRepairDefaults(document, dependencies)
+
+  if (isSavedDefaultChampionRecord(document.champion)) {
+    delete defaults.champion
+    repairSavedDefaultChampion({
+      dependencies,
+      document,
+      repairs,
+    })
+  }
 
   repairFields({
-    defaults: createRepairDefaults(document, dependencies),
+    defaults,
     path: '',
     repairs,
     target: document,
   })
+  compactRepairedDefaultChampion(document, dependencies)
   repairBattle(document.currentRound, repairs)
   repairFusionPhase(document.currentRound, repairs)
   repairRecruitmentPhase(document.currentRound, repairs)
   repairNullableRecords(document.currentRound, repairs)
-  repairSavedSnapshots(document, repairs)
+  repairSavedSnapshots(document, repairs, dependencies)
   repairRoundTransactions(document, repairs)
 
   return {

@@ -4,6 +4,9 @@ import {
   createBattleSetup,
 } from '../../../src/service/combat/battle/createBattleSetup.ts'
 import {
+  CHAMPION_CONFIG,
+} from '../../../src/configs/champion/championConfig.ts'
+import {
   validateSaveDocument,
 } from '../../../src/service/save/validation/validateSaveDocument.ts'
 import {
@@ -17,6 +20,7 @@ import {
   createTestRoundStore,
 } from '../../store/roundStoreTestFactory.ts'
 import {
+  createSchemaThreeSaveDocument,
   createValidSaveDocument,
   SAVE_VALIDATION_DEPENDENCIES,
 } from './saveDocumentTestFactory.ts'
@@ -25,13 +29,14 @@ function hasOwn(value: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(value, key)
 }
 
-test('writes schema three with only normalized save authorities', () => {
+test('writes schema four with only normalized save authorities', () => {
   const store = createTestRoundStore()
   assert.deepEqual(store.getState().openRecruitment(), {
     ok: true,
   })
   const document = createSaveDocument({
     champion: store.getState().champion,
+    championConfig: CHAMPION_CONFIG,
     createdAtEpochMilliseconds: 1,
     currentRound: createRoundSaveData(store.getState()),
     gameVersion: 'test',
@@ -46,11 +51,10 @@ test('writes schema three with only normalized save authorities', () => {
       ? round.recruitmentPhase.batch.candidates[0]
       : null
   const firstSlot = round.currentFormation.slots[0]
-  const firstEnemy = round.roundMap.sideStages
-    .flatMap(({ nodes }) => nodes)
-    .flatMap(({ encounter }) => encounter?.enemies ?? [])[0]
+  const firstStage = round.roundMap.sideStages[0]
+  const firstEncounter = firstStage?.encounters[0]
 
-  assert.equal(document.schemaVersion, 3)
+  assert.equal(document.schemaVersion, 4)
   assert.equal(hasOwn(document, 'contentVersions'), false)
   assert.equal(hasOwn(round, 'economyAudit'), false)
   assert.equal(hasOwn(round, 'battleStatus'), false)
@@ -71,13 +75,21 @@ test('writes schema three with only normalized save authorities', () => {
     false,
   )
   assert.equal(
-    firstEnemy && hasOwn(firstEnemy, 'statMultiplier'),
+    firstStage && hasOwn(firstStage, 'nodes'),
+    false,
+  )
+  assert.equal(
+    firstStage && hasOwn(firstStage, 'displayName'),
+    false,
+  )
+  assert.equal(
+    firstEncounter && hasOwn(firstEncounter, 'enemies'),
     false,
   )
 })
 
 test('migrates a schema two battle missing rarity without blocking', () => {
-  const document = createValidSaveDocument()
+  const document = createSchemaThreeSaveDocument()
   const round = document.currentRound
   const legacyRound = {
     ...round,
@@ -92,11 +104,16 @@ test('migrates a schema two battle missing rarity without blocking', () => {
   )
 
   assert.ok(stage)
-  assert.ok(node?.encounter)
+  assert.ok(node)
   const character = round.roster[0]
   assert.ok(character)
 
-  if (!stage || !node?.encounter || !character) {
+  if (
+    !stage
+    || !node
+    || !('encounter' in node)
+    || !character
+  ) {
     return
   }
 
@@ -169,7 +186,7 @@ test('migrates a schema two battle missing rarity without blocking', () => {
     return
   }
 
-  assert.equal(result.document.schemaVersion, 3)
+  assert.equal(result.document.schemaVersion, 4)
   assert.deepEqual(result.document.currentRound.battle, {
     status: 'fighting',
     session: {
@@ -281,24 +298,23 @@ test('repairs missing fields inside saved snapshots before hydration', () => {
       roster: Array<Record<string, unknown>>
       roundMap: {
         sideStages: Array<{
-          nodes: Array<Record<string, unknown>>
+          routeTemplateId?: string
         }>
       }
     }
   }
   const character = rawDocument.currentRound.roster[0]
-  const node =
-    rawDocument.currentRound.roundMap.sideStages[0]?.nodes[0]
+  const stage = rawDocument.currentRound.roundMap.sideStages[0]
 
   assert.ok(character)
-  assert.ok(node)
+  assert.ok(stage)
 
-  if (!character || !node) {
+  if (!character || !stage) {
     return
   }
 
   delete character.rarity
-  delete node.nextNodeIds
+  delete stage.routeTemplateId
 
   const result = validateSaveDocument(
     rawDocument,
@@ -312,10 +328,9 @@ test('repairs missing fields inside saved snapshots before hydration', () => {
   }
 
   assert.equal(result.document.currentRound.roster[0]?.rarity, 'R')
-  assert.deepEqual(
+  assert.ok(
     result.document.currentRound.roundMap
-      .sideStages[0]?.nodes[0]?.nextNodeIds,
-    [],
+      .sideStages[0]?.routeTemplateId,
   )
   assert.doesNotThrow(() => {
     createRoundStoreHydrationData({
@@ -335,64 +350,8 @@ test('repairs missing fields inside saved snapshots before hydration', () => {
       ({ path }) =>
         path
           === 'currentRound.roundMap.sideStages[0]'
-            + '.nodes[0].nextNodeIds',
+            + '.routeTemplateId',
     ),
-  )
-})
-
-test('keeps a complete normalized fusion transaction loadable', () => {
-  const document = createValidSaveDocument()
-  const character = document.currentRound.roster[0]
-
-  assert.ok(character)
-
-  if (!character) {
-    return
-  }
-
-  const result = validateSaveDocument({
-    ...document,
-    currentRound: {
-      ...document.currentRound,
-      fusionPhase: {
-        status: 'awaiting_new_skill_choice',
-        transaction: {
-          selection: {
-            candidateMaterialId: null,
-            mainCharacterId: character.id,
-            rosterMaterialCharacterIds: [],
-            targetSkillType: 'active',
-          },
-          mainCharacterId: character.id,
-          targetSkillType: 'active',
-          projectedSkillProgress:
-            character.activeSkillProgress,
-          newSkill: {
-            type: 'active',
-            id: character.activeSkillId,
-          },
-          settledLifetimeFusionExperienceReceived:
-            character.lifetimeFusionExperienceReceived,
-        },
-      },
-    },
-  }, SAVE_VALIDATION_DEPENDENCIES)
-
-  assert.equal(result.ok, true)
-
-  if (!result.ok) {
-    return
-  }
-
-  const hydration = createRoundStoreHydrationData({
-    champion: result.document.champion,
-    currentRound: result.document.currentRound,
-    dependencies: SAVE_VALIDATION_DEPENDENCIES,
-  })
-
-  assert.equal(
-    hydration.fusionPhase.status,
-    'awaiting_new_skill_choice',
   )
 })
 

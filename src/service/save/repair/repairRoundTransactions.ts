@@ -70,7 +70,13 @@ function hasValidFusionTransaction(
 
   return phase.status === 'awaiting_active_skill_branch_choice'
     && phase.source === 'fusion'
-    && isRecord(transaction.settledMainCharacter)
+    && typeof transaction.settledActiveSkillId === 'string'
+    && isRecord(transaction.settledActiveSkillProgress)
+    && typeof transaction
+      .settledLifetimeFusionExperienceReceived === 'number'
+    && Number.isFinite(
+      transaction.settledLifetimeFusionExperienceReceived,
+    )
 }
 
 function repairFusion(

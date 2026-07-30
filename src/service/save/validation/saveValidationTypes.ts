@@ -27,9 +27,13 @@ export interface SaveValidationDependencies {
   readonly characterGenerationConfig: CharacterGenerationConfig
   readonly battleConfig: BattleConfig
   readonly championConfig: ChampionConfig
+  readonly championConfigVersions:
+    Readonly<Record<number, ChampionConfig>>
   readonly formationConfig: FormationConfig
   readonly fusionConfig: FusionConfig
   readonly levelContent: LevelContentConfig
+  readonly levelContentVersions:
+    Readonly<Record<string, LevelContentConfig>>
   readonly monsters: readonly MonsterConfig[]
   readonly recruitmentConfig: RecruitmentConfig
 }

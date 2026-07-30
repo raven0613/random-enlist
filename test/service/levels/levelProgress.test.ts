@@ -16,6 +16,7 @@ function createBranchingStage(): GeneratedStage {
   return {
     id: 'generated-branching-stage',
     blueprintId: 'branching-stage',
+    routeTemplateId: 'branching-route',
     displayName: '分岔測試地點',
     description: '測試合法節點推進。',
     difficulty: 'low',
@@ -51,6 +52,7 @@ function createBranchingStage(): GeneratedStage {
       {
         id: 'boss',
         type: 'boss',
+        encounterTemplateId: null,
         displayName: '首領',
         description: '首領戰。',
         nextNodeIds: [],
