@@ -33,6 +33,7 @@
 
   h2 {
     font: 800 clamp(1.25rem, 2vw, 1.75rem)/1 var(--font-display);
+    white-space: nowrap;
   }
 }
 

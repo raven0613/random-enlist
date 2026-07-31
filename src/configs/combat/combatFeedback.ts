@@ -100,6 +100,8 @@ export const COMBAT_FEEDBACK_CONFIG = {
       gale_arrow: 0x55e2bd,
       poison_knife: 0xb982ff,
       explosive_fireball: 0xff754f,
+      tactical_mark: 0xf1b75b,
+      abnormal_resonance: 0xa98cff,
     },
     passiveAbilityFallback: 0xf3cf68,
     passiveAbilities: {

@@ -64,7 +64,7 @@
 
 .battle-party-member__name {
   overflow: hidden;
-  font: 800 0.5rem/1.1 var(--font-display);
+  font: 800 0.65rem/1.1 var(--font-display);
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -87,7 +87,7 @@
   border: 1px solid var(--color-ink);
   background: rgba(243, 236, 217, 0.9);
   color: var(--color-accent-dark);
-  font: 900 0.5rem/1 var(--font-mono);
+  font: 900 0.65rem/1 var(--font-mono);
   letter-spacing: 0.05em;
   transform: translate(-50%, -50%);
 }
@@ -102,7 +102,7 @@
   gap: 3px;
   min-width: 0;
   margin-bottom: 1px;
-  font: 800 0.42rem/1 var(--font-mono);
+  font: 800 0.6rem/1 var(--font-mono);
 
   span {
     color: var(--color-ink-soft);
@@ -230,7 +230,7 @@
   background: var(--color-paper-deep);
   color: var(--color-ink);
   cursor: pointer;
-  font: 750 0.5rem/1.2 var(--font-mono);
+  font: 750 0.65rem/1.2 var(--font-mono);
 }
 
 .battle-log-panel__entry {

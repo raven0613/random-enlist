@@ -74,9 +74,9 @@ export function BattleViewport() {
   )
   const stage = activeExpedition
     ? [
-        ...roundMap.sideStages,
-        roundMap.finalStage,
-      ].find(({ id }) => id === activeExpedition.stageId) ?? null
+      ...roundMap.sideStages,
+      roundMap.finalStage,
+    ].find(({ id }) => id === activeExpedition.stageId) ?? null
     : null
   const currentNode = stage?.nodes.find(
     ({ id }) => id === activeExpedition?.currentNodeId,
@@ -163,7 +163,7 @@ export function BattleViewport() {
         ) : !stage || !activeExpedition ? (
           <div className="battle-viewport__empty">
             <div aria-hidden="true"><span>⌖</span></div>
-            <strong>先從區域地圖選擇遠征</strong>
+            <strong>先從區域地圖選擇探索地點</strong>
             <p>
               本輪 {roundMap.sideStages.length} 個前置關卡都已生成並可立即挑戰。
             </p>

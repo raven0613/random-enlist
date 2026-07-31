@@ -97,6 +97,12 @@ export type ActiveSkillEffectCondition =
       readonly count: number
     }
   | {
+      readonly type:
+        | 'target_status_category_count_at_least'
+        | 'target_initial_status_category_count_at_least'
+      readonly count: number
+    }
+  | {
       readonly type: 'actual_health_damage_greater_than'
       readonly amount: number
     }
@@ -210,6 +216,11 @@ export type ActiveSkillEffectDefinition =
             readonly radius: number
             readonly multiplier: number
           }
+        | {
+            readonly type: 'target_status_categories'
+            readonly multiplierPerCategory: number
+            readonly maximumCategories: number
+          }
       )[]
       readonly triggersOnHitAbilities?: boolean
     }
@@ -295,6 +306,12 @@ export type ActiveSkillEffectDefinition =
       readonly maximumTargetStacks: number
       readonly durationSeconds: number
       readonly maximumTransfers: number
+    }
+  | ActiveSkillEffectDefinitionBase & {
+      readonly type: 'extend_status_durations'
+      readonly seconds: number
+      readonly maximumStatuses: number
+      readonly minimumStatusCategories: number
     }
 
 export type ActiveSkillConditionalCast =

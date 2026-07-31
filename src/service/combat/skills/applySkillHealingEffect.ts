@@ -2,8 +2,11 @@ import type {
   ActiveSkillEffectDefinition,
 } from '../../../configs/combat/activeSkills.ts'
 import {
-  applyHealing,
-} from '../battle/applyCombatHealing.ts'
+  applyHealingWithPassiveEffects,
+} from '../passives/applyHealingWithPassiveEffects.ts'
+import type {
+  BattleConfig,
+} from '../../../configs/combat/battleConfig.ts'
 import type {
   BattleEvent,
   CombatDamageResult,
@@ -22,6 +25,9 @@ type HealingEffect = Extract<
 
 interface ApplySkillHealingEffectInput {
   readonly activeSkillId: string
+  readonly actionId: string
+  readonly battleConfig: BattleConfig
+  readonly battleId: string
   readonly combatants: readonly CombatantState[]
   readonly damageResults: readonly CombatDamageResult[]
   readonly effect: HealingEffect
@@ -29,6 +35,9 @@ interface ApplySkillHealingEffectInput {
   readonly sourceHealingPower?: number
   readonly sourceId: string
   readonly target: CombatantState
+  readonly effectExecutionBudget: number
+  readonly nextEffectSequence: number
+  readonly simulationTimeSeconds: number
 }
 
 export function applySkillHealingEffect(
@@ -36,6 +45,8 @@ export function applySkillHealingEffect(
 ): {
   readonly combatants: readonly CombatantState[]
   readonly events: readonly BattleEvent[]
+  readonly effectExecutions: number
+  readonly nextEffectSequence: number
 } {
   const { effect, target } = input
   let requestedAmount: number
@@ -74,19 +85,27 @@ export function applySkillHealingEffect(
       break
   }
 
-  const result = applyHealing({
+  const result = applyHealingWithPassiveEffects({
+    actionId: input.actionId,
+    battleConfig: input.battleConfig,
+    battleId: input.battleId,
     combatants: input.combatants,
+    effectExecutionBudget: input.effectExecutionBudget,
     effectSource: {
       type: 'active_skill',
       activeSkillId: input.activeSkillId,
     },
+    nextEffectSequence: input.nextEffectSequence,
     requestedAmount,
+    simulationTimeSeconds: input.simulationTimeSeconds,
     sourceId: input.sourceId,
     targetId: target.instanceId,
   })
 
   return {
     combatants: result.combatants,
-    events: result.event ? [result.event] : [],
+    events: result.events,
+    effectExecutions: result.effectExecutions,
+    nextEffectSequence: result.nextEffectSequence,
   }
 }

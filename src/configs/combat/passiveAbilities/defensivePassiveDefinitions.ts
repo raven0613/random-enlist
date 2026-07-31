@@ -260,3 +260,64 @@ export const LIGHT_STEP_DEFINITION = {
     },
   },
 } as const satisfies PassiveAbilityDefinition
+
+function createOverflowShield(
+  healingRatio: number,
+  maximumHealthRatio: number,
+  durationSeconds: number,
+) {
+  return {
+    effectId: 'overflow_shield',
+    role: 'feature',
+    type: 'reaction',
+    trigger: {
+      type: 'healing_threshold_crossed',
+      healthRatio: 0.7,
+      internalCooldownSeconds: 4,
+    },
+    target: 'event_target',
+    actions: [{
+      type: 'apply_healing_ratio_shield',
+      healingRatio,
+      maximumHealthRatio,
+      durationSeconds,
+      statusId: 'overflow_care_shield',
+    }],
+  } as const
+}
+
+export const OVERFLOW_CARE_DEFINITION = {
+  id: 'overflow_care',
+  displayName: '溢流照護',
+  iconId: 'overflow_care',
+  baseEffects: [{
+    effectId: 'received_healing',
+    role: 'core',
+    type: 'received_healing_multiplier',
+    multiplier: 1.12,
+  }],
+  upgrades: {
+    level2: {
+      replaceEffects: [{
+        effectId: 'received_healing',
+        role: 'core',
+        type: 'received_healing_multiplier',
+        multiplier: 1.15,
+      }],
+    },
+    level3: {
+      addEffects: [createOverflowShield(0.2, 0.06, 4)],
+    },
+    level4: {
+      replaceEffects: [{
+        effectId: 'received_healing',
+        role: 'core',
+        type: 'received_healing_multiplier',
+        multiplier: 1.18,
+      }],
+    },
+    level5: {
+      replaceEffects: [createOverflowShield(0.35, 0.1, 5)],
+    },
+  },
+} as const satisfies PassiveAbilityDefinition

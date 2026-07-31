@@ -4,7 +4,6 @@
   grid-template-rows: auto auto auto;
   gap: 6px;
   align-items: center;
-  min-width: 244px;
   width: 100%;
   max-width: 300px;
   height: 100%;
@@ -62,7 +61,17 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
+    dl {
+      display: flex;
+      gap: 5px;
+      min-width: 0;
+      color: var(--color-ink-soft);
+      font: 700 0.6rem/1.2 var(--font-mono);
+    }
+  
+    dd {
+      color: var(--color-ink);
+    }
 }
 
 .roster-member-card__formation-badge {
@@ -76,23 +85,10 @@
 
 .roster-member-card__details {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
   grid-column: 1 / -1;
   gap: 3px;
   align-items: center;
   min-width: 0;
-
-  dl {
-    display: flex;
-    gap: 5px;
-    min-width: 0;
-    color: var(--color-ink-soft);
-    font: 700 0.49rem/1.2 var(--font-mono);
-  }
-
-  dd {
-    color: var(--color-ink);
-  }
 }
 
 .roster-member-card--compact {
@@ -105,23 +101,23 @@
   grid-column: 1 / -1;
 
   div {
-    gap: 1px;
+    gap: 3px;
     padding: 3px 2px;
   }
 
   dt {
-    font-size: 0.42rem;
+    font-size: 0.6rem;
   }
 
   dd {
-    font-size: 0.5rem;
+    font-size: 0.65rem;
   }
 }
 
 .roster-member-card__abilities {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2px;
+  grid-template-columns: 1fr 1.5fr 1.5fr;
+  gap: 4px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -145,7 +141,7 @@
   & > span,
   & > small {
     color: var(--color-ink-soft);
-    font: 700 0.46rem/1.15 var(--font-mono);
+    font: 700 0.65rem/1.15 var(--font-mono);
     white-space: nowrap;
   }
 
@@ -155,7 +151,7 @@
 
   & > strong {
     overflow: hidden;
-    font: 700 0.56rem/1.15 var(--font-body);
+    font: 700 0.7rem/1.15 var(--font-body);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

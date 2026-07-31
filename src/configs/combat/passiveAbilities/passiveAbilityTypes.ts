@@ -47,6 +47,10 @@ export type PassiveAbilityModifierDefinition =
       readonly type: 'active_skill_progress_floor'
       readonly ratio: number
     }
+  | PassiveAbilityEffectDefinitionBase & {
+      readonly type: 'received_healing_multiplier'
+      readonly multiplier: number
+    }
 
 export type PassiveAbilityReactionTrigger =
   | {
@@ -77,6 +81,15 @@ export type PassiveAbilityReactionTrigger =
       readonly healthRatio: number
       readonly maximumTriggersPerBattle: 1
     }
+  | {
+      readonly type: 'other_ally_forced_displacement'
+      readonly internalCooldownSeconds: number
+    }
+  | {
+      readonly type: 'healing_threshold_crossed'
+      readonly healthRatio: number
+      readonly internalCooldownSeconds: number
+    }
 
 export type PassiveAbilityReactionTarget =
   | 'source'
@@ -99,6 +112,14 @@ export type PassiveAbilityReactionAction =
   | {
       readonly type: 'grant_active_skill_progress'
       readonly ratio: number
+      readonly minimumMovedTargets?: number
+    }
+  | {
+      readonly type: 'apply_healing_ratio_shield'
+      readonly healingRatio: number
+      readonly maximumHealthRatio: number
+      readonly durationSeconds: number
+      readonly statusId: string
     }
 
 export type PassiveAbilityReactionDefinition =

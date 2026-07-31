@@ -48,6 +48,11 @@
     }
   }
 
+  .assigned {
+    background: var(--color-accent-dark);
+    color: var(--color-paper);
+  }
+
   input[type='text'] {
     min-width: 0;
     min-height: 34px;
@@ -140,6 +145,6 @@
   }
 
   .formation-overlay__heading {
-    grid-template-columns: minmax(190px, 0.7fr) minmax(260px, 1fr) auto;
+    grid-template-columns: minmax(190px, 0.7fr) minmax(270px, 1fr) auto;
   }
 }

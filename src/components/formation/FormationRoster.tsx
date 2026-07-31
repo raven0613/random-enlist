@@ -62,6 +62,7 @@ export function FormationRoster({
                 />
                 <button
                   type="button"
+                  className={isAssigned ? "assigned" : ""}
                   onClick={() => onToggleMember(character.id)}
                 >
                   {isAssigned

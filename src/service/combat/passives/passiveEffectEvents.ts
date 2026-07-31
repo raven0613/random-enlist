@@ -34,6 +34,23 @@ export type PassiveEffectEvent =
       readonly targetId: string
       readonly distance: number
     }
+  | {
+      readonly type: 'forced_displacement_completed'
+      readonly actionId: string
+      readonly sourceId: string
+      readonly movedTargetIds: readonly string[]
+      readonly simulationTimeSeconds: number
+    }
+  | {
+      readonly type: 'healing_completed'
+      readonly actionId: string
+      readonly sourceId: string
+      readonly targetId: string
+      readonly targetHealthBeforeHealing: number
+      readonly targetHealthAfterHealing: number
+      readonly actualHealing: number
+      readonly simulationTimeSeconds: number
+    }
 
 export function getPassiveEventActionId(
   event: PassiveEffectEvent,
@@ -73,6 +90,10 @@ export function getPassiveEventTargetId(
   if (event.type === 'damage_group_completed') {
     return event.damageRecords[0]?.damageResult.targetId
       ?? event.sourceId
+  }
+
+  if (event.type === 'forced_displacement_completed') {
+    return event.movedTargetIds[0] ?? event.sourceId
   }
 
   return event.targetId

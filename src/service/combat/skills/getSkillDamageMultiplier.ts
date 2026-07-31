@@ -4,6 +4,9 @@ import type {
 import type {
   CombatantState,
 } from '../battle/combatTypes.ts'
+import {
+  getNegativeStatusCategories,
+} from '../statuses/statusCategories.ts'
 
 export function getSkillDamageMultiplier(
   effect: Extract<
@@ -85,6 +88,12 @@ export function getSkillDamageMultiplier(
         ) {
           multiplier *= scaling.multiplier
         }
+        break
+      case 'target_status_categories':
+        multiplier += Math.min(
+          getNegativeStatusCategories(target.statuses).size,
+          scaling.maximumCategories,
+        ) * scaling.multiplierPerCategory
         break
     }
   }

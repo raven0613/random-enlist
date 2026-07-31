@@ -62,11 +62,6 @@ export function RosterPanel() {
         <div>
           <p className="section-kicker">Active Contracts</p>
           <h2 id="roster-heading">成員欄</h2>
-          <p className="roster-panel__context">
-            {isExpanded
-              ? '全部正式成員'
-              : '正式成員預覽'}
-          </p>
         </div>
         <div className="roster-panel__actions">
           <strong>{roster.length} / {rosterCapacity}</strong>

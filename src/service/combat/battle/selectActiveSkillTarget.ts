@@ -16,6 +16,9 @@ import type {
 import {
   selectCombatTarget,
 } from './selectCombatTarget.ts'
+import {
+  getNegativeStatusCategories,
+} from '../statuses/statusCategories.ts'
 
 function selectLowestHealthAlly(
   source: CombatantState,
@@ -215,6 +218,81 @@ function selectMostEnemiesInArea(
   })[0] ?? null
 }
 
+function selectHighestPredictedStatusArea(
+  source: CombatantState,
+  combatants: readonly CombatantState[],
+  skill: ResolvedActiveSkillConfig,
+  battleConfig: BattleConfig,
+): CombatantState | null {
+  const maximumDistance = getMaximumCastDistance(
+    skill,
+    battleConfig,
+  )
+  const radius = skill.targeting.areaTargetRadius ?? 0
+  const enemies = combatants.filter(
+    (candidate) =>
+      candidate.isAlive
+      && candidate.teamId !== source.teamId,
+  )
+  const candidates = enemies.filter(
+    (candidate) =>
+      getDistanceBetweenCombatantEdges(source, candidate)
+        <= maximumDistance,
+  )
+  const damage = skill.effects.find(
+    ({ type }) => type === 'damage',
+  )
+  const categoryScaling = damage?.type === 'damage'
+    ? damage.scalings?.find(
+        ({ type }) => type === 'target_status_categories',
+      )
+    : undefined
+  const getPrediction = (center: CombatantState) => {
+    const hits = enemies.filter(
+      (candidate) =>
+        Math.abs(candidate.positionX - center.positionX)
+          <= radius,
+    )
+    const totalMultiplier = hits.reduce(
+      (total, candidate) =>
+        total
+        + (
+          damage?.type === 'damage'
+            ? damage.damageMultiplier
+            : 0
+        )
+        + (
+          categoryScaling?.type === 'target_status_categories'
+            ? Math.min(
+                getNegativeStatusCategories(
+                  candidate.statuses,
+                ).size,
+                categoryScaling.maximumCategories,
+              ) * categoryScaling.multiplierPerCategory
+            : 0
+        ),
+      0,
+    )
+
+    return {
+      hitCount: hits.length,
+      totalMultiplier,
+    }
+  }
+
+  return [...candidates].sort((first, second) => {
+    const firstPrediction = getPrediction(first)
+    const secondPrediction = getPrediction(second)
+
+    return secondPrediction.totalMultiplier
+      - firstPrediction.totalMultiplier
+      || secondPrediction.hitCount - firstPrediction.hitCount
+      || getDistanceBetweenCombatantEdges(source, first)
+        - getDistanceBetweenCombatantEdges(source, second)
+      || first.instanceId.localeCompare(second.instanceId)
+  })[0] ?? null
+}
+
 export function selectActiveSkillTarget(
   source: CombatantState,
   combatants: readonly CombatantState[],
@@ -256,6 +334,13 @@ export function selectActiveSkillTarget(
       )
     case TARGET_PRIORITIES.mostEnemiesInArea:
       return selectMostEnemiesInArea(
+        source,
+        combatants,
+        skill,
+        battleConfig,
+      )
+    case TARGET_PRIORITIES.highestPredictedStatusArea:
+      return selectHighestPredictedStatusArea(
         source,
         combatants,
         skill,

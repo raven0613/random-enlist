@@ -4,6 +4,8 @@ export interface PassiveRuntimeState {
   readonly consumedEffectIds: readonly string[]
   readonly lastTriggeredGroupIdByEffectId:
     Readonly<Record<string, string>>
+  readonly nextAvailableTimeByEffectId:
+    Readonly<Record<string, number>>
 }
 
 export function createPassiveRuntimeState(): PassiveRuntimeState {
@@ -12,5 +14,6 @@ export function createPassiveRuntimeState(): PassiveRuntimeState {
     armedEffectIds: [],
     consumedEffectIds: [],
     lastTriggeredGroupIdByEffectId: {},
+    nextAvailableTimeByEffectId: {},
   }
 }

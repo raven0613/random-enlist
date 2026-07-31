@@ -31,7 +31,10 @@ function createStatus(input: ApplyStatusInput): StatusInstance {
     targetId: input.target.instanceId,
     tags: [...definition.tags],
     remainingSeconds: definition.durationSeconds,
-    stacks: 1,
+    maximumRemainingSeconds: definition.durationSeconds,
+    stacks: definition.payload.type === 'cooperative_mark'
+      ? definition.maximumStacks
+      : 1,
     maximumStacks: definition.maximumStacks,
     stackingGroup: definition.stackingGroup,
     stackingScope: definition.stackingScope,
@@ -68,7 +71,7 @@ function createStatus(input: ApplyStatusInput): StatusInstance {
         : null,
     remainingShield:
       definition.payload.type === 'shield'
-        ? (
+        ? definition.payload.absoluteAmount ?? (
             definition.payload.scalingAttribute === 'defense'
               ? input.sourceDefensePower
                 ?? input.sourceAttackPower
@@ -76,6 +79,10 @@ function createStatus(input: ApplyStatusInput): StatusInstance {
                 ?? input.sourceAttackPower
           ) * definition.payload.amountMultiplier
         : null,
+    consumedByIds:
+      definition.payload.type === 'cooperative_mark'
+        ? []
+        : undefined,
   }
 }
 

@@ -79,6 +79,10 @@ export function RosterMemberCard({
               編隊中
             </span>
           ) : null}
+          <dl>
+            <dt>會費</dt>
+            <dd>+${cardPresentation.duesPerSecond}/秒</dd>
+          </dl>
         </div>
         <h3>{character.name}</h3>
         <p>{CHARACTER_STATUS_LABELS[character.status]}</p>
@@ -101,11 +105,6 @@ export function RosterMemberCard({
       />
 
       <div className="roster-member-card__details">
-        <dl>
-          <dt>會費</dt>
-          <dd>+${cardPresentation.duesPerSecond}/秒</dd>
-        </dl>
-
         <ul
           className="roster-member-card__abilities"
           aria-label={`${character.name}的能力`}

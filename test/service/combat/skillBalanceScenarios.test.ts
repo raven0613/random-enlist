@@ -183,6 +183,30 @@ const SCENARIOS = [
       })],
     ),
   },
+  {
+    focusSkillId: 'tactical_mark',
+    name: 'four-member focus fire',
+    setup: createBattleSetup(
+      [
+        createFocus('tactical_mark', 'A', 30),
+        createAlly('mark-ally-a', 32),
+        createAlly('mark-ally-b', 34),
+        createAlly('mark-ally-c', 36),
+      ],
+      [createEnemy('marked-target', 62)],
+    ),
+  },
+  {
+    focusSkillId: 'abnormal_resonance',
+    name: 'status detonation area',
+    setup: createBattleSetup(
+      [createFocus('abnormal_resonance', 'A', 30)],
+      [
+        createEnemy('resonance-a', 58),
+        createEnemy('resonance-b', 62),
+      ],
+    ),
+  },
 ] as const satisfies readonly BalanceScenario[]
 
 function runScenario(
@@ -212,7 +236,7 @@ function runScenario(
   }
 }
 
-test('the eight documented balance scenarios stay deterministic and exercise every public skill', () => {
+test('documented balance scenarios stay deterministic and exercise every public skill', () => {
   assert.equal(SCENARIOS.length, ACTIVE_SKILLS.length)
   assert.deepEqual(
     new Set(SCENARIOS.map(({ focusSkillId }) => focusSkillId)),

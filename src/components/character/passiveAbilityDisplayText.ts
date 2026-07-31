@@ -184,6 +184,57 @@ function formatPassiveReaction(
         `Cannot format passive effect ${effect.effectId}: required rescue action was not found`,
       )
     }
+    case 'other_ally_forced_displacement': {
+      const progressActions = effect.actions.flatMap(
+        (action) =>
+          action.type === 'grant_active_skill_progress'
+            ? [action]
+            : [],
+      )
+      const base = progressActions.find(
+        (action) =>
+          action.type === 'grant_active_skill_progress'
+          && action.minimumMovedTargets === undefined,
+      )
+      const multi = progressActions.find(
+        (action) =>
+          action.type === 'grant_active_skill_progress'
+          && action.minimumMovedTargets !== undefined,
+      )
+
+      if (
+        base?.type !== 'grant_active_skill_progress'
+        && multi?.type === 'grant_active_skill_progress'
+      ) {
+        return [
+          `其他隊友同一次行動強制位移至少 ${multi.minimumMovedTargets} 名敵人時，額外獲得 ${formatPercentage(multi.ratio)} 主動技能進度`,
+        ]
+      }
+
+      if (base?.type !== 'grant_active_skill_progress') {
+        throw new Error(
+          `Cannot format passive effect ${effect.effectId}: missing displacement progress`,
+        )
+      }
+
+      const multiText = multi
+        ? `，位移至少 ${multi.minimumMovedTargets} 名時再獲得 ${formatPercentage(multi.ratio)}`
+        : ''
+
+      return [
+        `其他隊友強制位移敵人時獲得 ${formatPercentage(base.ratio)} 主動技能進度${multiText}，每 ${trigger.internalCooldownSeconds} 秒最多一次`,
+      ]
+    }
+    case 'healing_threshold_crossed': {
+      const action = requireReactionAction(
+        effect,
+        'apply_healing_ratio_shield',
+      )
+
+      return [
+        `其他隊友的治療使生命由低於 ${formatPercentage(trigger.healthRatio)} 達到門檻時，獲得實際治療量 ${formatPercentage(action.healingRatio)} 的護盾，上限為 ${formatPercentage(action.maximumHealthRatio)} 最大生命，持續 ${action.durationSeconds} 秒`,
+      ]
+    }
   }
 }
 
@@ -208,6 +259,10 @@ function formatPassiveEffect(
     case 'active_skill_progress_floor':
       return [
         `戰鬥開始與每次施放後，主動技能條從 ${formatPercentage(effect.ratio)} 開始`,
+      ]
+    case 'received_healing_multiplier':
+      return [
+        `受到的治療提高 ${formatIncrease(effect.multiplier)}`,
       ]
     case 'reaction':
       return formatPassiveReaction(effect)

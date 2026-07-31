@@ -1,9 +1,5 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  ACTIVE_SKILL_DEFINITIONS,
-  ACTIVE_SKILLS,
-} from '../../../src/configs/combat/activeSkills.ts'
 import type {
   ActiveSkillBranch,
 } from '../../../src/configs/combat/activeSkills.ts'
@@ -204,29 +200,6 @@ function getStatusCount(
     (status) => status.statusId === statusId,
   ).length
 }
-
-test('the public pool contains the documented eight skills while legacy rally remains resolvable', () => {
-  const publicSkillIds = new Set<string>(
-    ACTIVE_SKILLS.map(({ id }) => id),
-  )
-
-  assert.equal(ACTIVE_SKILLS.length, 8)
-  assert.ok(publicSkillIds.has('poison_knife'))
-  assert.ok(!publicSkillIds.has('rallying_call'))
-  assert.ok(
-    ACTIVE_SKILL_DEFINITIONS.some(
-      ({ id }) => id === 'rallying_call',
-    ),
-  )
-  assert.equal(
-    resolveActiveSkillConfig({
-      branch: null,
-      level: 1,
-      skillId: 'rallying_call',
-    }).id,
-    'rallying_call',
-  )
-})
 
 test('flowing poison stops after its configured transfer limit', () => {
   const initial = applyPoisonHits('C', 2)

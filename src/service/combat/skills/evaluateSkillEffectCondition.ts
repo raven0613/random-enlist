@@ -5,6 +5,9 @@ import type {
   CombatDamageResult,
   CombatantState,
 } from '../battle/combatTypes.ts'
+import {
+  getNegativeStatusCategories,
+} from '../statuses/statusCategories.ts'
 
 interface EvaluateSkillEffectConditionInput {
   readonly condition: ActiveSkillEffectCondition
@@ -41,6 +44,13 @@ export function evaluateSkillEffectCondition({
       return new Set(hitTargetIds).size >= condition.count
     case 'hit_count_below':
       return new Set(hitTargetIds).size < condition.count
+    case 'target_status_category_count_at_least':
+      return getNegativeStatusCategories(target.statuses).size
+        >= condition.count
+    case 'target_initial_status_category_count_at_least':
+      return getNegativeStatusCategories(
+        initialTarget.statuses,
+      ).size >= condition.count
     case 'actual_health_damage_greater_than':
       return damageResults.some(
         ({ actualHealthDamage }) =>

@@ -3,14 +3,16 @@ import type {
 } from '../../../configs/combat/battleConfig.ts'
 import {
   applyDamageWithPassiveEffects,
+} from '../passives/applyDamageWithPassiveEffects.ts'
+import {
   executeDamageGroupPassives,
 } from '../passives/executePassiveEffects.ts'
 import type {
   PassiveDamageRecord,
 } from '../passives/passiveEffectEvents.ts'
 import {
-  applyHealing,
-} from '../battle/applyCombatHealing.ts'
+  applyHealingWithPassiveEffects,
+} from '../passives/applyHealingWithPassiveEffects.ts'
 import type {
   BattleEvent,
   CombatantState,
@@ -27,6 +29,7 @@ export interface AdvanceBattleStatusesInput {
   readonly effectExecutionBudget?: number
   readonly elapsedSeconds: number
   readonly nextEffectSequence?: number
+  readonly simulationTimeSeconds?: number
 }
 
 export interface AdvanceBattleStatusesResult {
@@ -159,6 +162,7 @@ export function advanceBattleStatuses({
     battleConfig.maximumSkillEffectExecutionsPerStep,
   elapsedSeconds,
   nextEffectSequence: initialEffectSequence = 1,
+  simulationTimeSeconds = 0,
 }: AdvanceBattleStatusesInput): AdvanceBattleStatusesResult {
   let nextCombatants = combatants
   let nextEffectSequence = initialEffectSequence
@@ -291,22 +295,33 @@ export function advanceBattleStatuses({
             }
           }
         } else if (status.payload.type === 'periodic_heal') {
-          const healingResult = applyHealing({
+          const actionId =
+            status.snapshot.skillContext?.actionId
+            ?? status.id
+          const healingResult = applyHealingWithPassiveEffects({
+            actionId,
+            battleConfig,
+            battleId,
             combatants: nextCombatants,
+            effectExecutionBudget:
+              remainingEffectExecutions,
             effectSource: status.snapshot.damageSource,
+            nextEffectSequence,
             requestedAmount:
               status.snapshot.sourceHealingPower
               * status.payload.healingMultiplierPerTick
               * status.stacks,
+            simulationTimeSeconds,
             sourceId: status.sourceId,
             targetId: status.targetId,
           })
 
           nextCombatants = healingResult.combatants
-
-          if (healingResult.event) {
-            events.push(healingResult.event)
-          }
+          nextEffectSequence =
+            healingResult.nextEffectSequence
+          remainingEffectExecutions -=
+            healingResult.effectExecutions
+          events.push(...healingResult.events)
         }
 
         triggers.push({

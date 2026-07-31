@@ -23,6 +23,7 @@ export interface PassiveCombatProfile {
   readonly activeSkillCooldownMultiplier: number
   readonly activeSkillDamageSnapshotMultiplier: number
   readonly activeSkillProgressFloor: number
+  readonly receivedHealingMultiplier: number
   readonly conditionalDamageModifiers:
     readonly ConditionalDamageModifier[]
   readonly reactions: readonly {
@@ -42,6 +43,7 @@ export function createPassiveCombatProfile(
   let activeSkillCooldownMultiplier = 1
   let activeSkillDamageSnapshotMultiplier = 1
   let activeSkillProgressFloor = 0
+  let receivedHealingMultiplier = 1
   const conditionalDamageModifiers:
     ConditionalDamageModifier[] = []
   const reactions: PassiveCombatProfile['reactions'][number][] =
@@ -78,6 +80,9 @@ export function createPassiveCombatProfile(
             effect.ratio,
           )
           break
+        case 'received_healing_multiplier':
+          receivedHealingMultiplier *= effect.multiplier
+          break
         case 'damage_multiplier':
           conditionalDamageModifiers.push({
             damageKinds: [...effect.damageKinds],
@@ -105,6 +110,7 @@ export function createPassiveCombatProfile(
     activeSkillCooldownMultiplier,
     activeSkillDamageSnapshotMultiplier,
     activeSkillProgressFloor,
+    receivedHealingMultiplier,
     conditionalDamageModifiers,
     reactions,
   }

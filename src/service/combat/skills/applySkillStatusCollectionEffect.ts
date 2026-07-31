@@ -7,7 +7,7 @@ import {
 } from '../battle/applyCombatDamage.ts'
 import {
   applyDamageWithPassiveEffects,
-} from '../passives/executePassiveEffects.ts'
+} from '../passives/applyDamageWithPassiveEffects.ts'
 import type {
   BattleEvent,
   CombatDamageResult,

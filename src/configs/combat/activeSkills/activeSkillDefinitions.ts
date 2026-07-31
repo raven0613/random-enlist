@@ -33,6 +33,12 @@ import {
 import {
   POISON_KNIFE_DEFINITION,
 } from './poisonKnifeDefinition.ts'
+import {
+  TACTICAL_MARK_DEFINITION,
+} from './tacticalMarkDefinition.ts'
+import {
+  ABNORMAL_RESONANCE_DEFINITION,
+} from './abnormalResonanceDefinition.ts'
 
 const EMPTY_FIXED_UPGRADES = {
   level2: {},
@@ -49,6 +55,8 @@ export const ACTIVE_SKILLS = [
   GALE_ARROW_DEFINITION,
   POISON_KNIFE_DEFINITION,
   EXPLOSIVE_FIREBALL_DEFINITION,
+  TACTICAL_MARK_DEFINITION,
+  ABNORMAL_RESONANCE_DEFINITION,
 ] as const satisfies readonly ActiveSkillDefinition[]
 
 const RALLYING_CALL_DEFINITION = {

@@ -236,6 +236,8 @@ export type BattleEvent =
       readonly sourceId: string
       readonly targetId: string
       readonly amount: number
+      readonly targetHealthBeforeHealing?: number
+      readonly targetHealthAfterHealing?: number
       readonly effectSource: CombatEffectSource
     }
   | {

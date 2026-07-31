@@ -221,6 +221,9 @@ function formatEffectCondition(
       return `命中至少 ${condition.count} 名敵人時`
     case 'hit_count_below':
       return `命中少於 ${condition.count} 名敵人時`
+    case 'target_status_category_count_at_least':
+    case 'target_initial_status_category_count_at_least':
+      return `目標有至少 ${condition.count} 類負面狀態時`
     case 'actual_health_damage_greater_than':
       return `造成超過 ${condition.amount} 生命傷害時`
     case 'target_status_exists':
@@ -271,6 +274,8 @@ function formatActiveSkillEffect(
               return `自身有 ${scaling.minimumStacks} 層${formatStatusLabel(scaling.statusId)}時，傷害變為 ${formatPercentage(effect.damageMultiplier * scaling.multiplier)}`
             case 'distance_to_impact':
               return `爆心半徑 ${scaling.radius} 內傷害變為 ${formatPercentage(effect.damageMultiplier * scaling.multiplier)}`
+            case 'target_status_categories':
+              return `每類負面狀態額外 ${formatPercentage(scaling.multiplierPerCategory)}，最多 ${scaling.maximumCategories} 類`
             case 'target_order':
               return ''
           }
@@ -362,6 +367,10 @@ function formatActiveSkillEffect(
         return `獲得 ${formatPercentage(payload.amountMultiplier)} ${attributeLabel}護盾，持續 ${effect.status.durationSeconds} 秒${lethalProtection}`
       }
 
+      if (payload.type === 'cooperative_mark') {
+        return `附加 ${effect.status.maximumStacks} 層協作標記，每名不同隊友命中時消耗 1 層並追加 ${formatPercentage(payload.damageMultiplierPerCharge)} 傷害，持續 ${effect.status.durationSeconds} 秒`
+      }
+
       return `疊 1 層${formatStatusLabel(effect.status.statusId)}，持續 ${effect.status.durationSeconds} 秒，最多 ${effect.status.maximumStacks} 層`
     }
     case 'forced_displacement':
@@ -388,5 +397,7 @@ function formatActiveSkillEffect(
       return `消耗${formatStatusLabel(effect.statusId)}，每層造成 ${formatPercentage(effect.damageMultiplierPerSnapshotStack)} 傷害`
     case 'transfer_statuses':
       return `將最多 ${effect.maximumStacksToTransfer} 層${formatStatusLabel(effect.statusId)}轉移至附近敵人，最多延續 ${effect.maximumTransfers} 次`
+    case 'extend_status_durations':
+      return `使剩餘時間最短的 ${effect.maximumStatuses} 個可延長負面狀態增加 ${effect.seconds} 秒`
   }
 }

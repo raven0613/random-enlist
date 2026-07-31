@@ -1,6 +1,6 @@
 .character-stat-list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1fr 1fr 1fr 1.5fr;
   margin: 0;
   border-block: 1px solid var(--color-ink-muted);
 
@@ -22,13 +22,13 @@
 
   dt {
     color: var(--color-ink-soft);
-    font: 700 0.58rem/1.2 var(--font-mono);
+    font: 700 0.65rem/1.2 var(--font-mono);
   }
 
   dd {
     margin: 0;
     overflow: hidden;
-    font: 800 0.76rem/1.2 var(--font-mono);
+    font: 800 0.8rem/1.2 var(--font-mono);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

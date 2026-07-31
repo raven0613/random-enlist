@@ -146,6 +146,8 @@ export function advanceBattleStep(
       battleConfig.maximumSkillEffectExecutionsPerStep,
     elapsedSeconds: battleConfig.fixedStepSeconds,
     nextEffectSequence: state.nextEffectSequence,
+    simulationTimeSeconds:
+      state.simulationTimeSeconds,
   })
   const previousCombatantsById = new Map(
     state.combatants.map((combatant) => [

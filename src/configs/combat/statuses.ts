@@ -60,10 +60,24 @@ export type StatusPayload =
       readonly type: 'shield'
       readonly amountMultiplier: number
       readonly scalingAttribute: 'attack' | 'defense'
+      readonly absoluteAmount?: number
       readonly lethalProtectionId?: string
     }
   | {
       readonly type: 'marker'
+    }
+  | {
+      readonly type: 'cooperative_mark'
+      readonly damageMultiplierPerCharge: number
+      readonly completionVulnerabilityRatio?: number
+      readonly completionVulnerabilitySeconds?: number
+      readonly completionVulnerabilityStatusId?: string
+      readonly consumerProgressRatio?: number
+      readonly maximumTransfers?: number
+      readonly transferMaximumDistance?: number
+      readonly transferDurationSeconds?: number
+      readonly restoredChargesPerTransfer?: number
+      readonly maximumRestoredCharges?: number
     }
 
 export interface StatusDefinition {

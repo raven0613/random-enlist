@@ -35,6 +35,7 @@ export interface StatusInstance {
   readonly targetId: string
   readonly tags: readonly StatusTag[]
   readonly remainingSeconds: number
+  readonly maximumRemainingSeconds?: number
   readonly stacks: number
   readonly maximumStacks: number
   readonly stackingGroup: string
@@ -49,6 +50,7 @@ export interface StatusInstance {
   readonly payload: StatusPayload
   readonly nextPeriodicTickSeconds: number | null
   readonly remainingShield: number | null
+  readonly consumedByIds?: readonly string[]
 }
 
 export interface ApplyStatusInput {

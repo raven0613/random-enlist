@@ -182,3 +182,89 @@ export const RESCUE_INSTINCT_DEFINITION = {
     },
   },
 } as const satisfies PassiveAbilityDefinition
+
+function createMomentumReaction(
+  effectId: string,
+  role: 'core' | 'feature',
+  progressRatio: number,
+  internalCooldownSeconds: number,
+  minimumMovedTargets?: number,
+) {
+  return {
+    effectId,
+    role,
+    type: 'reaction',
+    trigger: {
+      type: 'other_ally_forced_displacement',
+      internalCooldownSeconds,
+    },
+    target: 'source',
+    actions: [{
+      type: 'grant_active_skill_progress',
+      ratio: progressRatio,
+      minimumMovedTargets,
+    }],
+  } as const
+}
+
+export const MOMENTUM_RECOVERY_DEFINITION = {
+  id: 'momentum_recovery',
+  displayName: '動能回收',
+  iconId: 'momentum_recovery',
+  baseEffects: [createMomentumReaction(
+    'displacement_progress',
+    'core',
+    0.06,
+    4.5,
+  )],
+  upgrades: {
+    level2: {
+      replaceEffects: [createMomentumReaction(
+        'displacement_progress',
+        'core',
+        0.07,
+        4.5,
+      )],
+    },
+    level3: {
+      replaceEffects: [createMomentumReaction(
+        'displacement_progress',
+        'core',
+        0.07,
+        4,
+      )],
+      addEffects: [createMomentumReaction(
+        'multi_displacement_progress',
+        'feature',
+        0.02,
+        4,
+        2,
+      )],
+    },
+    level4: {
+      replaceEffects: [createMomentumReaction(
+        'displacement_progress',
+        'core',
+        0.1,
+        4,
+      )],
+    },
+    level5: {
+      replaceEffects: [
+        createMomentumReaction(
+          'displacement_progress',
+          'core',
+          0.1,
+          3.5,
+        ),
+        createMomentumReaction(
+          'multi_displacement_progress',
+          'feature',
+          0.04,
+          3.5,
+          2,
+        ),
+      ],
+    },
+  },
+} as const satisfies PassiveAbilityDefinition

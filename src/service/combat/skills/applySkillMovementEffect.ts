@@ -6,7 +6,7 @@ import type {
 } from '../../../configs/combat/battleConfig.ts'
 import {
   applyDamageWithPassiveEffects,
-} from '../passives/executePassiveEffects.ts'
+} from '../passives/applyDamageWithPassiveEffects.ts'
 import {
   getDistanceBetweenCombatantEdges,
 } from '../battle/combatMath.ts'
@@ -204,6 +204,12 @@ export function applySkillForcedDisplacement(
     }],
     input.battleConfig,
   )
+  const displacedTarget = combatants.find(
+    ({ instanceId }) => instanceId === target.instanceId,
+  )
+  const actualDistance = displacedTarget
+    ? displacedTarget.positionX - target.positionX
+    : 0
 
   combatants = separateTeamCombatants(
     combatants,
@@ -221,7 +227,7 @@ export function applySkillForcedDisplacement(
         type: 'forced_displacement',
         sourceId: input.sourceId,
         targetId: target.instanceId,
-        distance,
+        distance: actualDistance,
       },
     ],
     nextEffectSequence: collision.nextEffectSequence,

@@ -41,7 +41,8 @@ export function StageMapCard({
           ? lockedLabel
           : isCompleted
             ? '已完成'
-            : stage.description}
+            // : stage.description}
+            : ""}
       </em>
     </button>
   )

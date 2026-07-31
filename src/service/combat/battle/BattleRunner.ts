@@ -52,6 +52,10 @@ function cloneBattleState(state: BattleState): BattleState {
           ...combatant.passiveRuntimeState
             .lastTriggeredGroupIdByEffectId,
         },
+        nextAvailableTimeByEffectId: {
+          ...combatant.passiveRuntimeState
+            .nextAvailableTimeByEffectId,
+        },
       },
       statuses: combatant.statuses.map((status) => ({
         ...status,

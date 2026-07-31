@@ -10,6 +10,9 @@ import type {
 import type {
   PassiveRuntimeState,
 } from './passiveRuntimeState.ts'
+import {
+  matchTeamworkPassiveReaction,
+} from './matchTeamworkPassiveReaction.ts'
 
 export interface PassiveReactionCandidate {
   readonly holderId: string
@@ -111,6 +114,15 @@ export function shouldExecutePassiveReaction(
 
   const key = getPassiveEffectKey(candidate)
   const trigger = candidate.reaction.trigger
+  const teamworkDecision = matchTeamworkPassiveReaction(
+    candidate,
+    event,
+    combatants,
+  )
+
+  if (teamworkDecision.handled) {
+    return teamworkDecision
+  }
 
   if (
     trigger.type === 'next_basic_attack_after_active_skill'

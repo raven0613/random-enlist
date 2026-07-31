@@ -1,4 +1,4 @@
-import { applyDamageWithPassiveEffects } from '../passives/executePassiveEffects.ts'
+import { applyDamageWithPassiveEffects } from '../passives/applyDamageWithPassiveEffects.ts'
 import type { BattleAreaEffect, BattleEvent, BattleProjectile, CombatDamageResult } from '../battle/combatTypes.ts'
 import { evaluateSkillEffectCondition } from './evaluateSkillEffectCondition.ts'
 import { selectSkillEffectTargets } from './selectSkillEffectTargets.ts'
@@ -14,7 +14,15 @@ import {
   transferStatuses,
 } from './applySkillStatusCollectionEffect.ts'
 import { createSkillEffectLimitError } from './createSkillEffectLimitError.ts'
-import { executeSkillDamageGroupPassives } from './executeSkillDamageGroupPassives.ts'
+import {
+  extendSkillStatusDurations,
+} from './extendSkillStatusDurations.ts'
+import {
+  executeSkillCompletionPassives,
+} from './executeSkillCompletionPassives.ts'
+import {
+  createSkillExecutionState,
+} from './createSkillExecutionState.ts'
 
 export function executeSkillEffects(
   input: ExecuteSkillEffectsInput,
@@ -23,20 +31,14 @@ export function executeSkillEffects(
     input.effectExecutionBudget
     ?? input.battleConfig.maximumSkillEffectExecutionsPerStep
   let combatants = input.combatants
-  const initialCombatants = input.combatants
-  const projectileStage = input.projectileStage ?? 'main'
-  const sourceStatusStacks =
-    input.sourceStatusStacks
-    ?? Object.fromEntries(
-      input.combatants
-        .find(
-          ({ instanceId }) => instanceId === input.sourceId,
-        )
-        ?.statuses.map((status) => [
-          status.statusId,
-          status.stacks,
-        ]) ?? [],
-    )
+  const {
+    impactTargetId,
+    initialCombatants,
+    initialImpactTarget,
+    projectileStage,
+    queue,
+    sourceStatusStacks,
+  } = createSkillExecutionState(input)
   let nextEffectSequence = input.nextEffectSequence
   let effectExecutions = 0
   const events: BattleEvent[] = []
@@ -45,19 +47,6 @@ export function executeSkillEffects(
   const spawnedProjectiles: BattleProjectile[] = []
   const defeatedTargetIds = new Set<string>()
   const hitTargetIds = new Set(input.hitTargetIds)
-  const queue = [...createQueuedSkillEffects(
-    input.resolvedSkill.effects,
-    input.trigger,
-    input.hitTargetIds,
-    [],
-    [],
-    input.triggerStatusId,
-    projectileStage,
-  )]
-  const impactTargetId = input.hitTargetIds[0] ?? null
-  const initialImpactTarget = initialCombatants.find(
-    ({ instanceId }) => instanceId === impactTargetId,
-  ) ?? null
   let queuedAfterSkillDamage =
     input.trigger !== 'cast_complete'
     && input.trigger !== 'projectile_hit'
@@ -236,6 +225,9 @@ export function executeSkillEffects(
         case 'heal_from_damage': {
           const result = applySkillHealingEffect({
             activeSkillId: input.resolvedSkill.id,
+            actionId: input.actionId,
+            battleConfig: input.battleConfig,
+            battleId: input.battleId,
             combatants,
             damageResults: queuedEffect.damageResults,
             effect: queuedEffect.effect,
@@ -243,9 +235,15 @@ export function executeSkillEffects(
             sourceHealingPower: input.sourceHealingPower,
             sourceId: input.sourceId,
             target,
+            effectExecutionBudget:
+              effectExecutionBudget - effectExecutions,
+            nextEffectSequence,
+            simulationTimeSeconds: input.simulationTimeSeconds,
           })
           combatants = result.combatants
           events.push(...result.events)
+          effectExecutions += result.effectExecutions
+          nextEffectSequence = result.nextEffectSequence
           break
         }
         case 'apply_status': {
@@ -459,28 +457,32 @@ export function executeSkillEffects(
           nextEffectSequence = result.nextEffectSequence
           break
         }
+        case 'extend_status_durations':
+          combatants = extendSkillStatusDurations(
+            combatants,
+            target.instanceId,
+            queuedEffect.effect,
+          )
+          break
       }
     }
   }
-
-  const passiveResult = executeSkillDamageGroupPassives({
+  const passiveResult = executeSkillCompletionPassives({
     combatants,
     damageResults,
     effectExecutionBudget:
       effectExecutionBudget - effectExecutions,
+    events,
     executeInput: input,
     initialCombatants,
     nextEffectSequence,
   })
-  combatants = passiveResult.combatants
-  nextEffectSequence = passiveResult.nextEffectSequence
-  effectExecutions += passiveResult.effectExecutions
-  events.push(...passiveResult.events)
   return {
-    combatants,
-    events,
-    nextEffectSequence,
-    effectExecutions,
+    combatants: passiveResult.combatants,
+    events: [...events, ...passiveResult.events],
+    nextEffectSequence: passiveResult.nextEffectSequence,
+    effectExecutions:
+      effectExecutions + passiveResult.effectExecutions,
     spawnedAreas,
     spawnedProjectiles,
     context: {

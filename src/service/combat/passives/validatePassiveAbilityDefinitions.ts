@@ -111,6 +111,29 @@ function validateReactionAction(
       break
     case 'grant_active_skill_progress':
       assertRatio(action.ratio, 'ratio', context)
+      if (
+        action.minimumMovedTargets !== undefined
+        && (
+          !Number.isInteger(action.minimumMovedTargets)
+          || action.minimumMovedTargets < 1
+        )
+      ) {
+        throw new Error(`${context} has invalid minimumMovedTargets`)
+      }
+      break
+    case 'apply_healing_ratio_shield':
+      assertRatio(action.healingRatio, 'healingRatio', context)
+      assertRatio(
+        action.maximumHealthRatio,
+        'maximumHealthRatio',
+        context,
+      )
+      assertFinitePositive(
+        action.durationSeconds,
+        'durationSeconds',
+        context,
+      )
+      assertNonEmptyText(action.statusId, 'statusId', context)
       break
   }
 }
@@ -125,6 +148,7 @@ function validateEffect(
     case 'stat_multiplier':
     case 'active_skill_cooldown_multiplier':
     case 'active_skill_damage_multiplier':
+    case 'received_healing_multiplier':
       assertFinitePositive(
         effect.multiplier,
         'multiplier',
@@ -152,6 +176,7 @@ function validateEffect(
           `${context} has invalid damageKinds`,
         )
       }
+
       break
     case 'active_skill_progress_floor':
       assertRatio(effect.ratio, 'ratio', context)
@@ -191,6 +216,25 @@ function validateEffect(
         || trigger.type
           === 'other_ally_health_below_after_damage'
       ) {
+        assertRatio(
+          trigger.healthRatio,
+          'trigger healthRatio',
+          context,
+        )
+      }
+
+      if (
+        trigger.type === 'other_ally_forced_displacement'
+        || trigger.type === 'healing_threshold_crossed'
+      ) {
+        assertFinitePositive(
+          trigger.internalCooldownSeconds,
+          'internalCooldownSeconds',
+          context,
+        )
+      }
+
+      if (trigger.type === 'healing_threshold_crossed') {
         assertRatio(
           trigger.healthRatio,
           'trigger healthRatio',

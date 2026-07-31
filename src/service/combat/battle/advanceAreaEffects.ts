@@ -3,6 +3,8 @@ import type {
 } from '../../../configs/combat/battleConfig.ts'
 import {
   applyDamageWithPassiveEffects,
+} from '../passives/applyDamageWithPassiveEffects.ts'
+import {
   executeDamageGroupPassives,
 } from '../passives/executePassiveEffects.ts'
 import type {

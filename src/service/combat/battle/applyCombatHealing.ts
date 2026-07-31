@@ -20,7 +20,10 @@ export function applyHealing({
   targetId,
 }: ApplyHealingInput): {
   readonly combatants: readonly CombatantState[]
-  readonly event: BattleEvent | null
+  readonly event: Extract<
+    BattleEvent,
+    { readonly type: 'healing' }
+  > | null
   readonly healedAmount: number
 } {
   const target = combatants.find(
@@ -37,7 +40,14 @@ export function applyHealing({
 
   const healedAmount = Math.min(
     target.stats.health - target.currentHealth,
-    Math.max(0, Math.round(requestedAmount)),
+    Math.max(
+      0,
+      Math.round(
+        requestedAmount
+        * target.passiveCombatProfile
+          .receivedHealingMultiplier,
+      ),
+    ),
   )
 
   if (healedAmount <= 0) {
@@ -63,6 +73,9 @@ export function applyHealing({
       sourceId,
       targetId,
       amount: healedAmount,
+      targetHealthBeforeHealing: target.currentHealth,
+      targetHealthAfterHealing:
+        target.currentHealth + healedAmount,
       effectSource,
     },
     healedAmount,

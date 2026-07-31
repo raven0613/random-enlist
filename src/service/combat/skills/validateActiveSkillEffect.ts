@@ -9,6 +9,9 @@ import {
 import {
   validateStatusCollectionEffect,
 } from './validateStatusCollectionEffect.ts'
+import {
+  validateActiveSkillStatusEffect,
+} from './validateActiveSkillStatusEffect.ts'
 
 function validateEffectCondition(
   condition: ActiveSkillEffectCondition,
@@ -28,6 +31,8 @@ function validateEffectCondition(
       return
     case 'hit_count_at_least':
     case 'hit_count_below':
+    case 'target_status_category_count_at_least':
+    case 'target_initial_status_category_count_at_least':
       if (!Number.isInteger(condition.count) || condition.count < 1) {
         throw new Error(
           `${context} has invalid condition count ${condition.count}`,
@@ -221,90 +226,23 @@ function validateDamageEffect(
       assertNonEmptyText(scaling.statusId, 'scaling statusId', context)
       assertFiniteRange(scaling.minimumStacks, 'minimumStacks', context, 1)
       assertFiniteRange(scaling.multiplier, 'multiplier', context, 0)
-    } else {
+    } else if (scaling.type === 'distance_to_impact') {
       assertFiniteRange(scaling.radius, 'impact radius', context, 0)
       assertFiniteRange(scaling.multiplier, 'impact multiplier', context, 0)
-    }
-  }
-}
-
-function validateStatusEffect(
-  effect: Extract<
-    ActiveSkillEffectDefinition,
-    { readonly type: 'apply_status' }
-  >,
-  context: string,
-): void {
-  const { payload } = effect.status
-
-  assertFiniteRange(
-    effect.status.durationSeconds,
-    'durationSeconds',
-    context,
-    Number.EPSILON,
-  )
-  assertNonEmptyText(effect.status.statusId, 'statusId', context)
-  assertNonEmptyText(
-    effect.status.stackingGroup,
-    'stackingGroup',
-    context,
-  )
-  if (
-    !Number.isInteger(effect.status.maximumStacks)
-    || effect.status.maximumStacks < 1
-  ) {
-    throw new Error(
-      `${context} has invalid maximumStacks ${effect.status.maximumStacks}`,
-    )
-  }
-
-  if (
-    payload.type === 'periodic_damage'
-    || payload.type === 'periodic_heal'
-  ) {
-    assertFiniteRange(
-      payload.intervalSeconds,
-      'intervalSeconds',
-      context,
-      Number.EPSILON,
-    )
-    assertFiniteRange(
-      payload.type === 'periodic_damage'
-        ? payload.damageMultiplierPerTick
-        : payload.healingMultiplierPerTick,
-      'periodic multiplier',
-      context,
-      0,
-    )
-  } else if (payload.type === 'shield') {
-    assertFiniteRange(
-      payload.amountMultiplier,
-      'amountMultiplier',
-      context,
-      0,
-    )
-    if (payload.lethalProtectionId) {
-      assertNonEmptyText(
-        payload.lethalProtectionId,
-        'lethalProtectionId',
+    } else {
+      assertFiniteRange(
+        scaling.multiplierPerCategory,
+        'multiplierPerCategory',
         context,
+        0,
+      )
+      assertFiniteRange(
+        scaling.maximumCategories,
+        'maximumCategories',
+        context,
+        1,
       )
     }
-  } else if (payload.type === 'attribute_modifier') {
-    assertFiniteRange(payload.ratio, 'ratio', context, -1)
-    assertNonEmptyText(payload.layer, 'modifier layer', context)
-  }
-
-  if (
-    effect.applicationsPerTarget
-    && (
-      !Number.isInteger(effect.applicationsPerTarget.maximum)
-      || effect.applicationsPerTarget.maximum < 1
-    )
-  ) {
-    throw new Error(
-      `${context} has invalid application maximum ${effect.applicationsPerTarget.maximum}`,
-    )
   }
 }
 
@@ -358,7 +296,7 @@ export function validateActiveSkillEffect(
       validateDamageEffect(effect, effectContext)
       return
     case 'apply_status':
-      validateStatusEffect(effect, effectContext)
+      validateActiveSkillStatusEffect(effect, effectContext)
       return
     case 'heal_max_health_ratio':
       assertFiniteRange(
@@ -475,6 +413,26 @@ export function validateActiveSkillEffect(
       validateStatusCollectionEffect(effect, effectContext)
       return
     case 'move_source_to_target':
+      return
+    case 'extend_status_durations':
+      assertFiniteRange(
+        effect.seconds,
+        'seconds',
+        effectContext,
+        Number.EPSILON,
+      )
+      assertFiniteRange(
+        effect.maximumStatuses,
+        'maximumStatuses',
+        effectContext,
+        1,
+      )
+      assertFiniteRange(
+        effect.minimumStatusCategories,
+        'minimumStatusCategories',
+        effectContext,
+        1,
+      )
       return
   }
 }

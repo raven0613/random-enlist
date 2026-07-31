@@ -6,8 +6,6 @@ import type {
 } from '../../../configs/combat/battleConfig.ts'
 import type {
   BattleEvent,
-  CombatDamageRequest,
-  CombatDamageResult,
   CombatantState,
 } from '../battle/combatTypes.ts'
 import {
@@ -43,38 +41,21 @@ import type {
   PassiveEffectEvent,
   PassiveDamageRecord,
 } from './passiveEffectEvents.ts'
+import {
+  applyPassiveHealingShield,
+} from './applyPassiveHealingShield.ts'
 
-interface ExecutePassiveEffectsInput {
-  readonly battleConfig: BattleConfig
-  readonly battleId: string
-  readonly combatants: readonly CombatantState[]
-  readonly effectExecutionBudget: number
-  readonly event: PassiveEffectEvent
-  readonly nextEffectSequence: number
-  readonly effectChain?: readonly string[]
-}
+export {
+  applyHealingWithPassiveEffects,
+} from './applyHealingWithPassiveEffects.ts'
+import type {
+  ExecutePassiveEffectsInput,
+  PassiveEffectExecutionResult,
+} from './passiveExecutionTypes.ts'
 
-export interface PassiveEffectExecutionResult {
-  readonly combatants: readonly CombatantState[]
-  readonly events: readonly BattleEvent[]
-  readonly nextEffectSequence: number
-  readonly effectExecutions: number
-}
-
-interface ApplyDamageWithPassiveEffectsInput {
-  readonly battleConfig: BattleConfig
-  readonly battleId: string
-  readonly combatants: readonly CombatantState[]
-  readonly effectExecutionBudget: number
-  readonly nextEffectSequence: number
-  readonly request: CombatDamageRequest
-  readonly effectChain?: readonly string[]
-}
-
-export interface PassiveDamageExecutionResult
-  extends PassiveEffectExecutionResult {
-  readonly damageResult: CombatDamageResult | null
-}
+export type {
+  PassiveEffectExecutionResult,
+} from './passiveExecutionTypes.ts'
 
 function resolveActionTargetId(
   candidate: PassiveReactionCandidate,
@@ -122,6 +103,22 @@ function executeAction(
   remainingBudget: number,
   effectChain: readonly string[],
 ): PassiveEffectExecutionResult {
+  if (
+    action.type === 'grant_active_skill_progress'
+    && action.minimumMovedTargets !== undefined
+    && (
+      input.event.type !== 'forced_displacement_completed'
+      || input.event.movedTargetIds.length
+        < action.minimumMovedTargets
+    )
+  ) {
+    return {
+      combatants,
+      events: [],
+      nextEffectSequence,
+      effectExecutions: 0,
+    }
+  }
   if (remainingBudget <= 0) {
     throw createBudgetError(input, candidate, effectChain)
   }
@@ -142,7 +139,6 @@ function executeAction(
       effectExecutions: 1,
     }
   }
-
   if (action.type === 'damage') {
     const targetHealthBeforeDamage = target.currentHealth
     const rawDamage =
@@ -226,7 +222,6 @@ function executeAction(
         + completedGroup.effectExecutions,
     }
   }
-
   if (action.type === 'heal_max_health_ratio') {
     const healing = applyHealing({
       combatants,
@@ -247,7 +242,6 @@ function executeAction(
       effectExecutions: 1,
     }
   }
-
   if (action.type === 'grant_active_skill_progress') {
     return {
       combatants: combatants.map((combatant) =>
@@ -263,6 +257,22 @@ function executeAction(
       ),
       events: [],
       nextEffectSequence,
+      effectExecutions: 1,
+    }
+  }
+  if (action.type === 'apply_healing_ratio_shield') {
+    const result = applyPassiveHealingShield({
+      action,
+      combatants,
+      event: input.event,
+      nextEffectSequence,
+      passiveAbilityId: candidate.passiveAbilityId,
+      source,
+      target,
+    })
+
+    return {
+      ...result,
       effectExecutions: 1,
     }
   }
@@ -379,54 +389,6 @@ export function executePassiveEffects(
     events,
     nextEffectSequence,
     effectExecutions,
-  }
-}
-
-export function applyDamageWithPassiveEffects(
-  input: ApplyDamageWithPassiveEffectsInput,
-): PassiveDamageExecutionResult {
-  const targetHealthBeforeDamage =
-    input.combatants.find(
-      ({ instanceId }) =>
-        instanceId === input.request.targetId,
-    )?.currentHealth ?? 0
-  const damage = applyDamage(
-    input.combatants,
-    input.request,
-    input.battleConfig,
-  )
-
-  if (!damage.damageResult) {
-    return {
-      combatants: damage.combatants,
-      damageResult: null,
-      events: damage.event ? [damage.event] : [],
-      nextEffectSequence: input.nextEffectSequence,
-      effectExecutions: 0,
-    }
-  }
-
-  const passive = executePassiveEffects({
-    battleConfig: input.battleConfig,
-    battleId: input.battleId,
-    combatants: damage.combatants,
-    effectExecutionBudget: input.effectExecutionBudget,
-    event: {
-      type: 'damage_completed',
-      damageResult: damage.damageResult,
-      targetHealthBeforeDamage,
-    },
-    nextEffectSequence: input.nextEffectSequence,
-    effectChain: input.effectChain,
-  })
-
-  return {
-    ...passive,
-    damageResult: damage.damageResult,
-    events: [
-      ...(damage.event ? [damage.event] : []),
-      ...passive.events,
-    ],
   }
 }
 
