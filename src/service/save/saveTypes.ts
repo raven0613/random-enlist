@@ -26,7 +26,7 @@ import type {
 } from '../levels/levelTypes.ts'
 
 export const SAVE_DOCUMENT_FORMAT = 'random-enlist-save'
-export const CURRENT_SAVE_SCHEMA_VERSION = 4
+export const CURRENT_SAVE_SCHEMA_VERSION = 5
 
 export interface SavedDefaultChampion {
   readonly source: 'default'
@@ -84,6 +84,7 @@ export interface SavedStageExpedition {
   readonly currentNodeId: string | null
   readonly completedNodeIds: readonly string[]
   readonly abilityIds: readonly string[]
+  readonly pendingLootMoney: number
 }
 
 export type SavedBattleSession =
@@ -218,6 +219,7 @@ export type SaveMigrationResult =
       readonly ok: true
       readonly document: MigratedSaveCandidate
       readonly sourceSchemaVersion: 0 | 1 | 2 | 3 | 4
+        | typeof CURRENT_SAVE_SCHEMA_VERSION
       readonly repairs: readonly SaveRepair[]
       readonly issues: readonly []
     }

@@ -4,7 +4,7 @@ import { evaluateSkillEffectCondition } from './evaluateSkillEffectCondition.ts'
 import { selectSkillEffectTargets } from './selectSkillEffectTargets.ts'
 import type { ExecuteSkillEffectsInput, SkillEffectExecutionResult } from './skillEffectTypes.ts'
 import { getSkillDamageMultiplier } from './getSkillDamageMultiplier.ts'
-import { applySkillForcedDisplacement, moveSkillSourceToTarget } from './applySkillMovementEffect.ts'
+import { applySkillForcedDisplacement, applySkillSourceMovement } from './applySkillMovementEffect.ts'
 import { createQueuedSkillEffects } from './createQueuedSkillEffects.ts'
 import { createSkillDamageArea, createSpawnedSkillProjectile } from './createSkillPersistentEffect.ts'
 import { applySkillHealingEffect } from './applySkillHealingEffect.ts'
@@ -20,9 +20,8 @@ import {
 import {
   executeSkillCompletionPassives,
 } from './executeSkillCompletionPassives.ts'
-import {
-  createSkillExecutionState,
-} from './createSkillExecutionState.ts'
+import { createSkillExecutionState } from './createSkillExecutionState.ts'
+import { refundActiveSkillCooldown } from './refundActiveSkillCooldown.ts'
 
 export function executeSkillEffects(
   input: ExecuteSkillEffectsInput,
@@ -312,6 +311,7 @@ export function executeSkillEffects(
             sourceId: input.sourceId,
             target,
             nextEffectSequence,
+            simulationTimeSeconds: input.simulationTimeSeconds,
           })
 
           combatants = result.combatants
@@ -330,33 +330,31 @@ export function executeSkillEffects(
           break
         }
         case 'refund_active_skill_cooldown': {
-          const refundRatio =
-            queuedEffect.effect.refund.type === 'seconds'
-              ? queuedEffect.effect.refund.seconds
-                / input.resolvedSkill.cooldownSeconds
-              : queuedEffect.effect.refund.ratio
-
-          combatants = combatants.map((combatant) =>
-            combatant.instanceId === target.instanceId
-              ? {
-                  ...combatant,
-                  activeSkillProgress: Math.min(
-                    1,
-                    combatant.activeSkillProgress
-                      + refundRatio,
-                  ),
-                }
-              : combatant
+          combatants = refundActiveSkillCooldown(
+            combatants,
+            target.instanceId,
+            queuedEffect.effect,
+            input.resolvedSkill.cooldownSeconds,
           )
           break
         }
         case 'move_source_to_target': {
-          combatants = moveSkillSourceToTarget(
+          const result = applySkillSourceMovement({
+            battleConfig: input.battleConfig,
+            battleId: input.battleId,
             combatants,
+            effectExecutionBudget:
+              effectExecutionBudget - effectExecutions,
+            nextEffectSequence,
+            simulationTimeSeconds: input.simulationTimeSeconds,
             source,
             target,
-            input.battleConfig,
-          )
+          })
+
+          combatants = result.combatants
+          effectExecutions += result.effectExecutions
+          events.push(...result.events)
+          nextEffectSequence = result.nextEffectSequence
           break
         }
         case 'remove_status': {

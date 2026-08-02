@@ -1,12 +1,16 @@
 import type {
   MonsterConfig,
 } from './monsterTypes.ts'
+import {
+  OUTPOST_ATTACK_CONFIGS,
+} from './outpostAttackConfigs.ts'
 
 export const COMMON_MONSTERS = [
   {
     id: 'moss_slime',
     displayName: '苔原史萊姆',
     challengeRoles: ['swarm'],
+    growthProfile: 'mook',
     stats: {
       health: 64,
       attack: 7,
@@ -20,11 +24,16 @@ export const COMMON_MONSTERS = [
     activeSkillLevel: 1,
     activeSkillBranch: null,
     passiveAbilities: [],
+    defenseProfile: {
+      role: 'advancer', breakthroughCount: 0, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.delayed,
+    },
   },
   {
     id: 'iron_tusk',
     displayName: '鐵牙巨豬',
     challengeRoles: ['frontline'],
+    growthProfile: 'heavy',
     stats: {
       health: 145,
       attack: 13,
@@ -41,11 +50,16 @@ export const COMMON_MONSTERS = [
       id: 'robust_physique',
       level: 1,
     }],
+    defenseProfile: {
+      role: 'advancer', breakthroughCount: 0, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.pressure,
+    },
   },
   {
     id: 'ruin_archer',
     displayName: '遺跡弓手',
     challengeRoles: ['backline'],
+    growthProfile: 'standard',
     stats: {
       health: 76,
       attack: 10,
@@ -62,11 +76,16 @@ export const COMMON_MONSTERS = [
       id: 'light_step',
       level: 1,
     }],
+    defenseProfile: {
+      role: 'ranged', breakthroughCount: 0, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.standard,
+    },
   },
   {
     id: 'ember_shaman',
     displayName: '餘燼薩滿',
     challengeRoles: ['burst'],
+    growthProfile: 'standard',
     stats: {
       health: 88,
       attack: 11,
@@ -83,11 +102,16 @@ export const COMMON_MONSTERS = [
       id: 'calm_focus',
       level: 1,
     }],
+    defenseProfile: {
+      role: 'ranged', breakthroughCount: 0, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.standard,
+    },
   },
   {
     id: 'bone_guard',
     displayName: '枯骨衛士',
     challengeRoles: ['frontline'],
+    growthProfile: 'heavy',
     stats: {
       health: 126,
       attack: 9,
@@ -104,11 +128,16 @@ export const COMMON_MONSTERS = [
       id: 'iron_stance',
       level: 1,
     }],
+    defenseProfile: {
+      role: 'advancer', breakthroughCount: 0, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.standard,
+    },
   },
   {
     id: 'grave_sneak',
     displayName: '墓穴鬼祟者',
     challengeRoles: ['positioning'],
+    growthProfile: 'mook',
     stats: {
       health: 72,
       attack: 12,
@@ -125,11 +154,16 @@ export const COMMON_MONSTERS = [
       id: 'light_step',
       level: 1,
     }],
+    defenseProfile: {
+      role: 'advancer', breakthroughCount: 1, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.standard,
+    },
   },
   {
     id: 'spore_witch',
     displayName: '孢子巫婆',
     challengeRoles: ['sustain'],
+    growthProfile: 'standard',
     stats: {
       health: 82,
       attack: 8,
@@ -146,11 +180,16 @@ export const COMMON_MONSTERS = [
       id: 'rescue_instinct',
       level: 1,
     }],
+    defenseProfile: {
+      role: 'support', breakthroughCount: 0, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.delayed,
+    },
   },
   {
     id: 'cave_bat',
     displayName: '裂風洞蝠',
     challengeRoles: ['swarm', 'positioning'],
+    growthProfile: 'mook',
     stats: {
       health: 52,
       attack: 8,
@@ -164,11 +203,16 @@ export const COMMON_MONSTERS = [
     activeSkillLevel: 2,
     activeSkillBranch: null,
     passiveAbilities: [],
+    defenseProfile: {
+      role: 'advancer', breakthroughCount: 1, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.delayed,
+    },
   },
   {
     id: 'crystal_golem',
     displayName: '礦晶魔像',
     challengeRoles: ['frontline', 'single_target'],
+    growthProfile: 'heavy',
     stats: {
       health: 178,
       attack: 15,
@@ -185,11 +229,16 @@ export const COMMON_MONSTERS = [
       id: 'robust_physique',
       level: 2,
     }],
+    defenseProfile: {
+      role: 'advancer', breakthroughCount: 0, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.pressure,
+    },
   },
   {
     id: 'storm_cultist',
     displayName: '風暴信徒',
     challengeRoles: ['control', 'backline'],
+    growthProfile: 'standard',
     stats: {
       health: 84,
       attack: 12,
@@ -206,11 +255,16 @@ export const COMMON_MONSTERS = [
       id: 'calm_focus',
       level: 2,
     }],
+    defenseProfile: {
+      role: 'ranged', breakthroughCount: 0, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.standard,
+    },
   },
   {
     id: 'blood_acolyte',
     displayName: '血月侍祭',
     challengeRoles: ['sustain', 'burst'],
+    growthProfile: 'standard',
     stats: {
       health: 96,
       attack: 13,
@@ -227,11 +281,16 @@ export const COMMON_MONSTERS = [
       id: 'rescue_instinct',
       level: 2,
     }],
+    defenseProfile: {
+      role: 'support', breakthroughCount: 0, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.standard,
+    },
   },
   {
     id: 'void_stalker',
     displayName: '虛空潛獵者',
     challengeRoles: ['positioning', 'burst'],
+    growthProfile: 'standard',
     stats: {
       health: 92,
       attack: 16,
@@ -248,5 +307,9 @@ export const COMMON_MONSTERS = [
       id: 'victory_pursuit',
       level: 2,
     }],
+    defenseProfile: {
+      role: 'advancer', breakthroughCount: 1, tauntImmune: false,
+      outpostAttack: OUTPOST_ATTACK_CONFIGS.standard,
+    },
   },
 ] as const satisfies readonly MonsterConfig[]

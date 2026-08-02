@@ -29,6 +29,9 @@ import type {
 import type {
   PassiveRuntimeState,
 } from '../passives/passiveRuntimeState.ts'
+import type {
+  MonsterDefenseProfile,
+} from '../../../configs/combat/monsters.ts'
 
 export type BattleTeamId = 'player' | 'enemy'
 export type CombatantSide = 'left' | 'right'
@@ -38,6 +41,7 @@ export type BattleOutcome = 'player_victory' | 'player_defeat'
 export type ProjectileInterception =
   | 'first_valid_unit'
   | 'ignore_intervening_units'
+  | 'pierce_valid_units'
 
 export interface BattleCombatantSetup {
   readonly instanceId: string
@@ -55,16 +59,36 @@ export interface BattleCombatantSetup {
   readonly activeSkillLevel: number
   readonly activeSkillBranch: ActiveSkillBranch | null
   readonly passiveAbilities: readonly PassiveAbilityLoadout[]
+  readonly defenseProfile: MonsterDefenseProfile | null
 }
+
+export interface BattleWaveSetup {
+  readonly id: string
+  readonly arrivalTimeSeconds: number
+  readonly combatants: readonly BattleCombatantSetup[]
+}
+
+export type BattleScenarioSetup =
+  | {
+      readonly type: 'arena'
+    }
+  | {
+      readonly type: 'defense'
+      readonly waves: readonly BattleWaveSetup[]
+      readonly outpostMaximumDurability: number
+    }
 
 export interface BattleSetup {
   readonly encounterId: string
+  readonly scenario: BattleScenarioSetup
   readonly teams: Readonly<
     Record<BattleTeamId, readonly BattleCombatantSetup[]>
   >
 }
 
 export interface CombatantState extends BattleCombatantSetup {
+  readonly movementMinimumX: number
+  readonly movementMaximumX: number
   readonly resolvedActiveSkill: ResolvedActiveSkillConfig
   readonly resolvedPassiveAbilities:
     readonly ResolvedPassiveAbilityConfig[]
@@ -80,15 +104,26 @@ export interface CombatantState extends BattleCombatantSetup {
   readonly consumedBattleMechanicIds: readonly string[]
   readonly currentAction: CombatAction | null
   readonly actionLockRemainingSeconds: number
+  readonly naturalInterceptorId: string | null
+  readonly tauntSourceId: string | null
+  readonly firstAttackerId: string | null
+  readonly hasEvaluatedFirstAttacker: boolean
+  readonly remainingBreakthroughs: number
   readonly isAlive: boolean
 }
 
-export interface CombatAction {
-  readonly type: 'active_skill'
-  readonly skillId: ActiveSkillId
-  readonly targetId: string
-  readonly remainingSeconds: number
-}
+export type CombatAction =
+  | {
+      readonly type: 'active_skill'
+      readonly skillId: ActiveSkillId
+      readonly targetId: string
+      readonly remainingSeconds: number
+    }
+  | {
+      readonly type: 'outpost_attack'
+      readonly remainingSeconds: number
+      readonly totalSeconds: number
+    }
 
 export interface CombatDamageResult {
   readonly actionId: string
@@ -160,7 +195,7 @@ export type ProjectilePayload =
       readonly projectileStage?: string
     }
 
-export interface BattleProjectile {
+interface BattleProjectileBase {
   readonly id: string
   readonly sourceId: string
   readonly sourceTeamId: BattleTeamId
@@ -173,9 +208,21 @@ export interface BattleProjectile {
   readonly maximumLifetimeSeconds: number
   readonly travelledDistance: number
   readonly elapsedSeconds: number
-  readonly interception: ProjectileInterception
   readonly payload: ProjectilePayload
 }
+
+export type BattleProjectile = BattleProjectileBase & (
+  | {
+      readonly interception:
+        | 'first_valid_unit'
+        | 'ignore_intervening_units'
+    }
+  | {
+      readonly interception: 'pierce_valid_units'
+      readonly maximumHits: number | null
+      readonly hitTargetIds: readonly string[]
+    }
+)
 
 export interface BattleAreaEffect {
   readonly id: string
@@ -193,6 +240,7 @@ export interface BattleAreaEffect {
 
 export interface BattleState {
   readonly encounterId: string
+  readonly scenario: BattleScenarioState
   readonly phase: BattlePhase
   readonly outcome: BattleOutcome | null
   readonly simulationTimeSeconds: number
@@ -203,7 +251,32 @@ export interface BattleState {
   readonly areas: readonly BattleAreaEffect[]
 }
 
+export type BattleScenarioState =
+  | {
+      readonly type: 'arena'
+    }
+  | {
+      readonly type: 'defense'
+      readonly waves: readonly BattleWaveSetup[]
+      readonly nextWaveIndex: number
+      readonly enemyClearStartedAtSeconds: number | null
+      readonly outpost: DefenseOutpostState
+    }
+
+export interface DefenseOutpostState {
+  readonly positionX: number
+  readonly unitWidth: number
+  readonly currentDurability: number
+  readonly maximumDurability: number
+}
+
 export type BattleEvent =
+  | {
+      readonly type: 'wave_started'
+      readonly waveId: string
+      readonly waveNumber: number
+      readonly totalWaves: number
+    }
   | {
       readonly type: 'basic_attack'
       readonly attackerId: string
@@ -274,6 +347,39 @@ export type BattleEvent =
   | {
       readonly type: 'battle_finished'
       readonly outcome: BattleOutcome
+    }
+  | {
+      readonly type: 'interception_started'
+      readonly enemyId: string
+      readonly interceptorId: string
+    }
+  | {
+      readonly type: 'breakthrough_used'
+      readonly enemyId: string
+      readonly bypassedInterceptorId: string
+    }
+  | {
+      readonly type: 'taunt_relationship_started'
+      readonly enemyId: string
+      readonly sourceId: string
+    }
+  | {
+      readonly type: 'outpost_attack_started'
+      readonly attackerId: string
+    }
+  | {
+      readonly type: 'outpost_attack_cancelled'
+      readonly attackerId: string
+    }
+  | {
+      readonly type: 'outpost_damaged'
+      readonly attackerId: string
+      readonly damage: number
+      readonly remainingDurability: number
+    }
+  | {
+      readonly type: 'outpost_attack_completed'
+      readonly attackerId: string
     }
 
 export interface BattleStepResult {

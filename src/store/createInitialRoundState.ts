@@ -81,6 +81,7 @@ export function createInitialRoundState({
     }),
     selectedStageId: null,
     activeExpedition: null,
+    latestExpeditionSettlement: null,
     pendingExpeditionExitConfirmation: null,
     completedStageIds: [],
     isFinalStageUnlocked: false,

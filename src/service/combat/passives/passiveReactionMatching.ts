@@ -271,19 +271,17 @@ export function shouldExecutePassiveReaction(
 
   if (
     trigger.type
-    === 'autonomous_movement_distance_reached'
+    === 'movement_distance_reached'
   ) {
     if (
-      event.type !== 'autonomous_movement'
-      || event.sourceId !== candidate.holderId
+      event.type === 'damage_completed'
+      && event.damageResult.targetId === candidate.holderId
+      && (
+        event.damageResult.actualHealthDamage > 0
+        || event.damageResult.shieldAbsorbed > 0
+      )
+      && holder.passiveRuntimeState.armedEffectIds.includes(key)
     ) {
-      return {
-        combatants,
-        shouldExecute: false,
-      }
-    }
-
-    if (event.distance <= 0) {
       return {
         combatants: updateRuntimeState(
           combatants,
@@ -300,6 +298,16 @@ export function shouldExecutePassiveReaction(
             ),
           }),
         ),
+        shouldExecute: false,
+      }
+    }
+
+    if (
+      event.type !== 'combatant_moved'
+      || event.sourceId !== candidate.holderId
+    ) {
+      return {
+        combatants,
         shouldExecute: false,
       }
     }

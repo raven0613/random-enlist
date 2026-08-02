@@ -31,6 +31,9 @@ import {
 import type {
   PassiveDamageRecord,
 } from '../passives/passiveEffectEvents.ts'
+import {
+  recordFirstAttacker,
+} from './defense/defenseRelationships.ts'
 
 interface BasicAttackResolution {
   readonly combatants: readonly CombatantState[]
@@ -244,6 +247,12 @@ export function resolveBasicAttacks(
       combatant.instanceId === target.instanceId
         ? application.combatant
         : combatant
+    )
+    nextCombatants = recordFirstAttacker(
+      nextCombatants,
+      attack.attackerId,
+      attack.targetId,
+      battleConfig,
     )
   }
 

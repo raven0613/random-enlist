@@ -237,6 +237,7 @@ function createBattleMember(
       id: member.passiveAbilityId,
       level: member.passiveAbilityLevel,
     }],
+    defenseProfile: null,
   }
 }
 
@@ -249,6 +250,9 @@ export function createChampionBattleSetup({
     encounterId:
       `champion:${champion.rulesVersion}:`
       + `${champion.id}:${challenger.id}`,
+    scenario: {
+      type: 'arena',
+    },
     teams: {
       player: challenger.members.map((member, index) =>
         createBattleMember(

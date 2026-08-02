@@ -51,6 +51,7 @@ export function createCombatantSetup(
     activeSkillLevel: overrides.activeSkillLevel ?? 1,
     activeSkillBranch: overrides.activeSkillBranch ?? null,
     passiveAbilities: overrides.passiveAbilities ?? [],
+    defenseProfile: overrides.defenseProfile ?? null,
   }
 }
 
@@ -60,6 +61,9 @@ export function createBattleSetup(
 ): BattleSetup {
   return {
     encounterId: 'test-encounter',
+    scenario: {
+      type: 'arena',
+    },
     teams: {
       player: playerCombatants,
       enemy: enemyCombatants,

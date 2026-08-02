@@ -50,7 +50,7 @@ function addMigrationRepair(
     path,
     source: 'migration',
     effect,
-    valueSummary: 'schema 4 單一權威格式',
+    valueSummary: 'schema 5 單一權威格式',
   })
 }
 
@@ -251,6 +251,27 @@ function normalizeRound(
   })
 }
 
+function migratePendingExpeditionLoot(
+  round: JsonRecord,
+  sourceSchemaVersion: number,
+  repairs: SaveRepair[],
+): void {
+  if (
+    sourceSchemaVersion >= 5
+    || !isRecord(round.activeExpedition)
+  ) {
+    return
+  }
+
+  round.activeExpedition.pendingLootMoney = 0
+  repairs.push({
+    path: 'currentRound.activeExpedition.pendingLootMoney',
+    source: 'migration',
+    effect: '舊版本無待保全收益權威，以零開始',
+    valueSummary: '0',
+  })
+}
+
 function createMigrationFailure(
   code: string,
   actualValue: unknown,
@@ -293,6 +314,7 @@ export function migrateSaveDocument(
     && schemaVersion !== 1
     && schemaVersion !== 2
     && schemaVersion !== 3
+    && schemaVersion !== 4
     && schemaVersion !== CURRENT_SAVE_SCHEMA_VERSION
   ) {
     return createMigrationFailure(
@@ -318,6 +340,11 @@ export function migrateSaveDocument(
   }
 
   normalizeRound(currentRound, dependencies, repairs)
+  migratePendingExpeditionLoot(
+    currentRound,
+    schemaVersion,
+    repairs,
+  )
   normalizeDefaultChampion(document, dependencies, repairs)
   removeLegacyField(
     document,

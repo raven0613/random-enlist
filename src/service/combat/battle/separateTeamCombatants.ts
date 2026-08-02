@@ -10,6 +10,8 @@ interface SpatialCombatant {
   readonly teamId: BattleTeamId
   readonly positionX: number
   readonly unitWidth: number
+  readonly movementMinimumX?: number
+  readonly movementMaximumX?: number
   readonly isAlive?: boolean
 }
 
@@ -28,13 +30,17 @@ export interface ForcedDisplacement {
 
 function clampPosition(
   positionX: number,
-  unitWidth: number,
+  combatant: SpatialCombatant,
   battleConfig: BattleConfig,
 ): number {
   const minimum =
-    battleConfig.battlefieldMinimumX + unitWidth / 2
+    (combatant.movementMinimumX
+      ?? battleConfig.battlefieldMinimumX)
+    + combatant.unitWidth / 2
   const maximum =
-    battleConfig.battlefieldMaximumX - unitWidth / 2
+    (combatant.movementMaximumX
+      ?? battleConfig.battlefieldMaximumX)
+    - combatant.unitWidth / 2
 
   return Math.min(maximum, Math.max(minimum, positionX))
 }
@@ -252,7 +258,7 @@ export function applyForcedDisplacements<
       ...combatant,
       positionX: clampPosition(
         combatant.positionX + distance,
-        combatant.unitWidth,
+        combatant,
         battleConfig,
       ),
     }

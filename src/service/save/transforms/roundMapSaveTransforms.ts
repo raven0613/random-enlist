@@ -5,10 +5,12 @@ import type {
   GeneratedCombatNode,
   GeneratedLevelNode,
   GeneratedStage,
-  LevelContentConfig,
   RoundLevelMap,
   StageExpedition,
 } from '../../levels/levelTypes.ts'
+import type {
+  VersionedLevelContentConfig,
+} from '../../levels/legacy/legacyLevelTypes.ts'
 import {
   resolveRoundLevelMap,
 } from '../../levels/resolveRoundLevelMap.ts'
@@ -36,23 +38,31 @@ function createSavedStage(
       if (
         node.type !== 'combat'
         && node.type !== 'elite'
+        && node.type !== 'boss'
       ) {
         return []
-      }
-
-      if (node.encounterTemplateId === null) {
-        throw new Error(
-          `Stage ${stage.id} node ${node.id} `
-          + 'is missing its encounter template ID',
-        )
       }
 
       return [{
         nodeId: node.id,
         encounterTemplateId: node.encounterTemplateId,
-        monsterIds: node.encounter.enemies.map(
-          ({ monsterId }) => monsterId,
-        ),
+        waves: node.encounter.waves.map((wave) => ({
+          waveId: wave.id,
+          slots: wave.enemies.map((enemy) => {
+            const slotId = enemy.instanceId.split(':').at(-1)
+
+            if (!slotId) {
+              throw new Error(
+                `Enemy ${enemy.instanceId} has no stable slot ID`,
+              )
+            }
+
+            return {
+              slotId,
+              monsterId: enemy.monsterId,
+            }
+          }),
+        })),
         rewardOptionIds: [...node.rewardOptionIds],
       }]
     }),
@@ -71,7 +81,7 @@ export function createSavedRoundMap(
 
 export function hydrateRoundMap(
   roundMap: SavedRoundLevelMap,
-  content: LevelContentConfig,
+  content: VersionedLevelContentConfig,
   monsters: readonly MonsterConfig[],
 ): RoundLevelMap {
   return resolveRoundLevelMap({
@@ -96,6 +106,7 @@ export function createSavedExpedition(
     currentNodeId: expedition.currentNodeId,
     completedNodeIds: [...expedition.completedNodeIds],
     abilityIds: [...expedition.abilityIds],
+    pendingLootMoney: expedition.pendingLootMoney,
   }
 }
 
@@ -144,5 +155,6 @@ export function hydrateExpedition(
     completedNodeIds: [...expedition.completedNodeIds],
     abilityIds: [...expedition.abilityIds],
     pendingRewardOptionIds,
+    pendingLootMoney: expedition.pendingLootMoney,
   }
 }

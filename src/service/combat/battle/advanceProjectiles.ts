@@ -54,6 +54,10 @@ function selectCollisionTarget(
       !candidate.isAlive
       || candidate.teamId === projectile.sourceTeamId
       || (
+        projectile.interception === 'pierce_valid_units'
+        && projectile.hitTargetIds.includes(candidate.instanceId)
+      )
+      || (
         projectile.interception === 'ignore_intervening_units'
         && candidate.instanceId !== projectile.targetId
       )
@@ -87,6 +91,16 @@ function selectCollisionTarget(
   return selected
 }
 
+function hasReachedPiercingHitLimit(
+  projectile: Extract<
+    BattleProjectile,
+    { readonly interception: 'pierce_valid_units' }
+  >,
+): boolean {
+  return projectile.maximumHits !== null
+    && projectile.hitTargetIds.length >= projectile.maximumHits
+}
+
 export function advanceProjectiles(
   combatants: readonly CombatantState[],
   projectiles: readonly BattleProjectile[],
@@ -114,13 +128,39 @@ export function advanceProjectiles(
       0,
       Math.min(maximumTravelThisStep, remainingDistance),
     )
-    const target = selectCollisionTarget(
-      projectile,
-      nextCombatants,
-      travelDistance,
-    )
+    let currentProjectile = projectile
+    let remainingTravelDistance = travelDistance
+    let shouldKeepProjectile = true
 
-    if (target) {
+    while (shouldKeepProjectile) {
+      const target = selectCollisionTarget(
+        currentProjectile,
+        nextCombatants,
+        remainingTravelDistance,
+      )
+
+      if (!target) {
+        break
+      }
+
+      const collisionDistance = getCollisionDistance(
+        currentProjectile,
+        target,
+        remainingTravelDistance,
+      ) ?? 0
+      currentProjectile = {
+        ...currentProjectile,
+        positionX:
+          currentProjectile.positionX
+          + currentProjectile.direction * collisionDistance,
+        travelledDistance:
+          currentProjectile.travelledDistance
+          + collisionDistance,
+      }
+      remainingTravelDistance = Math.max(
+        0,
+        remainingTravelDistance - collisionDistance,
+      )
       const resolution = resolveProjectileImpact({
         battleConfig,
         battleId,
@@ -128,7 +168,7 @@ export function advanceProjectiles(
         effectExecutionBudget: remainingEffectExecutions,
         impactTargetId: target.instanceId,
         nextEffectSequence: sequence,
-        projectile,
+        projectile: currentProjectile,
         simulationTimeSeconds,
       })
 
@@ -138,19 +178,40 @@ export function advanceProjectiles(
         resolution.effectExecutions
       events.push({
         type: 'projectile_hit',
-        projectileId: projectile.id,
+        projectileId: currentProjectile.id,
         targetId: target.instanceId,
       })
       events.push(...resolution.events)
       nextProjectiles.push(...resolution.spawnedProjectiles)
       spawnedAreas.push(...resolution.spawnedAreas)
+
+      if (currentProjectile.interception !== 'pierce_valid_units') {
+        shouldKeepProjectile = false
+        break
+      }
+
+      currentProjectile = {
+        ...currentProjectile,
+        hitTargetIds: [
+          ...currentProjectile.hitTargetIds,
+          target.instanceId,
+        ],
+      }
+
+      if (hasReachedPiercingHitLimit(currentProjectile)) {
+        shouldKeepProjectile = false
+      }
+    }
+
+    if (!shouldKeepProjectile) {
       continue
     }
 
     const travelledDistance =
-      projectile.travelledDistance + travelDistance
+      currentProjectile.travelledDistance
+      + remainingTravelDistance
     const elapsedLifetime =
-      projectile.elapsedSeconds + elapsedSeconds
+      currentProjectile.elapsedSeconds + elapsedSeconds
 
     if (
       travelledDistance
@@ -162,10 +223,10 @@ export function advanceProjectiles(
     }
 
     nextProjectiles.push({
-      ...projectile,
+      ...currentProjectile,
       positionX:
-        projectile.positionX
-        + projectile.direction * travelDistance,
+        currentProjectile.positionX
+        + currentProjectile.direction * remainingTravelDistance,
       travelledDistance,
       elapsedSeconds: elapsedLifetime,
     })

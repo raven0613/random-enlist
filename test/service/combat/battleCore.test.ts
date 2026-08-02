@@ -4,11 +4,11 @@ import {
   BATTLE_CONFIG,
 } from '../../../src/configs/combat/battleConfig.ts'
 import {
+  FORMATION_CONFIG,
+} from '../../../src/configs/combat/formationConfig.ts'
+import {
   BASIC_ATTACKS,
 } from '../../../src/configs/combat/basicAttacks.ts'
-import {
-  PROTOTYPE_ENCOUNTER,
-} from '../../../src/configs/combat/prototypeEncounter.ts'
 import {
   BattleRunner,
 } from '../../../src/service/combat/battle/BattleRunner.ts'
@@ -453,7 +453,7 @@ test('separates overlapping allies using each unit width after forced movement',
 })
 
 test('separates every living member of a team larger than five', () => {
-  const memberCount = PROTOTYPE_ENCOUNTER.enemies.length
+  const memberCount = FORMATION_CONFIG.maxPlayerFormationSize + 2
   const centerPosition = (
     BATTLE_CONFIG.battlefieldMinimumX
     + BATTLE_CONFIG.battlefieldMaximumX

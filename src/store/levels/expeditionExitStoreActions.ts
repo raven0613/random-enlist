@@ -8,6 +8,7 @@ import type {
 import {
   createStageExpedition,
 } from '../../service/levels/levelProgress.ts'
+import { getLevelStage } from './levelStoreSelectors.ts'
 import type {
   ExpeditionExitConfirmation,
   LevelActionResult,
@@ -21,19 +22,6 @@ interface ExpeditionExitStoreSnapshot {
     ExpeditionExitConfirmation | null
   readonly roundMap: RoundLevelMap
   readonly selectedStageId: string | null
-}
-
-function getStage(
-  state: ExpeditionExitStoreSnapshot,
-  stageId: string,
-) {
-  if (state.roundMap.finalStage.id === stageId) {
-    return state.roundMap.finalStage
-  }
-
-  return state.roundMap.sideStages.find(
-    ({ id }) => id === stageId,
-  )
 }
 
 export interface ExpeditionExitStoreActions {
@@ -98,7 +86,7 @@ export function createExpeditionExitStoreActions({
         }
       }
 
-      const destinationStage = getStage(
+      const destinationStage = getLevelStage(
         state,
         confirmation.destinationStageId,
       )

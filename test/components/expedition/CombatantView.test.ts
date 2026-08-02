@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   Graphics,
   Sprite,
+  Text,
   Texture,
 } from 'pixi.js'
 import {
@@ -11,6 +12,9 @@ import {
 import {
   CombatantView,
 } from '../../../src/components/expedition/battle/CombatantView.ts'
+import {
+  DefenseOutpostView,
+} from '../../../src/components/expedition/battle/DefenseOutpostView.ts'
 import {
   createBattleState,
 } from '../../../src/service/combat/battle/createBattleState.ts'
@@ -50,25 +54,16 @@ function createHalfHealthCombatant(
 }
 
 function getHealthBarBounds(view: CombatantView) {
-  const graphicBounds = view.container.children
-    .filter((child): child is Graphics => child instanceof Graphics)
-    .map((graphic) => graphic.getBounds())
-  const minimumHeight = Math.min(
-    ...graphicBounds.map(({ height }) => height),
+  const healthFill = view.container.getChildByLabel('health-fill')
+  const healthBackground = view.container.getChildByLabel(
+    'health-background',
   )
-  const healthBarBounds = graphicBounds
-    .filter(({ height }) => height === minimumHeight)
-    .sort((first, second) => first.width - second.width)
-  const healthFillBounds = healthBarBounds[0]
-  const healthBackgroundBounds = healthBarBounds[1]
-
-  assert.equal(healthBarBounds.length, 2)
-  assert.ok(healthFillBounds)
-  assert.ok(healthBackgroundBounds)
+  assert.ok(healthFill instanceof Graphics)
+  assert.ok(healthBackground instanceof Graphics)
 
   return {
-    healthFillBounds,
-    healthBackgroundBounds,
+    healthFillBounds: healthFill.getBounds(),
+    healthBackgroundBounds: healthBackground.getBounds(),
   }
 }
 
@@ -120,16 +115,16 @@ test('active skill gauge uses the combat snapshot progress', () => {
 
   view.sync(combatant, 100, 100, 32, 0)
 
-  const skillBars = view.container.children
-    .filter((child): child is Graphics => child instanceof Graphics)
-    .map((graphic) => graphic.getBounds())
-    .filter(({ height }) => height === 5)
-    .sort((first, second) => first.width - second.width)
-
-  assert.equal(skillBars.length, 2)
-  assert.ok(skillBars[0])
-  assert.ok(skillBars[1])
-  assert.equal(skillBars[0].width, skillBars[1].width / 2)
+  const skillFill = view.container.getChildByLabel('skill-fill')
+  const skillBackground = view.container.getChildByLabel(
+    'skill-background',
+  )
+  assert.ok(skillFill instanceof Graphics)
+  assert.ok(skillBackground instanceof Graphics)
+  assert.equal(
+    skillFill.getBounds().width,
+    skillBackground.getBounds().width / 2,
+  )
 
   view.destroy()
 })
@@ -147,6 +142,77 @@ test('uses a loaded portrait sprite for player combatants', () => {
     view.container.children.some(
       (child) => child instanceof Sprite,
     ),
+  )
+
+  view.destroy()
+})
+
+test('shows actual outpost attack windup progress on the attacking monster', () => {
+  const baseCombatant = createHalfHealthCombatant('left')
+  const totalSeconds = 2
+  const combatant: CombatantState = {
+    ...baseCombatant,
+    currentAction: {
+      type: 'outpost_attack',
+      remainingSeconds: totalSeconds / 2,
+      totalSeconds,
+    },
+  }
+  const view = new CombatantView(combatant)
+
+  view.sync(combatant, 100, 100, 32, 0)
+
+  const background = view.container.getChildByLabel(
+    'outpost-windup-background',
+  )
+  const fill = view.container.getChildByLabel('outpost-windup-fill')
+  const label = view.container.getChildByLabel('outpost-windup-label')
+  assert.ok(background instanceof Graphics)
+  assert.ok(fill instanceof Graphics)
+  assert.ok(label instanceof Text)
+  assert.equal(label.visible, true)
+  assert.equal(label.text, '攻擊據點')
+  assert.equal(fill.getBounds().width, background.getBounds().width / 2)
+
+  view.destroy()
+})
+
+test('draws the defense outpost and updates its durability without recreating it', () => {
+  const view = new DefenseOutpostView()
+  const maximumDurability =
+    BATTLE_CONFIG.defenseOutpostBaseDurability
+  const currentDurability = maximumDurability - 2
+  const pixelWidth = 40
+
+  view.sync({
+    positionX: BATTLE_CONFIG.defenseOutpostPositionX,
+    unitWidth: BATTLE_CONFIG.defenseOutpostUnitWidth,
+    currentDurability,
+    maximumDurability,
+  }, 24, 100, pixelWidth)
+
+  const durabilityLabel = view.container.getChildByLabel(
+    'outpost-durability-label',
+  )
+  const background = view.container.getChildByLabel(
+    'outpost-durability-background',
+  )
+  const fill = view.container.getChildByLabel(
+    'outpost-durability-fill',
+  )
+  assert.ok(view.container.getChildByLabel('outpost-flag'))
+  assert.ok(view.container.getChildByLabel('outpost-supply-boxes'))
+  assert.ok(durabilityLabel instanceof Text)
+  assert.ok(background instanceof Graphics)
+  assert.ok(fill instanceof Graphics)
+  assert.equal(
+    durabilityLabel.text,
+    `據點 ${currentDurability}／${maximumDurability}`,
+  )
+  assert.equal(
+    fill.getBounds().width,
+    pixelWidth
+      * (currentDurability / maximumDurability),
   )
 
   view.destroy()

@@ -21,6 +21,9 @@ import type {
 import type {
   StatusInstance,
 } from '../statuses/statusTypes.ts'
+import {
+  recordFirstAttacker,
+} from './defense/defenseRelationships.ts'
 
 interface FinalDamageApplication {
   readonly combatant: CombatantState
@@ -206,11 +209,18 @@ export function applyDamage(
     }
   }
 
+  const damagedCombatants = combatants.map((combatant) =>
+    combatant.instanceId === request.targetId
+      ? application.combatant
+      : combatant
+  )
+
   return {
-    combatants: combatants.map((combatant) =>
-      combatant.instanceId === request.targetId
-        ? application.combatant
-        : combatant
+    combatants: recordFirstAttacker(
+      damagedCombatants,
+      request.sourceId,
+      request.targetId,
+      battleConfig,
     ),
     damageResult,
     event: createDamageEvent(damageResult),

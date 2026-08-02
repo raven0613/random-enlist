@@ -175,3 +175,167 @@ test('ignore-intervening projectile mode only collides with its designated targe
     < (designated?.stats.health ?? 0),
   )
 })
+
+test('a piercing projectile hits every path target once in stable order and keeps flying', () => {
+  const state = createBattleState(
+    createBattleSetup(
+      [createCombatantSetup({
+        instanceId: 'caster',
+        positionX: 30,
+      })],
+      [35, 40, 45].map((positionX, index) =>
+        createCombatantSetup({
+          instanceId: `path-target-${index}`,
+          teamId: 'enemy',
+          positionX,
+          stats: {
+            health: 1_000,
+            defense: 0,
+          },
+        })
+      ),
+    ),
+    BATTLE_CONFIG,
+  )
+  const projectile = {
+    id: 'piercing-projectile',
+    sourceId: 'caster',
+    sourceTeamId: 'player' as const,
+    targetId: 'path-target-0',
+    positionX: 30,
+    direction: 1 as const,
+    speed: 1_000,
+    collisionWidth: 1,
+    maximumDistance: 100,
+    maximumLifetimeSeconds: 2,
+    travelledDistance: 0,
+    elapsedSeconds: 0,
+    interception: 'pierce_valid_units' as const,
+    maximumHits: null,
+    hitTargetIds: [] as readonly string[],
+    payload: {
+      type: 'basic_attack_damage' as const,
+      actionId: 'piercing-action',
+      basicAttackId: 'piercing_shot' as const,
+      rawDamage: 100,
+    },
+  }
+  const first = advanceProjectiles(
+    state.combatants,
+    [projectile],
+    BATTLE_CONFIG.fixedStepSeconds,
+    1,
+    BATTLE_CONFIG,
+    'test-battle',
+    0,
+  )
+  const hitEvents = first.events.filter(
+    (event) => event.type === 'projectile_hit',
+  )
+
+  assert.deepEqual(
+    hitEvents.map(({ targetId }) => targetId),
+    ['path-target-0', 'path-target-1', 'path-target-2'],
+  )
+  assert.ok(
+    first.combatants
+      .filter(({ teamId }) => teamId === 'enemy')
+      .every(
+        (combatant) =>
+          combatant.currentHealth < combatant.stats.health,
+      ),
+  )
+  assert.equal(first.projectiles.length, 1)
+  const continuing = first.projectiles[0]
+  assert.ok(continuing)
+  assert.deepEqual(
+    continuing.interception === 'pierce_valid_units'
+      ? continuing.hitTargetIds
+      : [],
+    ['path-target-0', 'path-target-1', 'path-target-2'],
+  )
+
+  const healthAfterFirstStep = first.combatants.map(
+    ({ instanceId, currentHealth }) => [instanceId, currentHealth],
+  )
+  const second = advanceProjectiles(
+    first.combatants,
+    first.projectiles,
+    BATTLE_CONFIG.fixedStepSeconds,
+    first.nextEffectSequence,
+    BATTLE_CONFIG,
+    'test-battle',
+    BATTLE_CONFIG.fixedStepSeconds,
+  )
+
+  assert.deepEqual(
+    second.combatants.map(
+      ({ instanceId, currentHealth }) => [instanceId, currentHealth],
+    ),
+    healthAfterFirstStep,
+  )
+})
+
+test('a piercing projectile respects its configured path hit limit', () => {
+  const state = createBattleState(
+    createBattleSetup(
+      [createCombatantSetup({
+        instanceId: 'caster',
+        positionX: 30,
+      })],
+      [35, 40, 45].map((positionX, index) =>
+        createCombatantSetup({
+          instanceId: `limited-target-${index}`,
+          teamId: 'enemy',
+          positionX,
+          stats: { health: 1_000, defense: 0 },
+        })
+      ),
+    ),
+    BATTLE_CONFIG,
+  )
+  const maximumHits = 2
+  const result = advanceProjectiles(
+    state.combatants,
+    [{
+      id: 'limited-piercing-projectile',
+      sourceId: 'caster',
+      sourceTeamId: 'player',
+      targetId: null,
+      positionX: 30,
+      direction: 1,
+      speed: 1_000,
+      collisionWidth: 1,
+      maximumDistance: 100,
+      maximumLifetimeSeconds: 2,
+      travelledDistance: 0,
+      elapsedSeconds: 0,
+      interception: 'pierce_valid_units',
+      maximumHits,
+      hitTargetIds: [],
+      payload: {
+        type: 'basic_attack_damage',
+        actionId: 'limited-piercing-action',
+        basicAttackId: 'piercing_shot',
+        rawDamage: 100,
+      },
+    }],
+    BATTLE_CONFIG.fixedStepSeconds,
+    1,
+    BATTLE_CONFIG,
+    'test-battle',
+    0,
+  )
+
+  assert.equal(
+    result.events.filter(
+      ({ type }) => type === 'projectile_hit',
+    ).length,
+    maximumHits,
+  )
+  assert.equal(result.projectiles.length, 0)
+  const untouched = result.combatants.find(
+    ({ instanceId }) => instanceId === 'limited-target-2',
+  )
+  assert.equal(untouched?.currentHealth, untouched?.stats.health)
+})

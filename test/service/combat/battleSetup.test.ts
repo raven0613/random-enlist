@@ -18,14 +18,11 @@ import {
 import {
   MONSTERS,
 } from '../../../src/configs/combat/monsters.ts'
-import {
-  PROTOTYPE_ENCOUNTER,
-} from '../../../src/configs/combat/prototypeEncounter.ts'
 import type {
   RosterCharacter,
 } from '../../../src/service/character/characterTypes.ts'
 import {
-  createEnemyBattleTeam,
+  createEnemyBattleWaves,
   createPlayerBattleTeam,
 } from '../../../src/service/combat/battle/createBattleSetup.ts'
 import {
@@ -33,7 +30,22 @@ import {
   createEmptyFormation,
   moveFormationMember,
 } from '../../../src/service/combat/formation/formationOperations.ts'
+import type {
+  EncounterConfig,
+} from '../../../src/configs/combat/encounterTypes.ts'
+import {
+  MULTI_MEMBER_TEST_ENCOUNTER,
+} from './encounterTestFixtures.ts'
 
+function createEnemyBattleTeam(input: {
+  readonly battleConfig: typeof BATTLE_CONFIG
+  readonly encounter: EncounterConfig
+  readonly monsters: typeof MONSTERS
+}) {
+  return createEnemyBattleWaves(input).flatMap(
+    ({ combatants }) => combatants,
+  )
+}
 function createRosterCharacter(id: string): RosterCharacter {
   return {
     id,
@@ -105,9 +117,14 @@ test('converts available current formation members into shared battle input', ()
     formation: movedResult.formation,
     roster: [character],
   })
-  const deploymentWidth =
-    BATTLE_CONFIG.playerDeploymentMaximumX
-    - BATTLE_CONFIG.playerDeploymentMinimumX
+  const halfUnitWidth =
+    BATTLE_CONFIG.defaultPlayerUnitWidth / 2
+  const minimumCenterX =
+    BATTLE_CONFIG.defensePlayerDeploymentMinimumX
+    + halfUnitWidth
+  const maximumCenterX =
+    BATTLE_CONFIG.defensePlayerDeploymentMaximumX
+    - halfUnitWidth
 
   assert.equal(playerTeam.length, 1)
   assert.equal(playerTeam[0]?.sourceId, character.id)
@@ -116,8 +133,13 @@ test('converts available current formation members into shared battle input', ()
   assert.equal(playerTeam[0]?.rarity, character.rarity)
   assert.equal(
     playerTeam[0]?.positionX,
-    BATTLE_CONFIG.playerDeploymentMinimumX
-      + deploymentWidth * positionX,
+    minimumCenterX
+      + (maximumCenterX - minimumCenterX) * positionX,
+  )
+  assert.ok(
+    (playerTeam[0]?.positionX ?? Number.POSITIVE_INFINITY)
+      + halfUnitWidth
+    <= BATTLE_CONFIG.defenseReinforcementMinimumX,
   )
   assert.deepEqual(
     playerTeam[0]?.passiveAbilities,
@@ -250,23 +272,26 @@ test('blocks a legacy level-five character until an active skill branch is selec
 test('creates every configured enemy including duplicates beyond five members', () => {
   const enemyTeam = createEnemyBattleTeam({
     battleConfig: BATTLE_CONFIG,
-    encounter: PROTOTYPE_ENCOUNTER,
+    encounter: MULTI_MEMBER_TEST_ENCOUNTER,
     monsters: MONSTERS,
   })
-  const repeatedMonsterId = PROTOTYPE_ENCOUNTER.enemies.find(
+  const encounterEnemies = MULTI_MEMBER_TEST_ENCOUNTER.waves.flatMap(
+    ({ enemies }) => enemies,
+  )
+  const repeatedMonsterId = encounterEnemies.find(
     ({ monsterId }, index, allEnemies) =>
       allEnemies.findIndex(
         (enemy) => enemy.monsterId === monsterId,
       ) !== index,
   )
 
-  assert.ok(PROTOTYPE_ENCOUNTER.enemies.length > 5)
+  assert.ok(encounterEnemies.length > 5)
   assert.ok(repeatedMonsterId)
   assert.ok(enemyTeam.every(({ portraitId }) => portraitId === null))
   assert.ok(enemyTeam.every(({ rarity }) => rarity === null))
   assert.equal(
     enemyTeam.length,
-    PROTOTYPE_ENCOUNTER.enemies.length,
+    encounterEnemies.length,
   )
   assert.equal(
     new Set(enemyTeam.map(({ instanceId }) => instanceId)).size,
@@ -291,15 +316,73 @@ test('creates every configured enemy including duplicates beyond five members', 
       combatant.passiveAbilities,
       monster?.passiveAbilities,
     )
+    assert.ok(
+      combatant.positionX
+        >= BATTLE_CONFIG.defenseReinforcementMinimumX,
+    )
+    assert.ok(
+      combatant.positionX + combatant.unitWidth / 2
+        <= BATTLE_CONFIG.battlefieldMaximumX,
+    )
   }
 })
 
-test('applies per-stat enemy scaling with the legacy scalar as fallback', () => {
+test('preserves variable encounter wave ids, arrivals, and membership', () => {
+  const encounterEnemies = MULTI_MEMBER_TEST_ENCOUNTER.waves.flatMap(
+    ({ enemies }) => enemies,
+  )
+  const firstEnemy = encounterEnemies[0]
+  const secondEnemy = encounterEnemies[1]
+
+  assert.ok(firstEnemy)
+  assert.ok(secondEnemy)
+
+  const waves = createEnemyBattleWaves({
+    battleConfig: BATTLE_CONFIG,
+    encounter: {
+      ...MULTI_MEMBER_TEST_ENCOUNTER,
+      waves: [
+        {
+          id: 'opening',
+          arrivalTimeSeconds: 0,
+          enemies: [firstEnemy],
+        },
+        {
+          id: 'reinforcement',
+          arrivalTimeSeconds: 7,
+          enemies: [secondEnemy],
+        },
+      ],
+    },
+    monsters: MONSTERS,
+  })
+
+  assert.deepEqual(
+    waves.map(({ id, arrivalTimeSeconds, combatants }) => ({
+      id,
+      arrivalTimeSeconds,
+      combatantIds: combatants.map(({ instanceId }) => instanceId),
+    })),
+    [
+      {
+        id: 'opening',
+        arrivalTimeSeconds: 0,
+        combatantIds: [firstEnemy.instanceId],
+      },
+      {
+        id: 'reinforcement',
+        arrivalTimeSeconds: 7,
+        combatantIds: [secondEnemy.instanceId],
+      },
+    ],
+  )
+})
+
+test('applies independent per-stat enemy scaling', () => {
   const monster = MONSTERS[0]
   assert.ok(monster)
   const createEncounter = (
-    statMultiplier: number,
-    statMultipliers?: {
+    statMultipliers: {
       readonly health: number
       readonly attack: number
       readonly defense: number
@@ -308,19 +391,18 @@ test('applies per-stat enemy scaling with the legacy scalar as fallback', () => 
     id: 'enemy-stat-scaling',
     displayName: '敵方數值倍率測試',
     challengeTags: monster.challengeRoles,
-    enemies: [{
-      instanceId: 'enemy-stat-scaling:1',
-      monsterId: monster.id,
-      positionRatio: 0.5,
-      statMultiplier,
-      ...(statMultipliers
-        ? {
-            statMultipliers,
-          }
-        : {}),
-      activeSkillLevel: monster.activeSkillLevel,
-      activeSkillBranch: monster.activeSkillBranch,
-      passiveAbilities: monster.passiveAbilities,
+    waves: [{
+      id: 'main',
+      arrivalTimeSeconds: 0,
+      enemies: [{
+        instanceId: 'enemy-stat-scaling:1',
+        monsterId: monster.id,
+        positionRatio: 0.5,
+        statMultipliers,
+        activeSkillLevel: monster.activeSkillLevel,
+        activeSkillBranch: monster.activeSkillBranch,
+        passiveAbilities: monster.passiveAbilities,
+      }],
     }],
   })
   const perStatMultipliers = {
@@ -330,13 +412,7 @@ test('applies per-stat enemy scaling with the legacy scalar as fallback', () => 
   }
   const perStatTeam = createEnemyBattleTeam({
     battleConfig: BATTLE_CONFIG,
-    encounter: createEncounter(2, perStatMultipliers),
-    monsters: MONSTERS,
-  })
-  const legacyMultiplier = 1.4
-  const legacyTeam = createEnemyBattleTeam({
-    battleConfig: BATTLE_CONFIG,
-    encounter: createEncounter(legacyMultiplier),
+    encounter: createEncounter(perStatMultipliers),
     monsters: MONSTERS,
   })
 
@@ -350,15 +426,7 @@ test('applies per-stat enemy scaling with the legacy scalar as fallback', () => 
     attacksPerSecond: monster.stats.attacksPerSecond,
     movementSpeed: monster.stats.movementSpeed,
   })
-  assert.deepEqual(legacyTeam[0]?.stats, {
-    health: monster.stats.health * legacyMultiplier,
-    attack: monster.stats.attack * legacyMultiplier,
-    defense: monster.stats.defense * legacyMultiplier,
-    attacksPerSecond: monster.stats.attacksPerSecond,
-    movementSpeed: monster.stats.movementSpeed,
-  })
 })
-
 test('carries configured monster passive ids and levels into battle input', () => {
   const monster = MONSTERS.find(
     ({ passiveAbilities }) =>
@@ -372,19 +440,22 @@ test('carries configured monster passive ids and levels into battle input', () =
       id: 'monster-passive-level-test',
       displayName: '怪物被動等級測試',
       challengeTags: monster.challengeRoles,
-      enemies: [{
-        instanceId: 'monster-passive-level-test:1',
-        monsterId: monster.id,
-        positionRatio: 0.5,
-        statMultiplier: 1,
-        statMultipliers: {
-          health: 1,
-          attack: 1,
-          defense: 1,
-        },
-        activeSkillLevel: monster.activeSkillLevel,
-        activeSkillBranch: monster.activeSkillBranch,
-        passiveAbilities: monster.passiveAbilities,
+      waves: [{
+        id: 'main',
+        arrivalTimeSeconds: 0,
+        enemies: [{
+          instanceId: 'monster-passive-level-test:1',
+          monsterId: monster.id,
+          positionRatio: 0.5,
+          statMultipliers: {
+            health: 1,
+            attack: 1,
+            defense: 1,
+          },
+          activeSkillLevel: monster.activeSkillLevel,
+          activeSkillBranch: monster.activeSkillBranch,
+          passiveAbilities: monster.passiveAbilities,
+        }],
       }],
     },
     monsters: MONSTERS,
@@ -404,19 +475,22 @@ test('reports an encounter monster id that has no matching config', () => {
         id: 'invalid-encounter',
         displayName: '無效遭遇',
         challengeTags: [],
-        enemies: [{
-          instanceId: 'invalid-encounter:1',
-          monsterId: 'missing-monster',
-          positionRatio: 0.5,
-          statMultiplier: 1,
-          statMultipliers: {
-            health: 1,
-            attack: 1,
-            defense: 1,
-          },
-          activeSkillLevel: 1,
-          activeSkillBranch: null,
-          passiveAbilities: [],
+        waves: [{
+          id: 'main',
+          arrivalTimeSeconds: 0,
+          enemies: [{
+            instanceId: 'invalid-encounter:1',
+            monsterId: 'missing-monster',
+            positionRatio: 0.5,
+            statMultipliers: {
+              health: 1,
+              attack: 1,
+              defense: 1,
+            },
+            activeSkillLevel: 1,
+            activeSkillBranch: null,
+            passiveAbilities: [],
+          }],
         }],
       },
       monsters: MONSTERS,

@@ -28,7 +28,7 @@ export type PassiveEffectEvent =
       readonly damageRecords: readonly PassiveDamageRecord[]
     }
   | {
-      readonly type: 'autonomous_movement'
+      readonly type: 'combatant_moved'
       readonly actionId: string
       readonly sourceId: string
       readonly targetId: string

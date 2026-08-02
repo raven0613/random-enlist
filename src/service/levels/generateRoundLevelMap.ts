@@ -11,10 +11,11 @@ import type {
   RoundLevelMap,
   RoundLevelMapRecord,
   RouteTemplate,
+  StageNodeEncounterConfig,
 } from './levelTypes.ts'
 import {
-  selectOne,
   selectWithoutReplacement,
+  selectOne,
 } from './randomLevelSelection.ts'
 import {
   resolveRoundLevelMap,
@@ -35,90 +36,89 @@ function createRewardOptionIds(
   ).map(({ id }) => id)
 }
 
-function selectEncounterTemplate({
-  allowedEncounters,
-  blueprintId,
-  nodeId,
-  nodeType,
-  randomSource,
-}: {
-  readonly allowedEncounters:
-    readonly LevelEncounterTemplate[]
-  readonly blueprintId: string
-  readonly nodeId: string
-  readonly nodeType: 'combat' | 'elite'
-  readonly randomSource: RandomSource
-}): LevelEncounterTemplate {
-  return selectOne(
-    allowedEncounters.filter(
-      ({ allowedNodeTypes }) =>
-        allowedNodeTypes.includes(nodeType),
-    ),
-    randomSource,
-    `Stage ${blueprintId} node ${nodeId}`,
-  )
-}
-
 function createEncounterRecord({
   content,
   encounterTemplate,
+  includeReward,
   nodeId,
   randomSource,
 }: {
   readonly content: LevelContentConfig
   readonly encounterTemplate: LevelEncounterTemplate
+  readonly includeReward: boolean
   readonly nodeId: string
   readonly randomSource: RandomSource
 }): GeneratedEncounterRecord {
   return {
     nodeId,
     encounterTemplateId: encounterTemplate.id,
-    monsterIds: encounterTemplate.slots.map((slot, index) =>
-      selectOne(
-        slot.monsterIds,
-        randomSource,
-        `Encounter ${encounterTemplate.id} slot ${index + 1}`,
-      )
-    ),
-    rewardOptionIds: createRewardOptionIds(
-      content,
-      randomSource,
-    ),
+    waves: encounterTemplate.waves.map((wave) => ({
+      waveId: wave.id,
+      slots: wave.slots.flatMap((slot) => {
+        if (
+          !slot.required
+          && randomSource() >= slot.inclusionChance
+        ) {
+          return []
+        }
+
+        return [{
+          slotId: slot.id,
+          monsterId: selectOne(
+            slot.monsterIds,
+            randomSource,
+            `Encounter ${encounterTemplate.id} wave ${wave.id} slot ${slot.id}`,
+          ),
+        }]
+      }),
+    })),
+    rewardOptionIds: includeReward
+      ? createRewardOptionIds(content, randomSource)
+      : [],
   }
 }
 
 function createStageRecord({
   blueprintId,
   content,
-  encounterTemplateIds,
+  nodeEncounters,
   randomSource,
   route,
 }: {
   readonly blueprintId: string
   readonly content: LevelContentConfig
-  readonly encounterTemplateIds: readonly string[]
+  readonly nodeEncounters: readonly StageNodeEncounterConfig[]
   readonly randomSource: RandomSource
   readonly route: RouteTemplate
 }): GeneratedStageRecord {
-  const allowedEncounters = content.encounterTemplates.filter(
-    ({ id }) => encounterTemplateIds.includes(id),
-  )
   const encounters = route.nodes.flatMap((node) => {
-    if (node.type !== 'combat' && node.type !== 'elite') {
+    if (
+      node.type !== 'combat'
+      && node.type !== 'elite'
+      && node.type !== 'boss'
+    ) {
       return []
     }
 
-    const encounterTemplate = selectEncounterTemplate({
-      allowedEncounters,
-      blueprintId,
-      nodeId: node.id,
-      nodeType: node.type,
-      randomSource,
-    })
+    const binding = nodeEncounters.find(
+      ({ nodeId }) => nodeId === node.id,
+    )
+    const encounterTemplate = binding
+      ? content.encounterTemplates.find(
+          ({ id }) => id === binding.encounterTemplateId,
+        )
+      : undefined
+
+    if (!encounterTemplate) {
+      throw new Error(
+        `Stage ${blueprintId} node ${node.id} has no authored encounter`,
+      )
+    }
 
     return [createEncounterRecord({
       content,
       encounterTemplate,
+      includeReward: node.type !== 'boss',
       nodeId: node.id,
       randomSource,
     })]
@@ -161,7 +161,7 @@ function createSideStageRecord(
   return createStageRecord({
     blueprintId: blueprint.id,
     content,
-    encounterTemplateIds: blueprint.encounterTemplateIds,
+    nodeEncounters: blueprint.nodeEncounters,
     randomSource,
     route: getRoute(
       content,
@@ -180,7 +180,7 @@ function createFinalStageRecord(
   return createStageRecord({
     blueprintId: mission.id,
     content,
-    encounterTemplateIds: mission.encounterTemplateIds,
+    nodeEncounters: mission.nodeEncounters,
     randomSource,
     route: getRoute(
       content,

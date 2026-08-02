@@ -22,6 +22,9 @@ import type {
 import type {
   LevelContentConfig,
 } from '../../levels/levelTypes.ts'
+import type {
+  VersionedLevelContentConfig,
+} from '../../levels/legacy/legacyLevelTypes.ts'
 
 export interface SaveValidationDependencies {
   readonly characterGenerationConfig: CharacterGenerationConfig
@@ -33,7 +36,7 @@ export interface SaveValidationDependencies {
   readonly fusionConfig: FusionConfig
   readonly levelContent: LevelContentConfig
   readonly levelContentVersions:
-    Readonly<Record<string, LevelContentConfig>>
+    Readonly<Record<string, VersionedLevelContentConfig>>
   readonly monsters: readonly MonsterConfig[]
   readonly recruitmentConfig: RecruitmentConfig
 }

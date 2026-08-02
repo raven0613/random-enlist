@@ -40,6 +40,7 @@ const NON_NEGATIVE_FIELD_NAMES = new Set([
   'money',
   'movementSpeed',
   'passiveAbilityLevel',
+  'pendingLootMoney',
   'positionRatio',
   'positionX',
   'projectedExperienceRequiredForNextLevel',
@@ -341,6 +342,19 @@ function validateRoundFields(
     'currentRound',
     issues,
   )
+
+  if (isRecord(round.activeExpedition)) {
+    requireFiniteNumberField(
+      round.activeExpedition,
+      'pendingLootMoney',
+      'currentRound.activeExpedition',
+      issues,
+      {
+        integer: true,
+        minimum: 0,
+      },
+    )
+  }
 }
 
 export function validateSaveDocument(

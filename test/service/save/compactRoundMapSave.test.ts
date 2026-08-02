@@ -21,11 +21,11 @@ import {
   SAVE_VALIDATION_DEPENDENCIES,
 } from './saveDocumentTestFactory.ts'
 
-test('schema four saves only static identifiers for the round map', () => {
+test('schema five saves stable v2 wave and slot identifiers', () => {
   const document = createValidSaveDocument()
   const stage = document.currentRound.roundMap.sideStages[0]
 
-  assert.equal(document.schemaVersion, 4)
+  assert.equal(document.schemaVersion, 5)
   assert.ok(stage)
 
   if (!stage) {
@@ -48,14 +48,20 @@ test('schema four saves only static identifiers for the round map', () => {
     Object.keys(encounter).sort(),
     [
       'encounterTemplateId',
-      'monsterIds',
       'nodeId',
       'rewardOptionIds',
+      'waves',
     ],
   )
+  const wave = encounter.waves[0]
+  const slot = wave?.slots[0]
+  assert.ok(wave)
+  assert.ok(slot)
+  assert.deepEqual(Object.keys(wave).sort(), ['slots', 'waveId'])
+  assert.deepEqual(Object.keys(slot).sort(), ['monsterId', 'slotId'])
 })
 
-test('schema four stores the static default champion by identifier', () => {
+test('schema five stores the static default champion by identifier', () => {
   const document = createValidSaveDocument()
 
   assert.deepEqual(
@@ -117,7 +123,7 @@ test('migrates a schema three expanded map to compact identifiers', () => {
     return
   }
 
-  assert.equal(result.document.schemaVersion, 4)
+  assert.equal(result.document.schemaVersion, 5)
   assert.equal(
     JSON.stringify(result.document.currentRound.roundMap)
       .includes('"nodes"'),
@@ -142,7 +148,9 @@ test('repairs missing and unknown compact map identifiers', () => {
           routeTemplateId?: string
           encounters: Array<{
             encounterTemplateId: string
-            monsterIds: string[]
+            waves: Array<{
+              slots: Array<{ monsterId: string }>
+            }>
           }>
         }>
       }
@@ -160,7 +168,14 @@ test('repairs missing and unknown compact map identifiers', () => {
 
   delete stage.routeTemplateId
   encounter.encounterTemplateId = 'unknown-encounter'
-  encounter.monsterIds[0] = 'unknown-monster'
+  const slot = encounter.waves[0]?.slots[0]
+  assert.ok(slot)
+
+  if (!slot) {
+    return
+  }
+
+  slot.monsterId = 'unknown-monster'
 
   const result = validateSaveDocument(
     rawDocument,
@@ -185,7 +200,7 @@ test('repairs missing and unknown compact map identifiers', () => {
   )
   assert.ok(
     result.repairs.some(
-      ({ path }) => path.includes('.monsterIds[0]'),
+      ({ path }) => path.endsWith('.slots[0].monsterId'),
     ),
   )
 })

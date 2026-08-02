@@ -8,6 +8,7 @@ import {
 } from '../../../src/configs/combat/monsters.ts'
 import {
   generateRoundLevelMap,
+  generateRoundLevelMapRecord,
 } from '../../../src/service/levels/generateRoundLevelMap.ts'
 import {
   validateLevelContent,
@@ -224,14 +225,18 @@ test('resolves every combat node and fixed boss before returning the map', () =>
         continue
       }
 
-      assert.ok(node.encounter.enemies.length > 0)
-      assert.equal(
-        new Set(node.encounter.enemies.map(({ instanceId }) => instanceId))
-          .size,
-        node.encounter.enemies.length,
+      const enemies = node.encounter.waves.flatMap(
+        (wave) => wave.enemies,
       )
 
-      for (const enemy of node.encounter.enemies) {
+      assert.ok(enemies.length > 0)
+      assert.equal(
+        new Set(enemies.map(({ instanceId }) => instanceId))
+          .size,
+        enemies.length,
+      )
+
+      for (const enemy of enemies) {
         assert.ok(
           MONSTERS.some(({ id }) => id === enemy.monsterId),
           `unknown generated monster ${enemy.monsterId}`,
@@ -241,100 +246,174 @@ test('resolves every combat node and fixed boss before returning the map', () =>
   }
 })
 
-test('uses explicit threat depth and separate boss role stat multipliers', () => {
-  const finalRoute =
-    LEVEL_CONTENT.routeTemplates.find(
-      ({ difficulty }) => difficulty === 'final',
+test('binds every combat node including bosses to one authored encounter', () => {
+  const owners = [
+    ...LEVEL_CONTENT.stageBlueprints.map((blueprint) => ({
+      id: blueprint.id,
+      routeIds: blueprint.routeTemplateIds,
+      nodeEncounters: blueprint.nodeEncounters,
+    })),
+    {
+      id: LEVEL_CONTENT.finalMission.id,
+      routeIds: [LEVEL_CONTENT.finalMission.routeTemplateId],
+      nodeEncounters: LEVEL_CONTENT.finalMission.nodeEncounters,
+    },
+  ]
+
+  assert.equal(LEVEL_CONTENT.encounterTemplates.length, 61)
+
+  for (const owner of owners) {
+    const route = LEVEL_CONTENT.routeTemplates.find(
+      ({ id }) => owner.routeIds.includes(id),
     )
-  const bossRouteNode = finalRoute?.nodes.find(
-    ({ id }) => id === finalRoute.bossNodeId,
-  )
+    assert.ok(route, `missing route for ${owner.id}`)
 
-  assert.ok(
-    bossRouteNode
-    && 'threatDepth' in bossRouteNode,
-  )
+    const combatNodeIds = route.nodes.flatMap((node) =>
+      node.type === 'combat'
+      || node.type === 'elite'
+      || node.type === 'boss'
+        ? [node.id]
+        : []
+    )
 
-  if (
-    !bossRouteNode
-    || !('threatDepth' in bossRouteNode)
-  ) {
+    assert.deepEqual(
+      owner.nodeEncounters.map(({ nodeId }) => nodeId).sort(),
+      [...combatNodeIds].sort(),
+    )
+    assert.equal(
+      new Set(
+        owner.nodeEncounters.map(({ encounterTemplateId }) =>
+          encounterTemplateId
+        ),
+      ).size,
+      owner.nodeEncounters.length,
+    )
+  }
+})
+
+test('saves v2 wave and slot choices before resolving runtime combat', () => {
+  const record = generateRoundLevelMapRecord({
+    content: LEVEL_CONTENT,
+    monsters: MONSTERS,
+    randomSource: createSequenceRandomSource([0.12, 0.88, 0.4]),
+  })
+  const stages = [...record.sideStages, record.finalStage]
+
+  assert.equal(record.rulesVersion, 'round-level-v2')
+
+  for (const stage of stages) {
+    const route = LEVEL_CONTENT.routeTemplates.find(
+      ({ id }) => id === stage.routeTemplateId,
+    )
+    assert.ok(route)
+    const expectedNodeIds = route.nodes.flatMap((node) =>
+      node.type === 'combat'
+      || node.type === 'elite'
+      || node.type === 'boss'
+        ? [node.id]
+        : []
+    )
+
+    assert.deepEqual(
+      stage.encounters.map(({ nodeId }) => nodeId),
+      expectedNodeIds,
+    )
+
+    for (const encounter of stage.encounters) {
+      assert.ok(encounter.waves.length > 0)
+      assert.equal(
+        new Set(encounter.waves.map(({ waveId }) => waveId)).size,
+        encounter.waves.length,
+      )
+      for (const wave of encounter.waves) {
+        assert.ok(wave.slots.length > 0)
+        assert.equal(
+          new Set(wave.slots.map(({ slotId }) => slotId)).size,
+          wave.slots.length,
+        )
+      }
+      assert.equal('monsterIds' in encounter, false)
+    }
+  }
+})
+
+test('keeps required encounter roles while allowing only authored optional slots', () => {
+  const template = LEVEL_CONTENT.encounterTemplates.find(
+    ({ id }) => id === 'goblin_graveyard:inner-line',
+  )
+  assert.ok(template)
+
+  if (!template) {
     return
   }
 
-  const reorderedFinalRoute: RouteTemplate = {
-    ...finalRoute,
-    nodes: [
-      bossRouteNode,
-      ...finalRoute.nodes.filter(
-        ({ id }) => id !== bossRouteNode.id,
-      ),
-    ],
-  }
-  const content: LevelContentConfig = {
-    ...LEVEL_CONTENT,
-    routeTemplates: LEVEL_CONTENT.routeTemplates.map(
-      (route) =>
-        route.id === reorderedFinalRoute.id
-          ? reorderedFinalRoute
-          : route,
-    ),
-  }
-  const roundMap = generateRoundLevelMap({
-    content,
+  const requiredSlotIds = template.waves.flatMap((wave) =>
+    wave.slots.filter(({ required }) => required).map(({ id }) => id)
+  )
+  const lowRoll = generateRoundLevelMapRecord({
+    content: LEVEL_CONTENT,
     monsters: MONSTERS,
     randomSource: () => 0,
   })
-  const bossNode = roundMap.finalStage.nodes.find(
-    ({ id }) => id === roundMap.finalStage.bossNodeId,
+  const highRoll = generateRoundLevelMapRecord({
+    content: LEVEL_CONTENT,
+    monsters: MONSTERS,
+    randomSource: () => 0.999,
+  })
+  const findEncounter = (record: typeof lowRoll) =>
+    [...record.sideStages, record.finalStage]
+      .flatMap(({ encounters }) => encounters)
+      .find(({ encounterTemplateId }) =>
+        encounterTemplateId === template.id
+      )
+  const lowEncounter = findEncounter(lowRoll)
+  const highEncounter = findEncounter(highRoll)
+
+  assert.ok(lowEncounter)
+  assert.ok(highEncounter)
+
+  for (const encounter of [lowEncounter, highEncounter]) {
+    const savedSlotIds = encounter.waves.flatMap((wave) =>
+      wave.slots.map(({ slotId }) => slotId)
+    )
+    assert.ok(requiredSlotIds.every((id) => savedSlotIds.includes(id)))
+  }
+})
+
+test('applies profile growth and slot rank instead of buffing an entire elite node', () => {
+  const roundMap = generateRoundLevelMap({
+    content: LEVEL_CONTENT,
+    monsters: MONSTERS,
+    randomSource: () => 0,
+  })
+  const skeleton = roundMap.sideStages.find(
+    ({ blueprintId }) => blueprintId === 'skeleton_forest',
   )
+  assert.ok(skeleton)
+  const eliteNode = skeleton.nodes.find(
+    ({ id }) => id === 'danger-path',
+  )
+  assert.equal(eliteNode?.type, 'elite')
 
-  assert.equal(bossNode?.type, 'boss')
-
-  if (bossNode?.type !== 'boss') {
+  if (eliteNode?.type !== 'elite') {
     return
   }
 
-  const difficulty = LEVEL_CONTENT.difficultyModels.final
-  const expectedBase = {
-    health:
-      difficulty.baseStatMultipliers.health
-      + difficulty.depthStatMultipliers.health
-        * bossRouteNode.threatDepth,
-    attack:
-      difficulty.baseStatMultipliers.attack
-      + difficulty.depthStatMultipliers.attack
-        * bossRouteNode.threatDepth,
-    defense:
-      difficulty.baseStatMultipliers.defense
-      + difficulty.depthStatMultipliers.defense
-        * bossRouteNode.threatDepth,
-  }
-  const boss = bossNode.encounter.enemies[0]
-  const guard = bossNode.encounter.enemies[1]
+  const bones = eliteNode.encounter.waves.flatMap(({ enemies }) =>
+    enemies.filter(({ monsterId }) => monsterId === 'bone_guard')
+  )
+  assert.ok(bones.length >= 2)
+  assert.ok(
+    new Set(bones.map(({ statMultipliers }) =>
+      statMultipliers.health
+    )).size > 1,
+  )
 
-  assert.ok(boss?.statMultipliers)
-  assert.ok(guard?.statMultipliers)
-
-  for (const statName of [
-    'health',
-    'attack',
-    'defense',
-  ] as const) {
-    assert.equal(
-      boss.statMultipliers[statName],
-      expectedBase[statName]
-        * difficulty.bossStatMultipliers[statName],
-    )
-    assert.equal(
-      guard.statMultipliers[statName],
-      expectedBase[statName]
-        * difficulty.bossGuardStatMultipliers[statName],
-    )
-  }
-
-  assert.equal(boss.statMultiplier, undefined)
-  assert.equal(guard.statMultiplier, undefined)
+  const mookGrowth = LEVEL_CONTENT.difficultyModels.low
+    .growthProfiles.mook.depthStatMultipliers
+  assert.equal(mookGrowth.health, 0)
+  assert.equal(mookGrowth.defense, 0)
+  assert.ok(mookGrowth.attack > 0)
 })
 
 test('uses deterministic generation for identical random input', () => {

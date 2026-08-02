@@ -51,6 +51,15 @@ function selectLowestHealthAlly(
       candidateRatio < selectedRatio
       || (
         candidateRatio === selectedRatio
+        && source.defenseProfile?.role === 'support'
+        && candidate.positionX < (selected?.positionX ?? Infinity)
+      )
+      || (
+        candidateRatio === selectedRatio
+        && (
+          source.defenseProfile?.role !== 'support'
+          || candidate.positionX === selected?.positionX
+        )
         && candidate.instanceId.localeCompare(
           selected?.instanceId ?? '',
         ) < 0
@@ -301,6 +310,19 @@ export function selectActiveSkillTarget(
 ): CombatantState | null {
   switch (skill.targeting.priority) {
     case TARGET_PRIORITIES.nearestEnemy:
+      if (source.defenseProfile !== null && source.targetId !== null) {
+        const priorityTarget = combatants.find(
+          (candidate) =>
+            candidate.instanceId === source.targetId
+            && candidate.teamId !== source.teamId
+            && candidate.isAlive,
+        )
+
+        if (priorityTarget) {
+          return priorityTarget
+        }
+      }
+
       return selectCombatTarget(
         {
           ...source,

@@ -22,6 +22,9 @@ import type {
 import type {
   FormationData,
 } from '../../service/combat/formation/formationTypes.ts'
+import type {
+  ExpeditionBattleSettlement,
+} from '../../service/levels/levelTypes.ts'
 import {
   createChampionBattleSetup,
   createChampionChallengerSnapshot,
@@ -49,6 +52,8 @@ interface BattleStoreSnapshot {
   readonly currentFormation: FormationData
   readonly isFormationOverlayOpen: boolean
   readonly isFinalMissionCompleted: boolean
+  readonly latestExpeditionSettlement:
+    ExpeditionBattleSettlement | null
   readonly roster: readonly RosterCharacter[]
   readonly roundSequence: number
 }
@@ -75,6 +80,7 @@ interface CreateBattleStoreActionsOptions {
         | 'battleSession'
         | 'battleStatus'
         | 'isFormationOverlayOpen'
+        | 'latestExpeditionSettlement'
         | 'nextChampionCandidate'
       >
     >,
@@ -127,6 +133,7 @@ export function createBattleStoreActions({
         battleOutcome: null,
         battleSession: session ?? null,
         isFormationOverlayOpen: false,
+        latestExpeditionSettlement: null,
       })
     },
     startChampionChallenge: () => {
@@ -188,6 +195,7 @@ export function createBattleStoreActions({
             challenger,
           },
           isFormationOverlayOpen: false,
+          latestExpeditionSettlement: null,
         })
 
         return {

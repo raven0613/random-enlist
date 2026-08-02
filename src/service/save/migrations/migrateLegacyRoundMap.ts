@@ -1,10 +1,13 @@
 import type {
   LevelContentConfig,
-  LevelEncounterTemplate,
   LevelStageBlueprint,
   RoundLevelMapRecord,
   RouteTemplate,
+  StageNodeEncounterConfig,
 } from '../../levels/levelTypes.ts'
+import {
+  isLegacyLevelContent,
+} from '../../levels/legacy/legacyLevelTypes.ts'
 import {
   getLevelContentForSave,
 } from '../compatibility/levelContentCompatibility.ts'
@@ -32,7 +35,7 @@ function addMigrationRepair(
     path,
     source: 'migration',
     effect,
-    valueSummary: 'schema 4 靜態識別碼格式',
+    valueSummary: 'schema 5 靜態識別碼格式',
   })
 }
 
@@ -95,8 +98,23 @@ readonly string[] {
   if (
     !node
     || !isRecord(node.encounter)
-    || !Array.isArray(node.encounter.enemies)
   ) {
+    return []
+  }
+
+  if (Array.isArray(node.encounter.waves)) {
+    return node.encounter.waves.flatMap((wave) =>
+      isRecord(wave) && Array.isArray(wave.enemies)
+        ? wave.enemies.flatMap((enemy) =>
+            isRecord(enemy) && typeof enemy.monsterId === 'string'
+              ? [enemy.monsterId]
+              : []
+          )
+        : []
+    )
+  }
+
+  if (!Array.isArray(node.encounter.enemies)) {
     return []
   }
 
@@ -107,56 +125,20 @@ readonly string[] {
   )
 }
 
-function isTemplateCompatible(
-  template: LevelEncounterTemplate,
-  monsterIds: readonly string[],
-): boolean {
-  return template.slots.length === monsterIds.length
-    && template.slots.every(
-      (slot, index) =>
-        typeof monsterIds[index] === 'string'
-        && slot.monsterIds.some(
-          (id) => id === monsterIds[index],
-        ),
-    )
-}
-
-function selectEncounterTemplate({
+function getEncounterTemplate({
   content,
-  encounterTemplateIds,
-  legacyNode,
-  monsterIds,
-  nodeType,
+  encounterTemplateId,
 }: {
   readonly content: LevelContentConfig
-  readonly encounterTemplateIds: readonly string[]
-  readonly legacyNode: JsonRecord | null
-  readonly monsterIds: readonly string[]
-  readonly nodeType: 'combat' | 'elite'
-}): LevelEncounterTemplate {
-  const candidates = content.encounterTemplates.filter(
-    (template) =>
-      encounterTemplateIds.includes(template.id)
-      && template.allowedNodeTypes.includes(nodeType),
+  readonly encounterTemplateId: string
+}) {
+  const template = content.encounterTemplates.find(
+    ({ id }) => id === encounterTemplateId,
   )
-  const legacyDisplayName =
-    legacyNode
-    && isRecord(legacyNode.encounter)
-    && typeof legacyNode.encounter.displayName === 'string'
-      ? legacyNode.encounter.displayName
-      : null
-  const template = candidates.find(
-    (candidate) =>
-      candidate.displayName === legacyDisplayName
-      && isTemplateCompatible(candidate, monsterIds),
-  ) ?? candidates.find(
-    (candidate) =>
-      isTemplateCompatible(candidate, monsterIds),
-  ) ?? candidates[0]
 
   if (!template) {
     throw new Error(
-      `No compatible ${nodeType} encounter definition is available`,
+      `No encounter definition ${encounterTemplateId} is available`,
     )
   }
 
@@ -173,7 +155,7 @@ function migrateStage({
   readonly blueprint: {
     readonly id: string
     readonly routeTemplateIds: readonly string[]
-    readonly encounterTemplateIds: readonly string[]
+    readonly nodeEncounters: readonly StageNodeEncounterConfig[]
   }
   readonly content: LevelContentConfig
   readonly path: string
@@ -186,39 +168,55 @@ function migrateStage({
     content,
   )
   const encounters = route.nodes.flatMap((node) => {
-    if (node.type !== 'combat' && node.type !== 'elite') {
+    if (
+      node.type !== 'combat'
+      && node.type !== 'elite'
+      && node.type !== 'boss'
+    ) {
       return []
     }
 
     const legacyNode = getLegacyNode(stage, node.id)
     const legacyMonsterIds = getLegacyMonsterIds(legacyNode)
-    const template = selectEncounterTemplate({
-      content,
-      encounterTemplateIds: blueprint.encounterTemplateIds,
-      legacyNode,
-      monsterIds: legacyMonsterIds,
-      nodeType: node.type,
-    })
-    const monsterIds = template.slots.map(
-      (slot, index) => {
-        const legacyMonsterId = legacyMonsterIds[index]
-
-        return legacyMonsterId
-          && slot.monsterIds.some(
-            (id) => id === legacyMonsterId,
-          )
-          ? legacyMonsterId
-          : slot.monsterIds[0] as string
-      },
+    const binding = blueprint.nodeEncounters.find(
+      ({ nodeId }) => nodeId === node.id,
     )
+    if (!binding) {
+      throw new Error(`No authored encounter for node ${node.id}`)
+    }
+    const template = getEncounterTemplate({
+      content,
+      encounterTemplateId: binding.encounterTemplateId,
+    })
+    let monsterIndex = 0
+    const waves = template.waves.map((wave) => ({
+      waveId: wave.id,
+      slots: wave.slots.flatMap((slot) => {
+        const legacyMonsterId = legacyMonsterIds[monsterIndex]
+        monsterIndex += 1
+
+        if (!slot.required && legacyMonsterId === undefined) {
+          return []
+        }
+
+        return [{
+          slotId: slot.id,
+          monsterId:
+            legacyMonsterId
+            && slot.monsterIds.some((id) => id === legacyMonsterId)
+              ? legacyMonsterId
+              : slot.monsterIds[0] as string,
+        }]
+      }),
+    }))
 
     return [{
       nodeId: node.id,
       encounterTemplateId: template.id,
-      monsterIds,
-      rewardOptionIds: getStringArray(
-        legacyNode?.rewardOptionIds,
-      ),
+      waves,
+      rewardOptionIds: node.type === 'boss'
+        ? []
+        : getStringArray(legacyNode?.rewardOptionIds),
     }]
   })
 
@@ -288,6 +286,11 @@ export function migrateLegacyRoundMap({
     roundMap.rulesVersion,
     dependencies,
   )
+
+  if (isLegacyLevelContent(content)) {
+    return roundMap
+  }
+
   const legacySideStages = Array.isArray(roundMap.sideStages)
     ? roundMap.sideStages.filter(isRecord)
     : []
@@ -318,8 +321,7 @@ export function migrateLegacyRoundMap({
         routeTemplateIds: [
           content.finalMission.routeTemplateId,
         ],
-        encounterTemplateIds:
-          content.finalMission.encounterTemplateIds,
+        nodeEncounters: content.finalMission.nodeEncounters,
       },
       content,
       path: 'currentRound.roundMap.finalStage',

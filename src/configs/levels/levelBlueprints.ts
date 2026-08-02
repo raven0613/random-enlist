@@ -1,7 +1,18 @@
 import type {
   FinalMissionConfig,
   LevelStageBlueprint,
+  StageNodeEncounterConfig,
 } from '../../service/levels/levelTypes.ts'
+
+function bindNodeEncounters(
+  stageId: string,
+  nodeIds: readonly string[],
+): readonly StageNodeEncounterConfig[] {
+  return nodeIds.map((nodeId) => ({
+    nodeId,
+    encounterTemplateId: `${stageId}:${nodeId}`,
+  }))
+}
 
 export const LEVEL_STAGE_BLUEPRINTS = [
   {
@@ -13,9 +24,9 @@ export const LEVEL_STAGE_BLUEPRINTS = [
     rewardLabel: '防衛訓練',
     completionMoney: 120,
     routeTemplateIds: ['low_diamond'],
-    encounterTemplateIds: ['bone_wall', 'grave_rush'],
-    bossMonsterId: 'bone_warden',
-    bossGuardMonsterIds: ['bone_guard'],
+    nodeEncounters: bindNodeEncounters('skeleton_forest', [
+      'approach', 'danger-path', 'inner-line', 'boss',
+    ]),
   },
   {
     id: 'goblin_graveyard',
@@ -26,9 +37,9 @@ export const LEVEL_STAGE_BLUEPRINTS = [
     rewardLabel: '招募情報',
     completionMoney: 120,
     routeTemplateIds: ['low_diamond'],
-    encounterTemplateIds: ['grave_rush', 'slime_swarm'],
-    bossMonsterId: 'goblin_bonecaller',
-    bossGuardMonsterIds: ['grave_sneak'],
+    nodeEncounters: bindNodeEncounters('goblin_graveyard', [
+      'approach', 'danger-path', 'inner-line', 'boss',
+    ]),
   },
   {
     id: 'moss_marsh',
@@ -39,9 +50,9 @@ export const LEVEL_STAGE_BLUEPRINTS = [
     rewardLabel: '野外補給',
     completionMoney: 120,
     routeTemplateIds: ['low_diamond'],
-    encounterTemplateIds: ['slime_swarm', 'sustained_line'],
-    bossMonsterId: 'mire_colossus',
-    bossGuardMonsterIds: ['spore_witch'],
+    nodeEncounters: bindNodeEncounters('moss_marsh', [
+      'approach', 'danger-path', 'inner-line', 'boss',
+    ]),
   },
   {
     id: 'ironfang_pass',
@@ -52,9 +63,9 @@ export const LEVEL_STAGE_BLUEPRINTS = [
     rewardLabel: '鍛造素材',
     completionMoney: 180,
     routeTemplateIds: ['medium_diamond'],
-    encounterTemplateIds: ['bone_wall', 'grave_rush', 'sustained_line'],
-    bossMonsterId: 'ironfang_alpha',
-    bossGuardMonsterIds: ['iron_tusk', 'grave_sneak'],
+    nodeEncounters: bindNodeEncounters('ironfang_pass', [
+      'approach', 'assault-path', 'crossroad', 'elite', 'boss',
+    ]),
   },
   {
     id: 'ember_ruins',
@@ -65,9 +76,9 @@ export const LEVEL_STAGE_BLUEPRINTS = [
     rewardLabel: '技能研究',
     completionMoney: 180,
     routeTemplateIds: ['medium_diamond'],
-    encounterTemplateIds: ['shaman_guard', 'storm_crossfire'],
-    bossMonsterId: 'cinder_oracle',
-    bossGuardMonsterIds: ['ember_shaman', 'bone_guard'],
+    nodeEncounters: bindNodeEncounters('ember_ruins', [
+      'approach', 'assault-path', 'crossroad', 'elite', 'boss',
+    ]),
   },
   {
     id: 'whisper_mine',
@@ -78,9 +89,9 @@ export const LEVEL_STAGE_BLUEPRINTS = [
     rewardLabel: '稀有礦材',
     completionMoney: 180,
     routeTemplateIds: ['medium_diamond'],
-    encounterTemplateIds: ['sustained_line', 'storm_crossfire', 'void_hunt'],
-    bossMonsterId: 'deep_delver',
-    bossGuardMonsterIds: ['crystal_golem', 'cave_bat'],
+    nodeEncounters: bindNodeEncounters('whisper_mine', [
+      'approach', 'assault-path', 'crossroad', 'elite', 'boss',
+    ]),
   },
   {
     id: 'bloodmoon_chapel',
@@ -91,9 +102,10 @@ export const LEVEL_STAGE_BLUEPRINTS = [
     rewardLabel: '禁忌儀式',
     completionMoney: 250,
     routeTemplateIds: ['high_double_diamond'],
-    encounterTemplateIds: ['blood_ritual', 'sustained_line', 'shaman_guard'],
-    bossMonsterId: 'crimson_abbess',
-    bossGuardMonsterIds: ['blood_acolyte', 'void_stalker'],
+    nodeEncounters: bindNodeEncounters('bloodmoon_chapel', [
+      'approach', 'battle-path', 'second-line', 'elite-shortcut',
+      'deep-line', 'last-line', 'elite', 'boss',
+    ]),
   },
   {
     id: 'stormwatch_fortress',
@@ -104,9 +116,10 @@ export const LEVEL_STAGE_BLUEPRINTS = [
     rewardLabel: '戰術圖譜',
     completionMoney: 250,
     routeTemplateIds: ['high_double_diamond'],
-    encounterTemplateIds: ['storm_crossfire', 'bone_wall', 'void_hunt'],
-    bossMonsterId: 'storm_tyrant',
-    bossGuardMonsterIds: ['storm_cultist', 'ruin_archer'],
+    nodeEncounters: bindNodeEncounters('stormwatch_fortress', [
+      'approach', 'battle-path', 'second-line', 'elite-shortcut',
+      'deep-line', 'last-line', 'elite', 'boss',
+    ]),
   },
   {
     id: 'void_garden',
@@ -117,9 +130,10 @@ export const LEVEL_STAGE_BLUEPRINTS = [
     rewardLabel: '虛空樣本',
     completionMoney: 250,
     routeTemplateIds: ['high_double_diamond'],
-    encounterTemplateIds: ['void_hunt', 'blood_ritual', 'sustained_line'],
-    bossMonsterId: 'void_bloom',
-    bossGuardMonsterIds: ['void_stalker', 'spore_witch'],
+    nodeEncounters: bindNodeEncounters('void_garden', [
+      'approach', 'battle-path', 'second-line', 'elite-shortcut',
+      'deep-line', 'last-line', 'elite', 'boss',
+    ]),
   },
 ] as const satisfies readonly LevelStageBlueprint[]
 
@@ -130,14 +144,10 @@ export const DEFAULT_FINAL_MISSION = {
   stageDisplayName: '魔王城',
   stageDescription: '城內可見持盾魔物、會投出火球的薩滿，以及能治療同伴的侍祭。',
   routeTemplateId: 'final_castle',
-  encounterTemplateIds: [
-    'bone_wall',
-    'shaman_guard',
-    'storm_crossfire',
-    'blood_ritual',
-  ],
+  nodeEncounters: bindNodeEncounters('defeat_ash_demon_king', [
+    'gate', 'barracks', 'courtyard', 'gallery', 'archive',
+    'chapel', 'spire', 'war-room', 'throne-guard', 'boss',
+  ]),
   challengeTags: ['frontline', 'burst', 'sustain'],
   completionMoney: 0,
-  bossMonsterId: 'ash_demon_king',
-  bossGuardMonsterIds: ['bone_guard', 'ember_shaman'],
 } as const satisfies FinalMissionConfig

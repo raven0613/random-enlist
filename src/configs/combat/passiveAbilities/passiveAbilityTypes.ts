@@ -69,7 +69,7 @@ export type PassiveAbilityReactionTrigger =
       readonly type: 'basic_attack_damage_received'
     }
   | {
-      readonly type: 'autonomous_movement_distance_reached'
+      readonly type: 'movement_distance_reached'
       readonly distance: number
     }
   | {

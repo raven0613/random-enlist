@@ -5,6 +5,7 @@ import type {
   MonsterConfig,
 } from '../../configs/combat/monsters.ts'
 import type {
+  ExpeditionBattleSettlement,
   LevelContentConfig,
   LevelRulesConfig,
   RoundLevelMap,
@@ -29,6 +30,14 @@ import {
   completeExpeditionNode,
   selectExpeditionNode,
 } from '../../service/levels/levelProgress.ts'
+import {
+  getExpeditionNodeLootMoney,
+} from '../../service/levels/expeditionRewards.ts'
+import {
+  createBossVictorySettlement,
+  createDefeatSettlement,
+  createNodeVictorySettlement,
+} from '../../service/levels/expeditionBattleSettlement.ts'
 import type {
   BattleSessionStatus,
   RoundBattleSession,
@@ -45,6 +54,9 @@ import {
 import {
   createStageSelectionStoreActions,
 } from './stageSelectionStoreActions.ts'
+import {
+  getActiveLevelStage,
+} from './levelStoreSelectors.ts'
 
 type LevelActionFailureReason =
   | 'stage_not_found'
@@ -80,6 +92,8 @@ export interface LevelStoreState {
   readonly roundMap: RoundLevelMap
   readonly selectedStageId: string | null
   readonly activeExpedition: StageExpedition | null
+  readonly latestExpeditionSettlement:
+    ExpeditionBattleSettlement | null
   readonly pendingExpeditionExitConfirmation:
     ExpeditionExitConfirmation | null
   readonly completedStageIds: readonly string[]
@@ -106,6 +120,7 @@ export interface LevelStoreActions {
   readonly resolveCurrentNonCombatNode: () => LevelActionResult
   readonly startCurrentLevelBattle: () => LevelActionResult
   readonly settleCurrentLevelBattle: () => LevelActionResult
+  readonly dismissExpeditionSettlement: () => void
   readonly chooseExpeditionAbility:
     (abilityId: string) => LevelActionResult
   readonly abandonActiveExpedition: () => void
@@ -119,27 +134,6 @@ interface CreateLevelStoreActionsOptions {
   readonly monsters: readonly MonsterConfig[]
   readonly get: () => LevelStoreSnapshot
   readonly set: (state: Partial<LevelStoreSnapshot>) => void
-}
-
-function getStage(
-  state: LevelStoreState,
-  stageId: string,
-) {
-  if (state.roundMap.finalStage.id === stageId) {
-    return state.roundMap.finalStage
-  }
-
-  return state.roundMap.sideStages.find(
-    ({ id }) => id === stageId,
-  )
-}
-
-function getActiveStage(state: LevelStoreState) {
-  if (!state.activeExpedition) {
-    return undefined
-  }
-
-  return getStage(state, state.activeExpedition.stageId)
 }
 
 export function createLevelStoreActions({
@@ -160,7 +154,7 @@ export function createLevelStoreActions({
     }),
     selectActiveExpeditionNode: (nodeId) => {
       const state = get()
-      const stage = getActiveStage(state)
+      const stage = getActiveLevelStage(state)
 
       if (!stage || !state.activeExpedition) {
         return {
@@ -192,7 +186,7 @@ export function createLevelStoreActions({
     },
     resolveCurrentNonCombatNode: () => {
       const state = get()
-      const stage = getActiveStage(state)
+      const stage = getActiveLevelStage(state)
 
       if (!stage || !state.activeExpedition) {
         return {
@@ -217,7 +211,16 @@ export function createLevelStoreActions({
 
       set({
         activeExpedition: completeExpeditionNode({
-          expedition: state.activeExpedition,
+          expedition: {
+            ...state.activeExpedition,
+            pendingLootMoney:
+              state.activeExpedition.pendingLootMoney
+              + getExpeditionNodeLootMoney({
+                difficulty: stage.difficulty,
+                nodeType: node.type,
+                rewards: content.expeditionRewards,
+              }),
+          },
           stage,
         }),
       })
@@ -228,7 +231,7 @@ export function createLevelStoreActions({
     },
     startCurrentLevelBattle: () => {
       const state = get()
-      const stage = getActiveStage(state)
+      const stage = getActiveLevelStage(state)
 
       if (
         !stage
@@ -286,6 +289,7 @@ export function createLevelStoreActions({
             stageId: stage.id,
             nodeId: node.id,
           },
+          latestExpeditionSettlement: null,
           isFormationOverlayOpen: false,
         })
 
@@ -303,7 +307,7 @@ export function createLevelStoreActions({
     },
     settleCurrentLevelBattle: () => {
       const state = get()
-      const stage = getActiveStage(state)
+      const stage = getActiveLevelStage(state)
       const session = state.battleSession
 
       if (
@@ -344,9 +348,21 @@ export function createLevelStoreActions({
       }
 
       if (state.battleOutcome === 'player_defeat') {
+        const settlement = createDefeatSettlement({
+          pendingLootMoney:
+            state.activeExpedition.pendingLootMoney,
+          rewards: content.expeditionRewards,
+        })
+
         set({
           ...clearedBattleState,
           activeExpedition: null,
+          economyAudit: addStageRewardIncome(
+            state.economyAudit,
+            settlement.returnedMoney,
+          ),
+          money: state.money + settlement.returnedMoney,
+          latestExpeditionSettlement: settlement,
         })
 
         return {
@@ -369,26 +385,34 @@ export function createLevelStoreActions({
           state.roundMap.sideStages.filter(({ id }) =>
             completedStageIds.includes(id)
           ).length
+        const completionMoney = isFirstCompletion
+          ? stage.completionMoney
+          : 0
+        const bankedMoney =
+          state.activeExpedition.pendingLootMoney
+          + completionMoney
 
         set({
           ...clearedBattleState,
           activeExpedition: null,
           completedStageIds,
-          economyAudit: isFirstCompletion
-            ? addStageRewardIncome(
-                state.economyAudit,
-                stage.completionMoney,
-              )
-            : state.economyAudit,
+          economyAudit: addStageRewardIncome(
+            state.economyAudit,
+            bankedMoney,
+          ),
           isFinalStageUnlocked:
             state.isFinalStageUnlocked
             || completedSideBossCount
               >= content.rules.finalStageUnlockBossCount,
           isFinalMissionCompleted:
             state.isFinalMissionCompleted || isFinalStage,
-          money:
-            state.money
-            + (isFirstCompletion ? stage.completionMoney : 0),
+          money: state.money + bankedMoney,
+          latestExpeditionSettlement:
+            createBossVictorySettlement({
+              pendingLootMoney:
+                state.activeExpedition.pendingLootMoney,
+              completionMoney,
+            }),
         })
 
         return {
@@ -396,21 +420,38 @@ export function createLevelStoreActions({
         }
       }
 
+      const nodeLootMoney = getExpeditionNodeLootMoney({
+        difficulty: stage.difficulty,
+        nodeType: node.type,
+        rewards: content.expeditionRewards,
+      })
+      const pendingLootMoney =
+        state.activeExpedition.pendingLootMoney + nodeLootMoney
+
       set({
         ...clearedBattleState,
         activeExpedition: {
           ...state.activeExpedition,
+          pendingLootMoney,
           pendingRewardOptionIds: node.rewardOptionIds,
         },
+        latestExpeditionSettlement:
+          createNodeVictorySettlement({
+            nodeLootMoney,
+            pendingLootMoney,
+          }),
       })
 
       return {
         ok: true,
       }
     },
+    dismissExpeditionSettlement: () => {
+      set({ latestExpeditionSettlement: null })
+    },
     chooseExpeditionAbility: (abilityId) => {
       const state = get()
-      const stage = getActiveStage(state)
+      const stage = getActiveLevelStage(state)
 
       if (!stage || !state.activeExpedition) {
         return {

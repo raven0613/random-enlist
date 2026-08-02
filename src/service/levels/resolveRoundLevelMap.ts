@@ -16,11 +16,21 @@ import type {
   LevelContentConfig,
   LevelDifficultyConfig,
   LevelEncounterTemplate,
+  EncounterSlotConfig,
   LevelStageBlueprint,
   RoundLevelMap,
   RoundLevelMapRecord,
   RouteNodeTemplate,
 } from './levelTypes.ts'
+import {
+  isLegacyLevelContent,
+} from './legacy/legacyLevelTypes.ts'
+import type {
+  VersionedLevelContentConfig,
+} from './legacy/legacyLevelTypes.ts'
+import {
+  resolveLegacyRoundLevelMap,
+} from './legacy/resolveLegacyRoundLevelMap.ts'
 
 function getMonster(
   monsters: readonly MonsterConfig[],
@@ -61,26 +71,30 @@ function getNodeSkillLevel(
 
 function createEncounterStatMultipliers({
   difficulty,
-  nodeType,
+  monster,
+  rank,
   roleStatMultipliers,
   threatDepth,
 }: {
   readonly difficulty: LevelDifficultyConfig
-  readonly nodeType: GeneratedCombatNode['type']
+  readonly monster: MonsterConfig
+  readonly rank: EncounterSlotConfig['rank']
   readonly roleStatMultipliers: EncounterEnemyStatMultipliers
   readonly threatDepth: number
 }): EncounterEnemyStatMultipliers {
   const calculateMultiplier = (
     statName: keyof EncounterEnemyStatMultipliers,
   ) => {
-    const eliteBonus =
-      nodeType === 'elite'
-        ? difficulty.eliteStatBonuses[statName]
-        : 0
+    const profile = monster.growthProfile === 'boss'
+      ? difficulty.growthProfiles.standard
+      : difficulty.growthProfiles[monster.growthProfile]
+    const eliteBonus = rank === 'elite'
+      ? profile.eliteStatBonuses[statName]
+      : 0
 
     return (
-      difficulty.baseStatMultipliers[statName]
-      + difficulty.depthStatMultipliers[statName]
+      profile.baseStatMultipliers[statName]
+      + profile.depthStatMultipliers[statName]
         * threatDepth
       + eliteBonus
     ) * roleStatMultipliers[statName]
@@ -99,6 +113,7 @@ function createEncounterEnemy({
   monster,
   nodeType,
   positionRatio,
+  rank,
   roleStatMultipliers,
   threatDepth,
 }: {
@@ -107,12 +122,14 @@ function createEncounterEnemy({
   readonly monster: MonsterConfig
   readonly nodeType: GeneratedCombatNode['type']
   readonly positionRatio: number
+  readonly rank: EncounterSlotConfig['rank']
   readonly roleStatMultipliers: EncounterEnemyStatMultipliers
   readonly threatDepth: number
 }): EncounterEnemyConfig {
   const statMultipliers = createEncounterStatMultipliers({
     difficulty,
-    nodeType,
+    monster,
+    rank,
     roleStatMultipliers,
     threatDepth,
   })
@@ -145,7 +162,7 @@ function createTemplateEncounter({
   readonly encounterRecord: GeneratedEncounterRecord
   readonly encounterTemplate: LevelEncounterTemplate
   readonly monsters: readonly MonsterConfig[]
-  readonly nodeType: 'combat' | 'elite'
+  readonly nodeType: GeneratedCombatNode['type']
   readonly stageId: string
   readonly threatDepth: number
 }): EncounterConfig {
@@ -153,82 +170,108 @@ function createTemplateEncounter({
     id: `${stageId}:${encounterRecord.nodeId}`,
     displayName: encounterTemplate.displayName,
     challengeTags: encounterTemplate.challengeTags,
-    enemies: encounterTemplate.slots.map((slot, index) =>
-      createEncounterEnemy({
-        difficulty,
-        instanceId:
-          `${stageId}:${encounterRecord.nodeId}:enemy:${index + 1}`,
-        monster: getMonster(
-          monsters,
-          encounterRecord.monsterIds[index] as string,
-        ),
-        nodeType,
-        positionRatio: slot.positionRatio,
-        roleStatMultipliers: {
-          health: 1,
-          attack: 1,
-          defense: 1,
-        },
-        threatDepth,
-      })
-    ),
+    waves: encounterTemplate.waves.map((wave) => {
+      const waveRecord = encounterRecord.waves.find(
+        ({ waveId }) => waveId === wave.id,
+      )
+
+      if (!waveRecord) {
+        throw new Error(
+          `Stage ${stageId} node ${encounterRecord.nodeId} `
+          + `has no saved wave ${wave.id}`,
+        )
+      }
+
+      const savedSlotIds = waveRecord.slots.map(
+        ({ slotId }) => slotId,
+      )
+      const missingRequiredSlot = wave.slots.find(
+        ({ id, required }) =>
+          required && !savedSlotIds.includes(id),
+      )
+
+      if (missingRequiredSlot) {
+        throw new Error(
+          `Stage ${stageId} node ${encounterRecord.nodeId} `
+          + `wave ${wave.id} has no saved slot ${missingRequiredSlot.id}`,
+        )
+      }
+      if (new Set(savedSlotIds).size !== savedSlotIds.length) {
+        throw new Error(
+          `Stage ${stageId} node ${encounterRecord.nodeId} `
+          + `wave ${wave.id} has duplicate saved slot IDs`,
+        )
+      }
+
+      return {
+        id: wave.id,
+        arrivalTimeSeconds: wave.arrivalTimeSeconds,
+        enemies: waveRecord.slots.map((slotRecord) => {
+          const slot = wave.slots.find(
+            ({ id }) => id === slotRecord.slotId,
+          )
+
+          if (!slot) {
+            throw new Error(
+              `Stage ${stageId} node ${encounterRecord.nodeId} `
+              + `wave ${wave.id} has unknown slot ${slotRecord.slotId}`,
+            )
+          }
+
+          if (!slot.monsterIds.some(
+            (monsterId) => monsterId === slotRecord.monsterId,
+          )) {
+            throw new Error(
+              `Stage ${stageId} node ${encounterRecord.nodeId} `
+              + `wave ${wave.id} slot ${slot.id} rejects monster `
+              + slotRecord.monsterId,
+            )
+          }
+
+          return createEncounterEnemy({
+            difficulty,
+            instanceId:
+              `${stageId}:${encounterRecord.nodeId}:`
+              + `${wave.id}:${slot.id}`,
+            monster: getMonster(monsters, slotRecord.monsterId),
+            nodeType,
+            positionRatio: slot.positionRatio,
+            rank: slot.rank,
+            roleStatMultipliers: getRoleStatMultipliers(
+              difficulty,
+              slot.rank,
+            ),
+            threatDepth,
+          })
+        }),
+      }
+    }),
   }
 }
 
-function createBossEncounter({
-  bossGuardMonsterIds,
-  bossMonsterId,
-  difficulty,
-  monsters,
-  nodeId,
-  stageId,
-  threatDepth,
-}: {
-  readonly bossGuardMonsterIds: readonly string[]
-  readonly bossMonsterId: string
-  readonly difficulty: LevelDifficultyConfig
-  readonly monsters: readonly MonsterConfig[]
-  readonly nodeId: string
-  readonly stageId: string
-  readonly threatDepth: number
-}): EncounterConfig {
-  const boss = getMonster(monsters, bossMonsterId)
-  const monsterIds = [bossMonsterId, ...bossGuardMonsterIds]
-
-  return {
-    id: `${stageId}:${nodeId}`,
-    displayName: boss.displayName,
-    challengeTags: boss.challengeRoles,
-    enemies: monsterIds.map((monsterId, index) =>
-      createEncounterEnemy({
-        difficulty,
-        instanceId: `${stageId}:${nodeId}:enemy:${index + 1}`,
-        monster: getMonster(monsters, monsterId),
-        nodeType: 'boss',
-        positionRatio:
-          monsterIds.length === 1
-            ? 0.5
-            : 0.18 + index * (0.7 / (monsterIds.length - 1)),
-        roleStatMultipliers:
-          index === 0
-            ? difficulty.bossStatMultipliers
-            : difficulty.bossGuardStatMultipliers,
-        threatDepth,
-      })
-    ),
+function getRoleStatMultipliers(
+  difficulty: LevelDifficultyConfig,
+  rank: EncounterSlotConfig['rank'],
+): EncounterEnemyStatMultipliers {
+  if (rank === 'boss') {
+    return difficulty.bossStatMultipliers
   }
+
+  if (rank === 'boss_guard') {
+    return difficulty.bossGuardStatMultipliers
+  }
+
+  return { health: 1, attack: 1, defense: 1 }
 }
 
 interface StageDefinition {
   readonly blueprintId: string
-  readonly bossGuardMonsterIds: readonly string[]
-  readonly bossMonsterId: string
   readonly challengeTags: GeneratedStage['challengeTags']
   readonly completionMoney: number
   readonly description: string
   readonly difficulty: GeneratedStage['difficulty']
   readonly displayName: string
-  readonly encounterTemplateIds: readonly string[]
+  readonly nodeEncounters: FinalMissionConfig['nodeEncounters']
   readonly rewardLabel: string
 }
 
@@ -246,14 +289,12 @@ function createFinalStageDefinition(
 ): StageDefinition {
   return {
     blueprintId: mission.id,
-    bossGuardMonsterIds: mission.bossGuardMonsterIds,
-    bossMonsterId: mission.bossMonsterId,
     challengeTags: mission.challengeTags,
     completionMoney: mission.completionMoney,
     description: mission.stageDescription,
     difficulty: 'final',
     displayName: mission.stageDisplayName,
-    encounterTemplateIds: mission.encounterTemplateIds,
+    nodeEncounters: mission.nodeEncounters,
     rewardLabel: '完成本輪任務',
   }
 }
@@ -297,23 +338,6 @@ function resolveStage({
       }
     }
 
-    if (node.type === 'boss') {
-      return {
-        ...node,
-        encounterTemplateId: null,
-        encounter: createBossEncounter({
-          bossGuardMonsterIds: definition.bossGuardMonsterIds,
-          bossMonsterId: definition.bossMonsterId,
-          difficulty,
-          monsters,
-          nodeId: node.id,
-          stageId,
-          threatDepth: getThreatDepth(node),
-        }),
-        rewardOptionIds: [],
-      }
-    }
-
     const encounterRecord = encounterRecords.get(node.id)
 
     if (!encounterRecord) {
@@ -349,7 +373,24 @@ function resolveStage({
       rewardOptionIds: [...encounterRecord.rewardOptionIds],
     }
   })
-  const boss = getMonster(monsters, definition.bossMonsterId)
+  const bossBinding = definition.nodeEncounters.find(
+    ({ nodeId }) => nodeId === route.bossNodeId,
+  )
+  const bossTemplate = content.encounterTemplates.find(
+    ({ id }) => id === bossBinding?.encounterTemplateId,
+  )
+  const bossMonsterId = bossTemplate?.waves
+    .flatMap(({ slots }) => slots)
+    .find(({ rank }) => rank === 'boss')
+    ?.monsterIds[0]
+
+  if (!bossMonsterId) {
+    throw new Error(
+      `Stage ${definition.blueprintId} has no authored boss slot`,
+    )
+  }
+
+  const boss = getMonster(monsters, bossMonsterId)
 
   return {
     id: stageId,
@@ -395,11 +436,24 @@ export function resolveRoundLevelMap({
   monsters,
   record,
 }: {
-  readonly content: LevelContentConfig
+  readonly content: VersionedLevelContentConfig
   readonly monsters: readonly MonsterConfig[]
   readonly record: RoundLevelMapRecord
 }): RoundLevelMap {
-  if (record.finalStage.blueprintId !== content.finalMission.id) {
+  if (isLegacyLevelContent(content)) {
+    return resolveLegacyRoundLevelMap({
+      content,
+      monsters,
+      record,
+    })
+  }
+
+  const currentContent = content as LevelContentConfig
+
+  if (
+    record.finalStage.blueprintId
+      !== currentContent.finalMission.id
+  ) {
     throw new Error(
       `Unknown final mission ${record.finalStage.blueprintId}`,
     )
@@ -409,12 +463,12 @@ export function resolveRoundLevelMap({
     rulesVersion: record.rulesVersion,
     finalMissionId: record.finalStage.blueprintId,
     sideStages: record.sideStages.map((stage) =>
-      resolveSideStage(stage, content, monsters)
+      resolveSideStage(stage, currentContent, monsters)
     ),
     finalStage: resolveStage({
-      content,
+      content: currentContent,
       definition: createFinalStageDefinition(
-        content.finalMission,
+        currentContent.finalMission,
       ),
       monsters,
       record: record.finalStage,

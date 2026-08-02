@@ -37,8 +37,17 @@ import {
   assignBasicAttackTarget,
 } from './advanceCombatantMovement.ts'
 import {
-  executeAutonomousMovementPassives,
+  executeMovementPassives,
 } from '../passives/executeMovementPassives.ts'
+import {
+  hasPendingDefenseWaves,
+  startDueDefenseWaves,
+  updateDefenseWaveGap,
+} from './advanceDefenseWaves.ts'
+import {
+  advanceDefenseCombat,
+  clampCombatantsToOutpost,
+} from './defense/advanceDefenseCombat.ts'
 
 function hasLivingTeam(
   combatants: readonly CombatantState[],
@@ -52,7 +61,15 @@ function hasLivingTeam(
 
 function getOutcome(
   combatants: readonly CombatantState[],
+  scenario: BattleState['scenario'],
 ): BattleOutcome {
+  if (
+    scenario.type === 'defense'
+    && scenario.outpost.currentDurability <= 0
+  ) {
+    return 'player_defeat'
+  }
+
   return hasLivingTeam(combatants, 'player')
     && !hasLivingTeam(combatants, 'enemy')
     ? 'player_victory'
@@ -124,20 +141,29 @@ function clearIndependentCombatantEffects(
 }
 
 export function advanceBattleStep(
-  state: BattleState,
+  inputState: BattleState,
   battleConfig: BattleConfig,
 ): {
   readonly state: BattleState
   readonly events: readonly BattleEvent[]
 } {
-  if (state.phase === 'finished') {
+  if (inputState.phase === 'finished') {
     return {
-      state,
+      state: inputState,
       events: [],
     }
   }
 
-  const events: BattleEvent[] = []
+  const waveResult = startDueDefenseWaves(
+    inputState,
+    battleConfig,
+  )
+  const state: BattleState = {
+    ...inputState,
+    scenario: waveResult.scenario,
+    combatants: waveResult.combatants,
+  }
+  const events: BattleEvent[] = [...waveResult.events]
   const advancedStatuses = advanceBattleStatuses({
     battleConfig,
     battleId: state.encounterId,
@@ -206,7 +232,6 @@ export function advanceBattleStep(
   const canResolveActions =
     state.phase === 'fighting'
     && hasLivingTeam(projectileResult.combatants, 'player')
-    && hasLivingTeam(projectileResult.combatants, 'enemy')
   const skillResult = canResolveActions
     ? resolveCompletedActiveSkills(
         projectileResult.combatants,
@@ -244,59 +269,84 @@ export function advanceBattleStep(
     ...projectileResult.spawnedAreas,
   ]
   let nextEffectSequence = skillResult.nextEffectSequence
+  let scenario = state.scenario
   let phase: BattleState['phase'] = state.phase
   let settlementElapsedSeconds =
     state.phase === 'settling'
       ? state.settlementElapsedSeconds
         + battleConfig.fixedStepSeconds
       : 0
-  const aTeamIsDefeated =
+  const playerIsDefeated =
     !hasLivingTeam(combatants, 'player')
-    || !hasLivingTeam(combatants, 'enemy')
+  const outpostIsDestroyed =
+    scenario.type === 'defense'
+    && scenario.outpost.currentDurability <= 0
+  const enemySideIsCleared =
+    !hasLivingTeam(combatants, 'enemy')
+    && !hasPendingDefenseWaves(state.scenario)
 
-  if (phase === 'settling' || aTeamIsDefeated) {
+  if (
+    phase === 'settling'
+    || playerIsDefeated
+    || outpostIsDestroyed
+    || enemySideIsCleared
+  ) {
     phase = 'settling'
     combatants = cancelUnresolvedActions(combatants)
   } else {
-    const targetedCombatants = combatants.map(
-      (combatant) =>
-        assignBasicAttackTarget(combatant, combatants),
-    )
-    const movement = advanceAutonomousMovement(
+    const defensePositioning = scenario.type === 'defense'
+      ? advanceDefenseCombat(
+          combatants,
+          scenario,
+          battleConfig,
+        )
+      : null
+    const targetedCombatants = defensePositioning === null
+      ? combatants.map((combatant) =>
+          assignBasicAttackTarget(combatant, combatants)
+        )
+      : defensePositioning.combatants
+    const movement = defensePositioning ?? advanceAutonomousMovement(
       targetedCombatants,
       battleConfig,
     )
+    if (defensePositioning !== null) {
+      scenario = defensePositioning.scenario
+      events.push(...defensePositioning.events)
+    }
     const autonomouslyMovedIds = new Set(
-      [...movement.distanceByCombatantId]
-        .filter(([, distance]) => distance > 0)
-        .map(([instanceId]) => instanceId),
+      movement.movements.map(({ combatantId }) => combatantId),
     )
-    const separatedPlayers = separateTeamCombatants(
-      movement.combatants,
-      'player',
-      battleConfig,
-      autonomouslyMovedIds,
-    )
-    const separatedCombatants = separateTeamCombatants(
-      separatedPlayers,
-      'enemy',
-      battleConfig,
-      autonomouslyMovedIds,
-    )
-    const actionTargetedCombatants = separatedCombatants.map(
-      (combatant) =>
-        assignBasicAttackTarget(
-          combatant,
-          separatedCombatants,
-        ),
-    )
+    const separatedPlayers = defensePositioning === null
+      ? separateTeamCombatants(
+          movement.combatants,
+          'player',
+          battleConfig,
+          autonomouslyMovedIds,
+        )
+      : movement.combatants
+    const separatedCombatants = defensePositioning === null
+      ? separateTeamCombatants(
+          separatedPlayers,
+          'enemy',
+          battleConfig,
+          autonomouslyMovedIds,
+        )
+      : separatedPlayers
+    const actionTargetedCombatants = defensePositioning === null
+      ? separatedCombatants.map((combatant) =>
+          assignBasicAttackTarget(
+            combatant,
+            separatedCombatants,
+          )
+        )
+      : separatedCombatants
     const movementPassives =
-      executeAutonomousMovementPassives({
+      executeMovementPassives({
         battleConfig,
         battleId: state.encounterId,
         combatants: actionTargetedCombatants,
-        distanceByCombatantId:
-          movement.distanceByCombatantId,
+        movements: movement.movements,
         effectExecutionBudget:
           skillResult.remainingSkillEffectExecutions,
         nextEffectSequence,
@@ -305,23 +355,43 @@ export function advanceBattleStep(
       })
     nextEffectSequence =
       movementPassives.nextEffectSequence
-    const skillStartResult = tryStartActiveSkills(
-      movementPassives.combatants,
-      battleConfig,
-    )
-    const basicAttackResult = resolveBasicAttacks(
-      skillStartResult.combatants,
-      projectiles,
-      nextEffectSequence,
-      battleConfig,
-      state.encounterId,
-      state.simulationTimeSeconds,
-      skillResult.remainingSkillEffectExecutions
-        - movementPassives.effectExecutions,
-    )
+    const defenseWasLost =
+      scenario.type === 'defense'
+      && scenario.outpost.currentDurability <= 0
+    const skillStartResult = defenseWasLost
+      ? {
+          combatants: movementPassives.combatants,
+          events: [],
+        }
+      : tryStartActiveSkills(
+          movementPassives.combatants,
+          battleConfig,
+        )
+    const basicAttackResult = defenseWasLost
+      ? {
+          combatants: skillStartResult.combatants,
+          projectiles,
+          events: [],
+          nextEffectSequence,
+        }
+      : resolveBasicAttacks(
+          skillStartResult.combatants,
+          projectiles,
+          nextEffectSequence,
+          battleConfig,
+          state.encounterId,
+          state.simulationTimeSeconds,
+          skillResult.remainingSkillEffectExecutions
+            - movementPassives.effectExecutions,
+        )
 
     combatants = cancelDefeatedActions(
-      basicAttackResult.combatants,
+      scenario.type === 'defense'
+        ? clampCombatantsToOutpost(
+            basicAttackResult.combatants,
+            scenario.outpost,
+          )
+        : basicAttackResult.combatants,
     )
     projectiles = basicAttackResult.projectiles
     nextEffectSequence =
@@ -334,7 +404,14 @@ export function advanceBattleStep(
 
     if (
       !hasLivingTeam(combatants, 'player')
-      || !hasLivingTeam(combatants, 'enemy')
+      || (
+        scenario.type === 'defense'
+        && scenario.outpost.currentDurability <= 0
+      )
+      || (
+        !hasLivingTeam(combatants, 'enemy')
+        && !hasPendingDefenseWaves(state.scenario)
+      )
     ) {
       phase = 'settling'
       settlementElapsedSeconds = 0
@@ -359,7 +436,7 @@ export function advanceBattleStep(
         >= battleConfig.settlementMaximumSeconds
     )
   const outcome = settlementHasEnded
-    ? getOutcome(combatants)
+    ? getOutcome(combatants, scenario)
     : null
 
   if (settlementHasEnded) {
@@ -373,13 +450,22 @@ export function advanceBattleStep(
     })
   }
 
+  const simulationTimeSeconds =
+    state.simulationTimeSeconds
+    + battleConfig.fixedStepSeconds
+  scenario = updateDefenseWaveGap(
+    scenario,
+    combatants,
+    simulationTimeSeconds,
+  )
+
   return {
     state: {
       ...state,
+      scenario,
       phase,
       outcome,
-      simulationTimeSeconds:
-        state.simulationTimeSeconds + battleConfig.fixedStepSeconds,
+      simulationTimeSeconds,
       settlementElapsedSeconds,
       nextEffectSequence,
       combatants,

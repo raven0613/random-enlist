@@ -155,16 +155,23 @@ export type ActiveSkillDeliveryDefinition =
   | {
       readonly type: 'instant'
     }
-  | {
+  | ({
       readonly type: 'projectile'
       readonly speed: number
       readonly collisionWidth: number
       readonly maximumDistance: number
       readonly maximumLifetimeSeconds: number
-      readonly interception:
-        | 'first_valid_unit'
-        | 'ignore_intervening_units'
-    }
+    } & (
+      | {
+          readonly interception:
+            | 'first_valid_unit'
+            | 'ignore_intervening_units'
+        }
+      | {
+          readonly interception: 'pierce_valid_units'
+          readonly maximumHits: number | null
+        }
+    ))
 
 interface ActiveSkillEffectDefinitionBase {
   readonly effectId: string

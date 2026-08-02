@@ -36,6 +36,7 @@ export function createStageExpedition(
     completedNodeIds: [],
     abilityIds: [],
     pendingRewardOptionIds: [],
+    pendingLootMoney: 0,
   }
 }
 

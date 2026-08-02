@@ -172,14 +172,18 @@ test('creates a battle from a scalar-only encounter snapshot', () => {
     id: 'legacy-scalar-encounter',
     displayName: '舊版單一倍率遭遇',
     challengeTags: monster.challengeRoles,
-    enemies: [{
-      instanceId: 'legacy-scalar-enemy',
-      monsterId: monster.id,
-      positionRatio: 0.5,
-      statMultiplier: 1.2,
-      activeSkillLevel: monster.activeSkillLevel,
-      activeSkillBranch: monster.activeSkillBranch,
-      passiveAbilities: monster.passiveAbilities,
+    waves: [{
+      id: 'main',
+      arrivalTimeSeconds: 0,
+      enemies: [{
+        instanceId: 'legacy-scalar-enemy',
+        monsterId: monster.id,
+        positionRatio: 0.5,
+        statMultiplier: 1.2,
+        activeSkillLevel: monster.activeSkillLevel,
+        activeSkillBranch: monster.activeSkillBranch,
+        passiveAbilities: monster.passiveAbilities,
+      }],
     }],
   }
   const setup = createBattleSetup({
@@ -189,7 +193,13 @@ test('creates a battle from a scalar-only encounter snapshot', () => {
     monsters: MONSTERS,
     roster: [character],
   })
-  const enemy = setup.teams.enemy[0]
+  assert.equal(setup.scenario.type, 'defense')
+
+  if (setup.scenario.type !== 'defense') {
+    return
+  }
+
+  const enemy = setup.scenario.waves[0]?.combatants[0]
   assert.ok(enemy)
   assert.equal(
     enemy.stats.health,

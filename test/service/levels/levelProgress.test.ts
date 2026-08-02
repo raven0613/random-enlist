@@ -52,7 +52,7 @@ function createBranchingStage(): GeneratedStage {
       {
         id: 'boss',
         type: 'boss',
-        encounterTemplateId: null,
+        encounterTemplateId: 'test:boss',
         displayName: '首領',
         description: '首領戰。',
         nextNodeIds: [],
@@ -65,7 +65,6 @@ function createBranchingStage(): GeneratedStage {
             instanceId: 'boss-enemy',
             monsterId: 'moss_slime',
             positionRatio: 0.5,
-            statMultiplier: 1,
             statMultipliers: {
               health: 1,
               attack: 1,

@@ -139,6 +139,20 @@ function repairExpedition(
       'currentRound.activeExpedition',
       'null',
     )
+    return
+  }
+
+  if (!Object.prototype.hasOwnProperty.call(
+    expedition,
+    'pendingLootMoney',
+  )) {
+    expedition.pendingLootMoney = 0
+    repairs.push({
+      path: 'currentRound.activeExpedition.pendingLootMoney',
+      source: 'version_default',
+      effect: '補上缺少的待保全金錢安全預設',
+      valueSummary: '0',
+    })
   }
 }
 

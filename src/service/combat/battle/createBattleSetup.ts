@@ -19,9 +19,11 @@ import type {
 import type {
   BattleCombatantSetup,
   BattleSetup,
+  BattleWaveSetup,
 } from './combatTypes.ts'
 import {
-  mapFormationPositionToBattlefield,
+  mapDefenseEnemyPositionToBattlefield,
+  mapDefensePlayerPositionToBattlefield,
 } from './mapFormationPosition.ts'
 
 interface CreatePlayerBattleTeamInput {
@@ -30,26 +32,14 @@ interface CreatePlayerBattleTeamInput {
   readonly roster: readonly RosterCharacter[]
 }
 
-interface CreateEnemyBattleTeamInput {
+interface CreateEnemyBattleWavesInput {
   readonly battleConfig: BattleConfig
   readonly encounter: EncounterConfig
   readonly monsters: readonly MonsterConfig[]
 }
 
 interface CreateBattleSetupInput
-  extends CreatePlayerBattleTeamInput, CreateEnemyBattleTeamInput {}
-
-function getEnemyPosition(
-  positionRatio: number,
-  battleConfig: BattleConfig,
-): number {
-  const deploymentWidth =
-    battleConfig.enemyDeploymentMaximumX
-    - battleConfig.enemyDeploymentMinimumX
-
-  return battleConfig.enemyDeploymentMinimumX
-    + deploymentWidth * positionRatio
-}
+  extends CreatePlayerBattleTeamInput, CreateEnemyBattleWavesInput {}
 
 export function createPlayerBattleTeam({
   battleConfig,
@@ -85,9 +75,9 @@ export function createPlayerBattleTeam({
       rarity: character.rarity,
       teamId: 'player',
       side: 'left',
-      positionX: mapFormationPositionToBattlefield(
+      positionX: mapDefensePlayerPositionToBattlefield(
         slot.positionX,
-        'player',
+        battleConfig.defaultPlayerUnitWidth,
         battleConfig,
       ),
       unitWidth: battleConfig.defaultPlayerUnitWidth,
@@ -102,15 +92,16 @@ export function createPlayerBattleTeam({
         id: character.passiveAbilityId,
         level: character.passiveAbilityProgress.level,
       }],
+      defenseProfile: null,
     }]
   })
 }
 
-export function createEnemyBattleTeam({
+export function createEnemyBattleWaves({
   battleConfig,
   encounter,
   monsters,
-}: CreateEnemyBattleTeamInput): readonly BattleCombatantSetup[] {
+}: CreateEnemyBattleWavesInput): readonly BattleWaveSetup[] {
   const monsterById = new Map<string, MonsterConfig>()
 
   for (const monster of monsters) {
@@ -123,64 +114,70 @@ export function createEnemyBattleTeam({
     monsterById.set(monster.id, monster)
   }
 
-  return encounter.enemies.map((enemy) => {
-    const monster = monsterById.get(enemy.monsterId)
+  return encounter.waves.map((wave) => ({
+    id: wave.id,
+    arrivalTimeSeconds: wave.arrivalTimeSeconds,
+    combatants: wave.enemies.map((enemy) => {
+      const monster = monsterById.get(enemy.monsterId)
 
-    if (!monster) {
-      throw new Error(
-        `Encounter ${encounter.id} references unknown monster ${enemy.monsterId}`,
-      )
-    }
+      if (!monster) {
+        throw new Error(
+          `Encounter ${encounter.id} wave ${wave.id} references unknown monster ${enemy.monsterId}`,
+        )
+      }
 
-    return {
-      instanceId: enemy.instanceId,
-      sourceId: monster.id,
-      displayName: monster.displayName,
-      portraitId: null,
-      rarity: null,
-      teamId: 'enemy',
-      side: 'right',
-      positionX: getEnemyPosition(
-        enemy.positionRatio,
-        battleConfig,
-      ),
-      unitWidth: monster.unitWidth,
-      stats: {
-        health:
-          monster.stats.health
-          * (
-            enemy.statMultipliers?.health
-            ?? enemy.statMultiplier
-            ?? 1
-          ),
-        attack:
-          monster.stats.attack
-          * (
-            enemy.statMultipliers?.attack
-            ?? enemy.statMultiplier
-            ?? 1
-          ),
-        defense:
-          monster.stats.defense
-          * (
-            enemy.statMultipliers?.defense
-            ?? enemy.statMultiplier
-            ?? 1
-          ),
-        attacksPerSecond: monster.stats.attacksPerSecond,
-        movementSpeed: monster.stats.movementSpeed,
-      },
-      basicAttackId: monster.basicAttackId,
-      activeSkillId: monster.activeSkillId,
-      activeSkillLevel: enemy.activeSkillLevel,
-      activeSkillBranch: enemy.activeSkillBranch,
-      passiveAbilities: enemy.passiveAbilities.map(
-        (passiveAbility) => ({
-          ...passiveAbility,
-        }),
-      ),
-    }
-  })
+      return {
+        instanceId: enemy.instanceId,
+        sourceId: monster.id,
+        displayName: monster.displayName,
+        portraitId: null,
+        rarity: null,
+        teamId: 'enemy',
+        side: 'right',
+        positionX: mapDefenseEnemyPositionToBattlefield(
+          enemy.positionRatio,
+          monster.unitWidth,
+          battleConfig,
+        ),
+        unitWidth: monster.unitWidth,
+        stats: {
+          health:
+            monster.stats.health
+            * (
+              enemy.statMultipliers?.health
+              ?? enemy.statMultiplier
+              ?? 1
+            ),
+          attack:
+            monster.stats.attack
+            * (
+              enemy.statMultipliers?.attack
+              ?? enemy.statMultiplier
+              ?? 1
+            ),
+          defense:
+            monster.stats.defense
+            * (
+              enemy.statMultipliers?.defense
+              ?? enemy.statMultiplier
+              ?? 1
+            ),
+          attacksPerSecond: monster.stats.attacksPerSecond,
+          movementSpeed: monster.stats.movementSpeed,
+        },
+        basicAttackId: monster.basicAttackId,
+        activeSkillId: monster.activeSkillId,
+        activeSkillLevel: enemy.activeSkillLevel,
+        activeSkillBranch: enemy.activeSkillBranch,
+        passiveAbilities: enemy.passiveAbilities.map(
+          (passiveAbility) => ({
+            ...passiveAbility,
+          }),
+        ),
+        defenseProfile: monster.defenseProfile,
+      }
+    }),
+  }))
 }
 
 export function createBattleSetup({
@@ -190,19 +187,27 @@ export function createBattleSetup({
   monsters,
   roster,
 }: CreateBattleSetupInput): BattleSetup {
+  const waves = createEnemyBattleWaves({
+    battleConfig,
+    encounter,
+    monsters,
+  })
+
   return {
     encounterId: encounter.id,
+    scenario: {
+      type: 'defense',
+      waves,
+      outpostMaximumDurability:
+        battleConfig.defenseOutpostBaseDurability,
+    },
     teams: {
       player: createPlayerBattleTeam({
         battleConfig,
         formation,
         roster,
       }),
-      enemy: createEnemyBattleTeam({
-        battleConfig,
-        encounter,
-        monsters,
-      }),
+      enemy: [],
     },
   }
 }

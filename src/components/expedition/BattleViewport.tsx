@@ -23,6 +23,9 @@ import {
   FormationPreview,
 } from '../formation/FormationPreview.tsx'
 import {
+  ExpeditionSettlementPanel,
+} from './ExpeditionSettlementPanel.tsx'
+import {
   ExpeditionRoute,
 } from './ExpeditionRoute.tsx'
 
@@ -43,6 +46,9 @@ export function BattleViewport() {
   const roundMap = useRoundStore((state) => state.roundMap)
   const activeExpedition = useRoundStore(
     (state) => state.activeExpedition,
+  )
+  const latestExpeditionSettlement = useRoundStore(
+    (state) => state.latestExpeditionSettlement,
   )
   const battleStatus = useRoundStore((state) => state.battleStatus)
   const battleOutcome = useRoundStore((state) => state.battleOutcome)
@@ -68,6 +74,9 @@ export function BattleViewport() {
   )
   const chooseExpeditionAbility = useRoundStore(
     (state) => state.chooseExpeditionAbility,
+  )
+  const dismissExpeditionSettlement = useRoundStore(
+    (state) => state.dismissExpeditionSettlement,
   )
   const abandonActiveExpedition = useRoundStore(
     (state) => state.abandonActiveExpedition,
@@ -157,8 +166,18 @@ export function BattleViewport() {
             battleOutcome={battleOutcome}
             battleStatus={battleStatus}
             setup={battleSession.setup}
+            pendingLootMoney={
+              battleSession.kind === 'encounter'
+                ? activeExpedition?.pendingLootMoney ?? null
+                : null
+            }
             onBattleFinished={handleBattleFinished}
             onReturnToPreparation={handleReturnFromBattle}
+          />
+        ) : latestExpeditionSettlement ? (
+          <ExpeditionSettlementPanel
+            settlement={latestExpeditionSettlement}
+            onDismiss={dismissExpeditionSettlement}
           />
         ) : !stage || !activeExpedition ? (
           <div className="battle-viewport__empty">

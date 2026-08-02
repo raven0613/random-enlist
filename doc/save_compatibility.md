@@ -128,7 +128,7 @@ V0 → V1 → V2 → … → Current
 
 ## 4.3 唯一權威來源與舊副本
 
-schema `4` 會正規化目前確認的重複資料，並永久保留 schema `0`～`3` 的 migration。schema `3` 內展開的靜態定義只供遷移讀取，下一次保存不再寫回：
+schema `5` 延續正規化已確認的重複資料，並永久保留 schema `0`～`4` 的 migration。schema `3` 內展開的靜態定義與 schema `4` 過渡紀錄只供遷移讀取，下一次保存不再寫回：
 
 | 事實 | 唯一存檔權威 | 不再持久化的副本 |
 |---|---|---|
@@ -136,7 +136,7 @@ schema `4` 會正規化目前確認的重複資料，並永久保留 schema `0`�
 | 玩家角色身份與外觀 | `roster` 或玩家產生的冠軍／挑戰者快照；靜態名稱與圖片使用 ID | `BattleSetup` 的姓名、圖片、稀有度，以及未自訂時的姓名文字 |
 | 關卡靜態內容 | 內容版本與關卡藍圖 ID | stage 的名稱、描述、難度、標籤、獎勵金額及其他藍圖定義 |
 | 路線與節點 | 路線模板 ID；玩家進度另存節點 ID | 節點類型、標題、說明、威脅深度、連線與 entry／boss 等拓樸副本 |
-| 隨機遭遇結果 | 節點 ID、遭遇模板 ID、依槽位順序的怪物 ID | 遭遇名稱、標籤、槽位位置、怪物倍率、技能與被動等靜態副本 |
+| 隨機遭遇結果 | schema `5` 使用節點、遭遇、wave、slot 與怪物 ID；schema `4` 扁平順序只供 migration | 遭遇名稱、標籤、到達時間、槽位位置、怪物倍率、技能與被動等靜態副本 |
 | 固定節點獎勵 | 獎勵 ID 陣列 | 獎勵名稱、說明、效果與數值定義 |
 | 遭遇戰來源 | stage ID、node ID、關卡生成紀錄及隊伍編成 | 完整 `battleSession.setup` 與完整 encounter 物件 |
 | 冠軍戰來源 | challenger 與本輪 champion 快照 | 完整 `battleSession.setup` |
@@ -145,6 +145,7 @@ schema `4` 會正規化目前確認的重複資料，並永久保留 schema `0`�
 | 最終關卡解鎖 | 完成進度與地圖規則版本 | `isFinalStageUnlocked` |
 | 遠征可走節點 | 路線模板 ID 解析的拓樸、當前節點與已完成節點 | `availableNodeIds` |
 | 待選獎勵 | 遠征階段及當前節點的固定獎勵 | `pendingRewardOptionIds` 的複製陣列 |
+| 待結算戰利品 | schema `5` 的 `pendingLootMoney` | 依已完成節點及最新版獎勵表回算的金額副本 |
 | 最終任務識別 | `finalStage.blueprintId` | `finalMissionId` |
 | Boss 名稱 | Boss／遭遇 ID 對應的版本化靜態定義 | stage 或 node 的 `bossDisplayName` |
 | 敵人能力倍率 | 怪物、難度、節點與內容版本對應的靜態定義 | schema `0`～`3` 的 `statMultiplier`／`statMultipliers` |
@@ -156,6 +157,14 @@ schema `4` 會正規化目前確認的重複資料，並永久保留 schema `0`�
 | 內容版本 | 各內容引用或歷史結果自己的 rules version | 由它們再次複製出的根層 `contentVersions` |
 
 已生成角色的動態數值、候選批次、玩家產生的冠軍、不可取消選擇及隨機抽中的內容 ID 是歷史結果，不是可由最新版 config 取代的快取，必須繼續保存。被 ID 引用的完整靜態定義則不屬於玩家歷史資料，必須由對應內容版本解析。舊 schema 中的重複欄位不得因與唯一權威不同而阻擋；migration 採用上表權威後，下一次保存省略舊副本。
+
+## 4.4 防線改版的 schema `4 → 5`
+
+- schema `4` 的 `round-level-v1` 遭遇以扁平怪物順序為權威。migration 必須建立一個到達時間為 `0` 的穩定 legacy wave，槽位 ID 依原陣列順序產生，並以封存 `round-level-v1` 遭遇槽位還原位置。不使用 `round-level-v2` 生成器重抽、補怪或拆成多波。
+- `round-level-v1` 的封存解析器繼續負責舊關卡、路線與遭遇內容；新版逐節點 `waves[]` 只供 `round-level-v2` 新生成地圖使用。
+- schema `4` 沒有待結算戰利品權威，`pendingLootMoney` 固定補 `0`。不得依已完成節點與最新版獎勵表猜測回算，也不得向玩家既有金錢補發或追回。
+- 若舊存檔正在戰鬥，仍只保存 stage／node 來源並從戰鬥開頭重建；legacy wave 保留敵方內容，防線核心則使用改版後共同規則，不保存或恢復舊版逐幀戰鬥狀態。
+- schema `5` 的待結算金錢必須是非負有限整數；Boss 全額、戰敗搶救或放棄清除只能由一次原子 store 結算提交，讀檔不得重複發放。
 
 ---
 
@@ -209,6 +218,7 @@ schema `4` 會正規化目前確認的重複資料，並永久保留 schema `0`�
 - 目前 schema 缺少欄位時可以修復並載入。
 - schema `3` 敵人只有單一倍率、只有逐屬性倍率、兩者都有及兩者都缺少時，都能先解析再遷移為 schema `4` 的內容版本與結果 ID，不再寫回倍率副本。
 - schema `3` 的完整 round map 能遷移為關卡藍圖、路線模板、遭遇模板、怪物與獎勵 ID；遷移後沒有名稱、描述、標籤、拓樸、位置、倍率、技能或被動等 config 副本。
+- schema `4` 的 `round-level-v1` 遭遇在 schema `5` 中保留原怪物與順序，固定落入單一 legacy wave，且待保全金錢為 `0`。
 - 舊 content version 在最新版 config 下仍可載入，且地下城、候選與獎勵不重抽。
 - 舊內容 ID 經映射或封存定義後仍可使用。
 - 固定隨機結果由保存的 ID 恢復；改變 RNG 呼叫順序、生成器或最新版內容池時不改變舊結果。

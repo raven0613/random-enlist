@@ -17,6 +17,9 @@ import {
   executePassiveEffects,
 } from '../passives/executePassiveEffects.ts'
 import {
+  createProjectileInterception,
+} from './createProjectileInterception.ts'
+import {
   getStatusAttributeMultiplier,
   getStatusStacksById,
   hasControlStatus,
@@ -116,6 +119,7 @@ export function resolveCompletedActiveSkills(
       !caster
       || !caster.isAlive
       || action === null
+      || action.type !== 'active_skill'
       || action.remainingSeconds > Number.EPSILON
     ) {
       continue
@@ -219,7 +223,7 @@ export function resolveCompletedActiveSkills(
           skill.delivery.maximumLifetimeSeconds,
         travelledDistance: 0,
         elapsedSeconds: 0,
-        interception: skill.delivery.interception,
+        ...createProjectileInterception(skill.delivery),
         payload: {
           type: 'active_skill',
           actionId,

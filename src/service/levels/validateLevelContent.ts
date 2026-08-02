@@ -4,170 +4,44 @@ import type {
 import type {
   LevelContentConfig,
   LevelContentValidationResult,
-  RouteTemplate,
+  LevelEncounterTemplate,
+  StageNodeEncounterConfig,
 } from './levelTypes.ts'
+import {
+  collectDuplicateIds,
+  validateNodeEncounters,
+  validateRoute,
+} from './levelContentValidationHelpers.ts'
 
 interface ValidateLevelContentOptions {
   readonly content: LevelContentConfig
   readonly monsters: readonly MonsterConfig[]
 }
 
-function collectDuplicateIds(
-  label: string,
-  ids: readonly string[],
-): readonly string[] {
-  const seen = new Set<string>()
-  const duplicates = new Set<string>()
-
-  for (const id of ids) {
-    if (seen.has(id)) {
-      duplicates.add(id)
-    }
-
-    seen.add(id)
-  }
-
-  return [...duplicates].map(
-    (id) => `${label} contains duplicate id ${id}`,
+function validateBossBinding({
+  encounterTemplates,
+  nodeEncounters,
+  ownerId,
+  bossNodeId,
+}: {
+  readonly encounterTemplates: readonly LevelEncounterTemplate[]
+  readonly nodeEncounters: readonly StageNodeEncounterConfig[]
+  readonly ownerId: string
+  readonly bossNodeId: string
+}): readonly string[] {
+  const encounterId = nodeEncounters.find(
+    ({ nodeId }) => nodeId === bossNodeId,
+  )?.encounterTemplateId
+  const encounter = encounterTemplates.find(
+    ({ id }) => id === encounterId,
   )
-}
+  const bossSlots = encounter?.waves.flatMap(({ slots }) =>
+    slots.filter(({ rank }) => rank === 'boss')
+  ) ?? []
 
-function validateRoute(
-  route: RouteTemplate,
-): readonly string[] {
-  const errors = [
-    ...collectDuplicateIds(
-      `Route ${route.id}`,
-      route.nodes.map(({ id }) => id),
-    ),
-  ]
-  const nodesById = new Map(
-    route.nodes.map((node) => [node.id, node]),
-  )
-  const entryNode = nodesById.get(route.entryNodeId)
-  const bossNode = nodesById.get(route.bossNodeId)
-
-  if (!entryNode) {
-    errors.push(
-      `Route ${route.id} has unknown entry node ${route.entryNodeId}`,
-    )
-  }
-
-  if (!bossNode || bossNode.type !== 'boss') {
-    errors.push(
-      `Route ${route.id} has invalid boss node ${route.bossNodeId}`,
-    )
-  }
-
-  if (bossNode && bossNode.nextNodeIds.length > 0) {
-    errors.push(
-      `Route ${route.id} boss node ${bossNode.id} must be terminal`,
-    )
-  }
-
-  for (const node of route.nodes) {
-    const isCombatNode =
-      node.type === 'combat'
-      || node.type === 'elite'
-      || node.type === 'boss'
-    const threatDepth =
-      'threatDepth' in node
-        ? node.threatDepth
-        : undefined
-
-    if (
-      isCombatNode
-      && (
-        threatDepth === undefined
-        || !Number.isInteger(threatDepth)
-        || threatDepth < 0
-      )
-    ) {
-      errors.push(
-        `Route ${route.id} node ${node.id} has invalid threat depth`,
-      )
-    }
-
-    for (const nextNodeId of node.nextNodeIds) {
-      if (!nodesById.has(nextNodeId)) {
-        errors.push(
-          `Route ${route.id} node ${node.id} references unknown next node ${nextNodeId}`,
-        )
-      }
-    }
-  }
-
-  if (entryNode && bossNode) {
-    const bossNodeId = bossNode.id
-    const reachableNodeIds = new Set<string>()
-
-    function visitReachable(nodeId: string): void {
-      if (reachableNodeIds.has(nodeId)) {
-        return
-      }
-
-      reachableNodeIds.add(nodeId)
-      const node = nodesById.get(nodeId)
-
-      for (const nextNodeId of node?.nextNodeIds ?? []) {
-        visitReachable(nextNodeId)
-      }
-    }
-
-    visitReachable(entryNode.id)
-
-    for (const node of route.nodes) {
-      if (!reachableNodeIds.has(node.id)) {
-        errors.push(
-          `Route ${route.id} contains unreachable node ${node.id}`,
-        )
-      }
-    }
-
-    const reachabilityMemo = new Map<string, boolean>()
-
-    function canReachBoss(
-      nodeId: string,
-      visiting: ReadonlySet<string>,
-    ): boolean {
-      if (nodeId === bossNodeId) {
-        return true
-      }
-
-      const memoized = reachabilityMemo.get(nodeId)
-
-      if (memoized !== undefined) {
-        return memoized
-      }
-
-      if (visiting.has(nodeId)) {
-        return false
-      }
-
-      const node = nodesById.get(nodeId)
-      const nextVisiting = new Set(visiting).add(nodeId)
-      const reachesBoss =
-        node !== undefined
-        && node.nextNodeIds.length > 0
-        && node.nextNodeIds.every(
-          (nextNodeId) =>
-            canReachBoss(nextNodeId, nextVisiting),
-        )
-
-      reachabilityMemo.set(nodeId, reachesBoss)
-      return reachesBoss
-    }
-
-    for (const node of route.nodes) {
-      if (!canReachBoss(node.id, new Set())) {
-        errors.push(
-          `Route ${route.id} node ${node.id} does not terminate at its boss`,
-        )
-      }
-    }
-  }
-
-  return errors
+  return bossSlots.length === 1
+    ? []
+    : [`Stage ${ownerId} boss node must have exactly one boss slot`]
 }
 
 export function validateLevelContent({
@@ -237,31 +111,58 @@ export function validateLevelContent({
     errors.push('Browser stage-selection retry config is invalid')
   }
 
+  if (
+    !Number.isFinite(content.expeditionRewards.defeatSalvageRate)
+    || content.expeditionRewards.defeatSalvageRate < 0
+    || content.expeditionRewards.defeatSalvageRate > 1
+  ) {
+    errors.push('Expedition defeat salvage rate is invalid')
+  }
+
+  for (const [difficulty, nodeRewards] of Object.entries(
+    content.expeditionRewards.nodeLootMoney,
+  )) {
+    for (const [nodeType, amount] of Object.entries(nodeRewards)) {
+      if (!Number.isSafeInteger(amount) || amount < 0) {
+        errors.push(
+          `Expedition ${difficulty} ${nodeType} loot money is invalid`,
+        )
+      }
+    }
+  }
+
   for (const difficulty of Object.values(
     content.difficultyModels,
   )) {
-    const multiplierCollections: readonly {
+    const multiplierCollections: {
       readonly label: string
-      readonly multipliers:
-        typeof difficulty.baseStatMultipliers
+      readonly multipliers: {
+        readonly health: number
+        readonly attack: number
+        readonly defense: number
+      }
       readonly minimumExclusive?: number
       readonly minimumInclusive?: number
     }[] = [
-      {
-        label: 'base stat multiplier',
-        multipliers: difficulty.baseStatMultipliers,
-        minimumExclusive: 0,
-      },
-      {
-        label: 'depth stat multiplier',
-        multipliers: difficulty.depthStatMultipliers,
-        minimumInclusive: 0,
-      },
-      {
-        label: 'elite stat bonus',
-        multipliers: difficulty.eliteStatBonuses,
-        minimumInclusive: 0,
-      },
+      ...Object.entries(difficulty.growthProfiles).flatMap(
+        ([profileId, profile]) => [
+          {
+            label: `${profileId} base stat multiplier`,
+            multipliers: profile.baseStatMultipliers,
+            minimumExclusive: 0,
+          },
+          {
+            label: `${profileId} depth stat multiplier`,
+            multipliers: profile.depthStatMultipliers,
+            minimumInclusive: 0,
+          },
+          {
+            label: `${profileId} elite stat bonus`,
+            multipliers: profile.eliteStatBonuses,
+            minimumInclusive: 0,
+          },
+        ],
+      ),
       {
         label: 'boss stat multiplier',
         multipliers: difficulty.bossStatMultipliers,
@@ -272,7 +173,7 @@ export function validateLevelContent({
         multipliers: difficulty.bossGuardStatMultipliers,
         minimumExclusive: 0,
       },
-    ] as const
+    ]
 
     for (const {
       label,
@@ -336,32 +237,103 @@ export function validateLevelContent({
       errors.push(`Encounter ${encounter.id} has no challenge tag`)
     }
 
-    if (encounter.slots.length === 0) {
-      errors.push(`Encounter ${encounter.id} has no enemy slots`)
+    if (encounter.waves.length === 0) {
+      errors.push(`Encounter ${encounter.id} has no waves`)
     }
 
-    for (const slot of encounter.slots) {
+    const waveIds = encounter.waves.map(({ id }) => id)
+
+    if (new Set(waveIds).size !== waveIds.length) {
+      errors.push(`Encounter ${encounter.id} has duplicate wave ids`)
+    }
+
+    if (encounter.waves[0]?.arrivalTimeSeconds !== 0) {
+      errors.push(
+        `Encounter ${encounter.id} first wave must arrive at time zero`,
+      )
+    }
+
+    let previousArrivalTime = 0
+
+    for (const wave of encounter.waves) {
       if (
-        !Number.isFinite(slot.positionRatio)
-        || slot.positionRatio < 0
-        || slot.positionRatio > 1
+        !Number.isFinite(wave.arrivalTimeSeconds)
+        || wave.arrivalTimeSeconds < previousArrivalTime
       ) {
         errors.push(
-          `Encounter ${encounter.id} has invalid position ratio ${slot.positionRatio}`,
+          `Encounter ${encounter.id} has invalid wave arrival time ${wave.arrivalTimeSeconds}`,
         )
       }
 
-      if (slot.monsterIds.length === 0) {
-        errors.push(`Encounter ${encounter.id} has an empty slot`)
+      if (wave.slots.length === 0) {
+        errors.push(
+          `Encounter ${encounter.id} wave ${wave.id} has no enemy slots`,
+        )
       }
 
-      for (const monsterId of slot.monsterIds) {
-        if (!monsterIds.has(monsterId)) {
+      errors.push(...collectDuplicateIds(
+        `Encounter ${encounter.id} wave ${wave.id}`,
+        wave.slots.map(({ id }) => id),
+      ))
+
+      for (const slot of wave.slots) {
+        if (
+          !Number.isFinite(slot.positionRatio)
+          || slot.positionRatio < 0
+          || slot.positionRatio > 1
+        ) {
           errors.push(
-            `Encounter ${encounter.id} references unknown monster ${monsterId}`,
+            `Encounter ${encounter.id} wave ${wave.id} has invalid position ratio ${slot.positionRatio}`,
+          )
+        }
+
+        if (slot.monsterIds.length === 0) {
+          errors.push(
+            `Encounter ${encounter.id} wave ${wave.id} has an empty slot`,
+          )
+        }
+
+
+        if (
+          !Number.isFinite(slot.inclusionChance)
+          || slot.inclusionChance <= 0
+          || slot.inclusionChance > 1
+          || (slot.required && slot.inclusionChance !== 1)
+        ) {
+          errors.push(
+            `Encounter ${encounter.id} wave ${wave.id} slot ${slot.id} has invalid inclusion chance`,
+          )
+        }
+
+        for (const monsterId of slot.monsterIds) {
+          if (!monsterIds.has(monsterId)) {
+            errors.push(
+              `Encounter ${encounter.id} wave ${wave.id} references unknown monster ${monsterId}`,
+            )
+          }
+
+          const monster = monsters.find(({ id }) => id === monsterId)
+          const rankMatchesBossProfile = slot.rank === 'boss'
+            ? monster?.growthProfile === 'boss'
+            : monster?.growthProfile !== 'boss'
+          if (!rankMatchesBossProfile) {
+            errors.push(
+              `Encounter ${encounter.id} wave ${wave.id} slot ${slot.id} has a mismatched boss rank`,
+            )
+          }
+        }
+
+        if (
+          slot.rank === 'boss'
+          && (!slot.required || slot.monsterIds.length !== 1)
+        ) {
+          errors.push(
+            `Encounter ${encounter.id} wave ${wave.id} boss slot must be fixed and required`,
           )
         }
       }
+
+      previousArrivalTime = wave.arrivalTimeSeconds
     }
   }
 
@@ -401,29 +373,25 @@ export function validateLevelContent({
           `Stage ${blueprint.id} references unknown route ${routeId}`,
         )
       }
-    }
-
-    for (const encounterId of blueprint.encounterTemplateIds) {
-      if (!encounterIds.has(encounterId)) {
-        errors.push(
-          `Stage ${blueprint.id} references unknown encounter ${encounterId}`,
-        )
-      }
-    }
-
-    if (!monsterIds.has(blueprint.bossMonsterId)) {
-      errors.push(
-        `Stage ${blueprint.id} references unknown boss ${blueprint.bossMonsterId}`,
+      const route = content.routeTemplates.find(
+        ({ id }) => id === routeId,
       )
-    }
-
-    for (const monsterId of blueprint.bossGuardMonsterIds) {
-      if (!monsterIds.has(monsterId)) {
-        errors.push(
-          `Stage ${blueprint.id} references unknown boss guard ${monsterId}`,
-        )
+      if (route) {
+        errors.push(...validateNodeEncounters({
+          encounterIds,
+          nodeEncounters: blueprint.nodeEncounters,
+          ownerId: blueprint.id,
+          route,
+        }))
+        errors.push(...validateBossBinding({
+          bossNodeId: route.bossNodeId,
+          encounterTemplates: content.encounterTemplates,
+          nodeEncounters: blueprint.nodeEncounters,
+          ownerId: blueprint.id,
+        }))
       }
     }
+
   }
 
   if (!routeIds.has(content.finalMission.routeTemplateId)) {
@@ -432,30 +400,26 @@ export function validateLevelContent({
     )
   }
 
-  if (!monsterIds.has(content.finalMission.bossMonsterId)) {
-    errors.push(
-      `Final mission references unknown boss ${content.finalMission.bossMonsterId}`,
-    )
-  }
-
   if (content.finalMission.challengeTags.length === 0) {
     errors.push('Final mission has no challenge tag')
   }
 
-  for (const encounterId of content.finalMission.encounterTemplateIds) {
-    if (!encounterIds.has(encounterId)) {
-      errors.push(
-        `Final mission references unknown encounter ${encounterId}`,
-      )
-    }
-  }
-
-  for (const monsterId of content.finalMission.bossGuardMonsterIds) {
-    if (!monsterIds.has(monsterId)) {
-      errors.push(
-        `Final mission references unknown boss guard ${monsterId}`,
-      )
-    }
+  const finalRoute = content.routeTemplates.find(
+    ({ id }) => id === content.finalMission.routeTemplateId,
+  )
+  if (finalRoute) {
+    errors.push(...validateNodeEncounters({
+      encounterIds,
+      nodeEncounters: content.finalMission.nodeEncounters,
+      ownerId: content.finalMission.id,
+      route: finalRoute,
+    }))
+    errors.push(...validateBossBinding({
+      bossNodeId: finalRoute.bossNodeId,
+      encounterTemplates: content.encounterTemplates,
+      nodeEncounters: content.finalMission.nodeEncounters,
+      ownerId: content.finalMission.id,
+    }))
   }
 
   return errors.length === 0

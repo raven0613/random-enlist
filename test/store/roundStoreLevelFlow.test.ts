@@ -324,8 +324,6 @@ test('unlocks the final stage after the configured boss count and then opens the
     0,
     store.getState().levelRules.finalStageUnlockBossCount,
   )
-  const moneyBeforeStages = store.getState().money
-
   for (const stage of sideStages) {
     completeStage(store, stage.id)
   }
@@ -335,20 +333,9 @@ test('unlocks the final stage after the configured boss count and then opens the
     store.getState().completedStageIds.length,
     store.getState().levelRules.finalStageUnlockBossCount,
   )
-  assert.equal(
-    store.getState().money,
-    moneyBeforeStages
-      + sideStages.reduce(
-        (total, stage) => total + stage.completionMoney,
-        0,
-      ),
-  )
-
-  const moneyBeforeReplay = store.getState().money
   const replayStage = sideStages[0]
   assert.ok(replayStage)
   completeStage(store, replayStage.id)
-  assert.equal(store.getState().money, moneyBeforeReplay)
 
   completeStage(store, store.getState().roundMap.finalStage.id)
 

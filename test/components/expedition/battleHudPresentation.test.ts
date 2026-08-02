@@ -16,6 +16,12 @@ import {
   BATTLE_CONFIG,
 } from '../../../src/configs/combat/battleConfig.ts'
 import {
+  MONSTERS,
+} from '../../../src/configs/combat/monsters.ts'
+import {
+  advanceBattleStep,
+} from '../../../src/service/combat/battle/advanceBattleStep.ts'
+import {
   createBattleState,
 } from '../../../src/service/combat/battle/createBattleState.ts'
 import type {
@@ -129,6 +135,104 @@ test('creates stable player cards and retains defeated members', () => {
   assert.equal(snapshot.partyMembers[1]?.currentHealth, 0)
   assert.equal(snapshot.partyMembers[1]?.isAlive, false)
   assert.equal(snapshot.combatants.length, 3)
+  assert.deepEqual(snapshot.scenario, { type: 'arena' })
+})
+
+test('presents defense durability, wave timing, and grouped next-wave enemies', () => {
+  const advancingMonster = MONSTERS.find(
+    ({ id }) => id === 'moss_slime',
+  )
+  const rangedMonster = MONSTERS.find(
+    ({ id }) => id === 'ruin_archer',
+  )
+  const breakthroughMonster = MONSTERS.find(
+    ({ id }) => id === 'grave_sneak',
+  )
+  assert.ok(advancingMonster)
+  assert.ok(rangedMonster)
+  assert.ok(breakthroughMonster)
+  const player = createCombatantSetup({ instanceId: 'player' })
+  const firstWaveEnemy = createCombatantSetup({
+    instanceId: 'enemy:slime:1',
+    displayName: '苔原史萊姆',
+    teamId: 'enemy',
+    defenseProfile: advancingMonster.defenseProfile,
+  })
+  const secondWaveEnemy = createCombatantSetup({
+    instanceId: 'enemy:archer',
+    displayName: '遺跡弓手',
+    teamId: 'enemy',
+    defenseProfile: rangedMonster.defenseProfile,
+  })
+  const breakthroughEnemy = createCombatantSetup({
+    instanceId: 'enemy:sneak',
+    displayName: '墓穴鬼祟者',
+    teamId: 'enemy',
+    defenseProfile: breakthroughMonster.defenseProfile,
+  })
+  const secondWaveArrivalSeconds = 10
+  const state = createBattleState({
+    encounterId: 'hud-defense',
+    scenario: {
+      type: 'defense',
+      outpostMaximumDurability:
+        BATTLE_CONFIG.defenseOutpostBaseDurability,
+      waves: [
+        {
+          id: 'opening',
+          arrivalTimeSeconds: 0,
+          combatants: [
+            firstWaveEnemy,
+            { ...firstWaveEnemy, instanceId: 'enemy:slime:2' },
+          ],
+        },
+        {
+          id: 'reinforcement',
+          arrivalTimeSeconds: secondWaveArrivalSeconds,
+          combatants: [secondWaveEnemy, breakthroughEnemy],
+        },
+      ],
+    },
+    teams: { player: [player], enemy: [] },
+  }, BATTLE_CONFIG)
+  const beforeFirstWave = createBattleHudSnapshot(state)
+
+  assert.equal(beforeFirstWave.scenario.type, 'defense')
+  if (beforeFirstWave.scenario.type !== 'defense') return
+  assert.equal(beforeFirstWave.scenario.currentWaveNumber, 1)
+  assert.equal(beforeFirstWave.scenario.totalWaves, 2)
+  assert.equal(beforeFirstWave.scenario.nextWaveSeconds, 0)
+  assert.deepEqual(beforeFirstWave.scenario.nextWaveEnemies, [{
+    displayName: '苔原史萊姆',
+    count: 2,
+    traits: ['推進'],
+  }])
+  assert.equal(
+    beforeFirstWave.scenario.outpostCurrentDurability,
+    BATTLE_CONFIG.defenseOutpostBaseDurability,
+  )
+
+  const afterFirstWave = createBattleHudSnapshot(
+    advanceBattleStep(state, BATTLE_CONFIG).state,
+  )
+  assert.equal(afterFirstWave.scenario.type, 'defense')
+  if (afterFirstWave.scenario.type !== 'defense') return
+  assert.equal(afterFirstWave.scenario.currentWaveNumber, 1)
+  assert.ok(afterFirstWave.scenario.nextWaveSeconds !== null)
+  assert.ok(afterFirstWave.scenario.nextWaveSeconds > 0)
+  assert.ok(
+    afterFirstWave.scenario.nextWaveSeconds
+      <= secondWaveArrivalSeconds,
+  )
+  assert.deepEqual(afterFirstWave.scenario.nextWaveEnemies, [{
+    displayName: '遺跡弓手',
+    count: 1,
+    traits: ['遠程'],
+  }, {
+    displayName: '墓穴鬼祟者',
+    count: 1,
+    traits: ['推進', '突破'],
+  }])
 })
 
 test('formats active skill damage, shield absorption, and lethal emphasis once', () => {
@@ -242,6 +346,50 @@ test('ignores action-only events and retains the complete battle log', () => {
   )
   assert.equal(appended[0]?.id, 'existing:0')
   assert.equal(appended.at(-1)?.id, 'latest')
+})
+
+test('formats wave and outpost events as one system entry each', () => {
+  const events: readonly BattleEvent[] = [
+    {
+      type: 'wave_started',
+      waveId: 'opening',
+      waveNumber: 1,
+      totalWaves: 3,
+    },
+    {
+      type: 'outpost_attack_started',
+      attackerId: 'enemy:slime',
+    },
+    {
+      type: 'outpost_attack_cancelled',
+      attackerId: 'enemy:slime',
+    },
+    {
+      type: 'outpost_damaged',
+      attackerId: 'enemy:slime',
+      damage: BATTLE_CONFIG.defenseOutpostDamagePerAttack,
+      remainingDurability:
+        BATTLE_CONFIG.defenseOutpostBaseDurability
+        - BATTLE_CONFIG.defenseOutpostDamagePerAttack,
+    },
+    {
+      type: 'outpost_attack_completed',
+      attackerId: 'enemy:slime',
+    },
+  ]
+  const entries = createBattleLogEntries({
+    combatants: createPresentationState().combatants,
+    events,
+    startingSequence: 8,
+  })
+
+  assert.equal(entries.length, events.length)
+  assert.ok(entries.every(({ kind }) => kind === 'system'))
+  assert.match(entries[0]?.text ?? '', /第 1／3 波/)
+  assert.match(entries[1]?.text ?? '', /開始攻擊據點/)
+  assert.match(entries[2]?.text ?? '', /中止據點攻擊/)
+  assert.match(entries[3]?.text ?? '', /據點耐久/)
+  assert.match(entries[4]?.text ?? '', /完成據點攻擊/)
 })
 
 test('shows recent battle logs first and reveals earlier entries by page', () => {

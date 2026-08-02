@@ -5,23 +5,28 @@ import type {
   BattleEvent,
   CombatantState,
 } from '../battle/combatTypes.ts'
+import type {
+  CombatantMovement,
+} from '../battle/combatMovement.ts'
+import {
+  getCombatantMovementDistance,
+} from '../battle/combatMovement.ts'
 import {
   executePassiveEffects,
 } from './executePassiveEffects.ts'
 
-interface ExecuteAutonomousMovementPassivesInput {
+interface ExecuteMovementPassivesInput {
   readonly battleConfig: BattleConfig
   readonly battleId: string
   readonly combatants: readonly CombatantState[]
-  readonly distanceByCombatantId:
-    ReadonlyMap<string, number>
+  readonly movements: readonly CombatantMovement[]
   readonly effectExecutionBudget: number
   readonly nextEffectSequence: number
   readonly simulationTimeSeconds: number
 }
 
-export function executeAutonomousMovementPassives(
-  input: ExecuteAutonomousMovementPassivesInput,
+export function executeMovementPassives(
+  input: ExecuteMovementPassivesInput,
 ): {
   readonly combatants: readonly CombatantState[]
   readonly events: readonly BattleEvent[]
@@ -33,12 +38,15 @@ export function executeAutonomousMovementPassives(
   let effectExecutions = 0
   const events: BattleEvent[] = []
 
-  for (
-    const combatant
-    of [...combatants].sort((first, second) =>
-      first.instanceId.localeCompare(second.instanceId)
+  for (const [movementIndex, movement] of input.movements.entries()) {
+    const combatant = combatants.find(
+      ({ instanceId }) => instanceId === movement.combatantId,
     )
-  ) {
+
+    if (!combatant) {
+      continue
+    }
+
     const result = executePassiveEffects({
       battleConfig: input.battleConfig,
       battleId: input.battleId,
@@ -46,17 +54,14 @@ export function executeAutonomousMovementPassives(
       effectExecutionBudget:
         input.effectExecutionBudget - effectExecutions,
       event: {
-        type: 'autonomous_movement',
+        type: 'combatant_moved',
         actionId:
           `movement:${input.battleId}:`
           + `${input.simulationTimeSeconds}:`
-          + combatant.instanceId,
+          + `${movementIndex}:${combatant.instanceId}`,
         sourceId: combatant.instanceId,
         targetId: combatant.instanceId,
-        distance:
-          input.distanceByCombatantId.get(
-            combatant.instanceId,
-          ) ?? 0,
+        distance: getCombatantMovementDistance(movement),
       },
       nextEffectSequence,
     })

@@ -27,12 +27,58 @@ import {
   createChampionSnapshotFromVictory,
   createDefaultChampionSnapshot,
 } from '../../../src/service/champion/championBattle.ts'
+import {
+  BattleRunner,
+} from '../../../src/service/combat/battle/BattleRunner.ts'
+import type {
+  BattleSetup,
+} from '../../../src/service/combat/battle/combatTypes.ts'
 import type {
   ChampionChallengerSnapshot,
 } from '../../../src/service/champion/championTypes.ts'
 
 const EXPECTED_TEAM_SIZE =
   FORMATION_CONFIG.maxPlayerFormationSize
+
+function runChampionBattle(setup: BattleSetup) {
+  const runner = new BattleRunner(setup, BATTLE_CONFIG)
+  const eventTypes: string[] = []
+  const maximumStepCount = 30_000
+
+  for (let step = 0; step < maximumStepCount; step += 1) {
+    eventTypes.push(
+      ...runner.advance(BATTLE_CONFIG.fixedStepSeconds).map(
+        ({ type }) => type,
+      ),
+    )
+    const snapshot = runner.getSnapshot()
+
+    assert.equal(snapshot.scenario.type, 'arena')
+    assert.ok(
+      snapshot.combatants.every(
+        ({ defenseProfile }) => defenseProfile === null,
+      ),
+    )
+
+    if (snapshot.phase === 'finished') {
+      return {
+        eventTypes,
+        outcome: snapshot.outcome,
+        simulationTimeSeconds: snapshot.simulationTimeSeconds,
+        survivingPlayers: snapshot.combatants.filter(
+          ({ isAlive, teamId }) => isAlive && teamId === 'player',
+        ).length,
+        survivingEnemies: snapshot.combatants.filter(
+          ({ isAlive, teamId }) => isAlive && teamId === 'enemy',
+        ).length,
+      }
+    }
+  }
+
+  throw new Error(
+    `Champion regression exceeded ${maximumStepCount} fixed steps`,
+  )
+}
 
 test('normalizes R, SR, and SSR investment shapes to the shared SR budget', () => {
   const sourceStats = [
@@ -177,4 +223,46 @@ test('creates the configured human champion and mirrors both teams into one Batt
   assert.equal(promoted.createdRoundSequence, 3)
   assert.equal(promoted.roundsDefended, 0)
   assert.deepEqual(promoted.members, challenger.members)
+})
+
+test('runs the complete five-on-five champion arena deterministically without defense state or events', () => {
+  const champion = createDefaultChampionSnapshot(CHAMPION_CONFIG)
+  const challenger = {
+    id: 'challenger:regression',
+    name: '冠軍完整回歸隊',
+    members: champion.members.map((member, index) => ({
+      ...member,
+      id: `regression-${index + 1}`,
+      name: `回歸挑戰者 ${index + 1}`,
+      stats: {
+        ...member.stats,
+        health: member.stats.health * 2,
+        attack: member.stats.attack * 2,
+        defense: member.stats.defense * 2,
+      },
+    })),
+  } satisfies ChampionChallengerSnapshot
+  const setup = createChampionBattleSetup({
+    battleConfig: BATTLE_CONFIG,
+    champion,
+    challenger,
+  })
+  const first = runChampionBattle(setup)
+  const second = runChampionBattle(setup)
+  const defenseEventTypes = new Set([
+    'wave_started',
+    'outpost_attack_started',
+    'outpost_attack_cancelled',
+    'outpost_attack_completed',
+    'outpost_damaged',
+  ])
+
+  assert.deepEqual(second, first)
+  assert.equal(first.outcome, 'player_victory')
+  assert.ok(first.survivingPlayers > 0)
+  assert.equal(first.survivingEnemies, 0)
+  assert.equal(
+    first.eventTypes.some((type) => defenseEventTypes.has(type)),
+    false,
+  )
 })

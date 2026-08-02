@@ -202,7 +202,7 @@ function validateEffect(
 
       if (
         trigger.type
-          === 'autonomous_movement_distance_reached'
+          === 'movement_distance_reached'
       ) {
         assertFinitePositive(
           trigger.distance,

@@ -150,6 +150,19 @@ function validateBase(
       context,
       Number.EPSILON,
     )
+    if (
+      base.delivery.interception === 'pierce_valid_units'
+      && base.delivery.maximumHits !== null
+      && (
+        !Number.isInteger(base.delivery.maximumHits)
+        || base.delivery.maximumHits <= 0
+      )
+    ) {
+      throw new Error(
+        `${context} has invalid projectile maximumHits `
+        + base.delivery.maximumHits,
+      )
+    }
   }
 
   if (base.effects.length === 0) {

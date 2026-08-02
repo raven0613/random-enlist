@@ -1,9 +1,5 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import './passiveAdvancedIntegration.test.ts'
-import './passiveAdvancedReactions.test.ts'
-import './passiveConfiguredReaction.test.ts'
-import './passiveMovementAndProgress.test.ts'
 import type {
   PassiveAbilityId,
   PassiveAbilityReactionDefinition,

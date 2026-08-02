@@ -16,9 +16,18 @@ import type {
   CombatantState,
 } from '../battle/combatTypes.ts'
 import {
+  createCombatantMovement,
+} from '../battle/combatMovement.ts'
+import type {
+  CombatantMovement,
+} from '../battle/combatMovement.ts'
+import {
   applyForcedDisplacements,
   separateTeamCombatants,
 } from '../battle/separateTeamCombatants.ts'
+import {
+  executeMovementPassives,
+} from '../passives/executeMovementPassives.ts'
 
 interface ApplyForcedDisplacementInput {
   readonly actionId: string
@@ -38,6 +47,18 @@ interface ApplyForcedDisplacementInput {
   readonly sourceId: string
   readonly target: CombatantState
   readonly nextEffectSequence: number
+  readonly simulationTimeSeconds: number
+}
+
+interface ApplySourceMovementInput {
+  readonly battleConfig: BattleConfig
+  readonly battleId: string
+  readonly combatants: readonly CombatantState[]
+  readonly effectExecutionBudget: number
+  readonly nextEffectSequence: number
+  readonly simulationTimeSeconds: number
+  readonly source: CombatantState | null
+  readonly target: CombatantState
 }
 
 interface MovementEffectResult {
@@ -46,6 +67,7 @@ interface MovementEffectResult {
   readonly damageResults: readonly CombatDamageResult[]
   readonly effectExecutions: number
   readonly nextEffectSequence: number
+  readonly movements: readonly CombatantMovement[]
 }
 
 function findCollisionTarget(
@@ -89,6 +111,7 @@ function applyCollisionDamage(
       damageResults: [],
       effectExecutions: 0,
       nextEffectSequence: input.nextEffectSequence,
+      movements: [],
     }
   }
 
@@ -139,6 +162,7 @@ function applyCollisionDamage(
     events,
     effectExecutions,
     nextEffectSequence,
+    movements: [],
     damageResults,
   }
 }
@@ -155,6 +179,7 @@ export function applySkillForcedDisplacement(
       damageResults: [],
       effectExecutions: 0,
       nextEffectSequence: input.nextEffectSequence,
+      movements: [],
     }
   }
 
@@ -210,17 +235,39 @@ export function applySkillForcedDisplacement(
   const actualDistance = displacedTarget
     ? displacedTarget.positionX - target.positionX
     : 0
+  const movement = displacedTarget
+    ? createCombatantMovement(
+        target.instanceId,
+        effect.direction === 'away_from_source'
+          ? 'knockback'
+          : 'pull',
+        target.positionX,
+        displacedTarget.positionX,
+      )
+    : null
 
   combatants = separateTeamCombatants(
     combatants,
     target.teamId,
     input.battleConfig,
   )
+  const movementPassives = executeMovementPassives({
+    battleConfig: input.battleConfig,
+    battleId: input.battleId,
+    combatants,
+    effectExecutionBudget:
+      input.effectExecutionBudget - collision.effectExecutions,
+    movements: movement ? [movement] : [],
+    nextEffectSequence: collision.nextEffectSequence,
+    simulationTimeSeconds: input.simulationTimeSeconds,
+  })
 
   return {
-    combatants,
+    combatants: movementPassives.combatants,
     damageResults: collision.damageResults,
-    effectExecutions: collision.effectExecutions,
+    effectExecutions:
+      collision.effectExecutions
+      + movementPassives.effectExecutions,
     events: [
       ...collision.events,
       {
@@ -229,19 +276,27 @@ export function applySkillForcedDisplacement(
         targetId: target.instanceId,
         distance: actualDistance,
       },
+      ...movementPassives.events,
     ],
-    nextEffectSequence: collision.nextEffectSequence,
+    nextEffectSequence: movementPassives.nextEffectSequence,
+    movements: movement ? [movement] : [],
   }
 }
 
-export function moveSkillSourceToTarget(
-  combatants: readonly CombatantState[],
-  source: CombatantState | null,
-  target: CombatantState,
-  battleConfig: BattleConfig,
-): readonly CombatantState[] {
+export function applySkillSourceMovement(
+  input: ApplySourceMovementInput,
+): MovementEffectResult {
+  const { source, target } = input
+
   if (!source?.isAlive || !target.isAlive) {
-    return combatants
+    return {
+      combatants: input.combatants,
+      damageResults: [],
+      effectExecutions: 0,
+      events: [],
+      movements: [],
+      nextEffectSequence: input.nextEffectSequence,
+    }
   }
 
   const direction = target.positionX < source.positionX
@@ -250,7 +305,7 @@ export function moveSkillSourceToTarget(
   const positionX =
     target.positionX
     - direction * (source.unitWidth + target.unitWidth) / 2
-  const moved = combatants.map((combatant) =>
+  const moved = input.combatants.map((combatant) =>
     combatant.instanceId === source.instanceId
       ? {
           ...combatant,
@@ -258,10 +313,10 @@ export function moveSkillSourceToTarget(
             ? 'left' as const
             : 'right' as const,
           positionX: Math.min(
-            battleConfig.battlefieldMaximumX
+            combatant.movementMaximumX
               - combatant.unitWidth / 2,
             Math.max(
-              battleConfig.battlefieldMinimumX
+              combatant.movementMinimumX
                 + combatant.unitWidth / 2,
               positionX,
             ),
@@ -269,10 +324,38 @@ export function moveSkillSourceToTarget(
         }
       : combatant
   )
-
-  return separateTeamCombatants(
+  const movedSource = moved.find(
+    ({ instanceId }) => instanceId === source.instanceId,
+  )
+  const movement = movedSource
+    ? createCombatantMovement(
+        source.instanceId,
+        'dash',
+        source.positionX,
+        movedSource.positionX,
+      )
+    : null
+  const separated = separateTeamCombatants(
     moved,
     source.teamId,
-    battleConfig,
+    input.battleConfig,
   )
+  const movementPassives = executeMovementPassives({
+    battleConfig: input.battleConfig,
+    battleId: input.battleId,
+    combatants: separated,
+    effectExecutionBudget: input.effectExecutionBudget,
+    movements: movement ? [movement] : [],
+    nextEffectSequence: input.nextEffectSequence,
+    simulationTimeSeconds: input.simulationTimeSeconds,
+  })
+
+  return {
+    combatants: movementPassives.combatants,
+    damageResults: [],
+    effectExecutions: movementPassives.effectExecutions,
+    events: movementPassives.events,
+    movements: movement ? [movement] : [],
+    nextEffectSequence: movementPassives.nextEffectSequence,
+  }
 }

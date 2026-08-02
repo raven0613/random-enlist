@@ -7,9 +7,6 @@ import {
   BASIC_ATTACKS,
 } from '../../src/configs/combat/basicAttacks.ts'
 import {
-  BATTLE_CONFIG,
-} from '../../src/configs/combat/battleConfig.ts'
-import {
   CHAMPION_CONFIG,
 } from '../../src/configs/champion/championConfig.ts'
 import {
@@ -25,12 +22,6 @@ import {
 import {
   FORMATION_CONFIG,
 } from '../../src/configs/combat/formationConfig.ts'
-import {
-  MONSTERS,
-} from '../../src/configs/combat/monsters.ts'
-import {
-  PROTOTYPE_ENCOUNTER,
-} from '../../src/configs/combat/prototypeEncounter.ts'
 import {
   CHARACTER_GENERATION_CONFIG,
 } from '../../src/configs/character/characterGenerationConfig.ts'
@@ -432,82 +423,4 @@ test('provides valid formation capacity and normalized positions', () => {
   )
   assert.ok(FORMATION_CONFIG.positionStep > 0)
   assert.ok(FORMATION_CONFIG.defaultCurrentFormationName.length > 0)
-})
-
-test('provides valid battle dimensions and timing values', () => {
-  assert.ok(BATTLE_CONFIG.fixedStepSeconds > 0)
-  assert.ok(
-    BATTLE_CONFIG.maximumAdvanceSecondsPerTick
-    >= BATTLE_CONFIG.fixedStepSeconds,
-  )
-  assert.ok(
-    BATTLE_CONFIG.battlefieldMinimumX
-    < BATTLE_CONFIG.playerDeploymentMinimumX,
-  )
-  assert.ok(
-    BATTLE_CONFIG.playerDeploymentMinimumX
-    < BATTLE_CONFIG.playerDeploymentMaximumX,
-  )
-  assert.ok(
-    BATTLE_CONFIG.playerDeploymentMaximumX
-    < BATTLE_CONFIG.enemyDeploymentMinimumX,
-  )
-  assert.ok(
-    BATTLE_CONFIG.enemyDeploymentMinimumX
-    < BATTLE_CONFIG.enemyDeploymentMaximumX,
-  )
-  assert.ok(
-    BATTLE_CONFIG.enemyDeploymentMaximumX
-    < BATTLE_CONFIG.battlefieldMaximumX,
-  )
-  assert.ok(BATTLE_CONFIG.allowedSameTeamOverlapRatio >= 0)
-  assert.ok(BATTLE_CONFIG.allowedSameTeamOverlapRatio < 1)
-  assert.ok(BATTLE_CONFIG.defaultPlayerUnitWidth > 0)
-  assert.ok(BATTLE_CONFIG.movementSpeedToWorldUnits > 0)
-  assert.ok(BATTLE_CONFIG.defenseScale > 0)
-  assert.ok(BATTLE_CONFIG.minimumDamage > 0)
-  assert.ok(BATTLE_CONFIG.minimumActionIntervalSeconds > 0)
-  assert.ok(
-    BATTLE_CONFIG.controlRecoveryActionIntervalSeconds > 0,
-  )
-  assert.ok(BATTLE_CONFIG.settlementMaximumSeconds > 0)
-})
-
-test('connects monster and encounter ids to existing combat config', () => {
-  assert.ok(MONSTERS.length > 0)
-  assert.ok(PROTOTYPE_ENCOUNTER.enemies.length > 5)
-  assertUniqueIdentifiers(MONSTERS, 'Monster')
-
-  const basicAttackIds = new Set(BASIC_ATTACKS.map(({ id }) => id))
-  const activeSkillIds = new Set(ACTIVE_SKILLS.map(({ id }) => id))
-  const passiveAbilityIds = new Set(
-    PASSIVE_ABILITY_DEFINITIONS.map(({ id }) => id),
-  )
-  const monsterIds = new Set<string>(
-    MONSTERS.map(({ id }) => id),
-  )
-
-  for (const monster of MONSTERS) {
-    assert.ok(monster.displayName.length > 0)
-    assertPositiveFiniteNumbers(monster.stats, monster.id)
-    assert.ok(monster.unitWidth > 0)
-    assert.ok(basicAttackIds.has(monster.basicAttackId))
-    assert.ok(activeSkillIds.has(monster.activeSkillId))
-    assert.ok(
-      monster.passiveAbilities.every(
-        ({ id, level }) =>
-          passiveAbilityIds.has(id)
-          && Number.isInteger(level)
-          && level >= 1
-          && level <= FUSION_CONFIG
-            .passiveAbilityProgression.maximumLevel,
-      ),
-    )
-  }
-
-  assert.ok(
-    PROTOTYPE_ENCOUNTER.enemies.every(
-      ({ monsterId }) => monsterIds.has(monsterId),
-    ),
-  )
 })

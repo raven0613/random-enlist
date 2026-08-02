@@ -25,9 +25,15 @@ export interface EncounterEnemyConfig {
   readonly passiveAbilities: readonly PassiveAbilityLoadout[]
 }
 
+export interface EncounterWaveConfig {
+  readonly id: string
+  readonly arrivalTimeSeconds: number
+  readonly enemies: readonly EncounterEnemyConfig[]
+}
+
 export interface EncounterConfig {
   readonly id: string
   readonly displayName: string
   readonly challengeTags: readonly MonsterChallengeRole[]
-  readonly enemies: readonly EncounterEnemyConfig[]
+  readonly waves: readonly EncounterWaveConfig[]
 }

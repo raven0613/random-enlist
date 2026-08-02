@@ -15,7 +15,6 @@ import {
 import type {
   BattleEvent,
   BattleRenderFrame,
-  CombatantState,
 } from '../../../service/combat/battle/combatTypes.ts'
 import {
   CombatTextLayer,
@@ -23,6 +22,9 @@ import {
 import {
   CombatantView,
 } from './CombatantView.ts'
+import {
+  DefenseOutpostView,
+} from './DefenseOutpostView.ts'
 import {
   ProjectileView,
 } from './ProjectileView.ts'
@@ -39,6 +41,9 @@ export class BattleScene {
   readonly #background = new Graphics()
   readonly #combatantLayer = new Container({
     label: 'combatants',
+  })
+  readonly #outpostLayer = new Container({
+    label: 'outpost',
   })
   readonly #projectileLayer = new Container({
     label: 'projectiles',
@@ -79,6 +84,7 @@ export class BattleScene {
   readonly #projectileViews = new Map<string, ProjectileView>()
   readonly #battleConfig: BattleConfig
   readonly #portraitTextures: CharacterPortraitTextureMap
+  #outpostView: DefenseOutpostView | null = null
   #viewportWidth = 0
   #viewportHeight = 0
 
@@ -96,6 +102,7 @@ export class BattleScene {
     this.#outcomeLabel.anchor.set(0.5)
     this.#root.addChild(
       this.#background,
+      this.#outpostLayer,
       this.#combatantLayer,
       this.#projectileLayer,
       this.#combatTextLayer.container,
@@ -153,7 +160,7 @@ export class BattleScene {
       ) * playablePixelWidth
   }
 
-  #getPixelWidth(combatant: CombatantState): number {
+  #getPixelWidth(unitWidth: number): number {
     const battlefieldWidth =
       this.#battleConfig.battlefieldMaximumX
       - this.#battleConfig.battlefieldMinimumX
@@ -162,7 +169,7 @@ export class BattleScene {
       this.#viewportWidth - HORIZONTAL_PADDING * 2,
     )
 
-    return (combatant.unitWidth / battlefieldWidth)
+    return (unitWidth / battlefieldWidth)
       * playablePixelWidth
   }
 
@@ -174,6 +181,10 @@ export class BattleScene {
     viewportHeight: number,
   ): void {
     this.#resize(viewportWidth, viewportHeight)
+    const isDefenseBattle = frame.current.scenario.type === 'defense'
+
+    this.#playerLabel.visible = !isDefenseBattle
+    this.#enemyLabel.visible = !isDefenseBattle
 
     const previousById = new Map(
       frame.previous.combatants.map((combatant) => [
@@ -220,6 +231,27 @@ export class BattleScene {
         - COMBAT_HUD_CONFIG.battlefieldBottomPaddingPixels,
     )
 
+    if (frame.current.scenario.type === 'defense') {
+      if (!this.#outpostView) {
+        this.#outpostView = new DefenseOutpostView()
+        this.#outpostLayer.addChild(this.#outpostView.container)
+      }
+
+      this.#outpostView.sync(
+        frame.current.scenario.outpost,
+        this.#worldToPixels(
+          frame.current.scenario.outpost.positionX,
+        ),
+        baselineY,
+        this.#getPixelWidth(
+          frame.current.scenario.outpost.unitWidth,
+        ),
+      )
+    } else if (this.#outpostView) {
+      this.#outpostView.destroy()
+      this.#outpostView = null
+    }
+
     for (const combatant of frame.current.combatants) {
       let combatantView = this.#combatantViews.get(
         combatant.instanceId,
@@ -249,7 +281,7 @@ export class BattleScene {
         combatant,
         this.#worldToPixels(interpolatedPositionX),
         baselineY,
-        this.#getPixelWidth(combatant),
+        this.#getPixelWidth(combatant.unitWidth),
         elapsedSeconds,
         (attackRatioByTargetId.get(combatant.instanceId) ?? 0) > 0
           ? 'buff'
@@ -351,6 +383,8 @@ export class BattleScene {
     }
 
     this.#projectileViews.clear()
+    this.#outpostView?.destroy()
+    this.#outpostView = null
     this.#combatTextLayer.destroy()
     this.#root.removeFromParent()
     this.#root.destroy({

@@ -13,6 +13,12 @@ import type {
   CombatantState,
 } from './combatTypes.ts'
 import {
+  createCombatantMovement,
+} from './combatMovement.ts'
+import type {
+  CombatantMovement,
+} from './combatMovement.ts'
+import {
   isTargetInActiveSkillRange,
   selectActiveSkillTarget,
 } from './selectActiveSkillTarget.ts'
@@ -53,7 +59,7 @@ export function assignBasicAttackTarget(
       }
 }
 
-function advanceMovement(
+export function advanceCombatantTowardTarget(
   combatant: CombatantState,
   combatants: readonly CombatantState[],
   combatantsById: ReadonlyMap<string, CombatantState>,
@@ -144,8 +150,7 @@ export function advanceAutonomousMovement(
   battleConfig: BattleConfig,
 ): {
   readonly combatants: readonly CombatantState[]
-  readonly distanceByCombatantId:
-    ReadonlyMap<string, number>
+  readonly movements: readonly CombatantMovement[]
 } {
   const combatantsById = new Map(
     combatants.map((combatant) => [
@@ -153,24 +158,31 @@ export function advanceAutonomousMovement(
       combatant,
     ]),
   )
-  const distanceByCombatantId = new Map<string, number>()
+  const movements: CombatantMovement[] = []
   const movedCombatants = combatants.map((combatant) => {
-    const moved = advanceMovement(
+    const moved = advanceCombatantTowardTarget(
       combatant,
       combatants,
       combatantsById,
       battleConfig,
     )
 
-    distanceByCombatantId.set(
+    const movement = createCombatantMovement(
       combatant.instanceId,
-      Math.abs(moved.positionX - combatant.positionX),
+      'autonomous',
+      combatant.positionX,
+      moved.positionX,
     )
+
+    if (movement) {
+      movements.push(movement)
+    }
+
     return moved
   })
 
   return {
     combatants: movedCombatants,
-    distanceByCombatantId,
+    movements,
   }
 }

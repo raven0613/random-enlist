@@ -5,17 +5,26 @@ import type {
   GeneratedEncounterRecord,
   GeneratedStageRecord,
   LevelContentConfig,
-  LevelEncounterTemplate,
   LevelStageBlueprint,
   RoundLevelMapRecord,
   RouteTemplate,
+  StageNodeEncounterConfig,
 } from '../../levels/levelTypes.ts'
+import {
+  isLegacyLevelContent,
+} from '../../levels/legacy/legacyLevelTypes.ts'
+import type {
+  VersionedLevelContentConfig,
+} from '../../levels/legacy/legacyLevelTypes.ts'
 import type {
   SaveRepair,
 } from '../saveTypes.ts'
 import type {
   SaveValidationDependencies,
 } from '../validation/saveValidationTypes.ts'
+import {
+  repairLegacyRoundMapRecord,
+} from './repairLegacyRoundMapRecord.ts'
 
 type JsonRecord = Record<string, unknown>
 
@@ -77,14 +86,12 @@ function getContent(
   map: JsonRecord,
   dependencies: SaveValidationDependencies,
   repairs: SaveRepair[],
-): LevelContentConfig {
+): VersionedLevelContentConfig {
   if (
     typeof map.rulesVersion === 'string'
     && dependencies.levelContentVersions[map.rulesVersion]
   ) {
-    return dependencies.levelContentVersions[
-      map.rulesVersion
-    ] as LevelContentConfig
+    return dependencies.levelContentVersions[map.rulesVersion]
   }
 
   addRepair(
@@ -109,18 +116,6 @@ function getRoute(
   }
 
   return route
-}
-
-function getAllowedTemplates(
-  content: LevelContentConfig,
-  encounterTemplateIds: readonly string[],
-  nodeType: 'combat' | 'elite',
-): readonly LevelEncounterTemplate[] {
-  return content.encounterTemplates.filter(
-    (template) =>
-      encounterTemplateIds.includes(template.id)
-      && template.allowedNodeTypes.includes(nodeType),
-  )
 }
 
 function getFallbackRewardIds(
@@ -177,76 +172,97 @@ function repairRewardIds({
 
 function repairEncounter({
   content,
-  encounterTemplateIds,
+  encounterTemplateId,
   input,
   nodeId,
-  nodeType,
   path,
   repairs,
+  rewardsEnabled,
 }: {
   readonly content: LevelContentConfig
-  readonly encounterTemplateIds: readonly string[]
+  readonly encounterTemplateId: string
   readonly input: JsonRecord | null
   readonly nodeId: string
-  readonly nodeType: 'combat' | 'elite'
   readonly path: string
   readonly repairs: SaveRepair[]
+  readonly rewardsEnabled: boolean
 }): GeneratedEncounterRecord {
-  const templates = getAllowedTemplates(
-    content,
-    encounterTemplateIds,
-    nodeType,
+  const template = content.encounterTemplates.find(
+    ({ id }) => id === encounterTemplateId,
   )
-  const fallbackTemplate = templates[0]
 
-  if (!fallbackTemplate) {
+  if (!template) {
     throw new Error(
-      `No ${nodeType} encounter template for node ${nodeId}`,
+      `No encounter ${encounterTemplateId} for node ${nodeId}`,
     )
   }
 
-  const templateId = resolveAllowedString({
-    fallback: fallbackTemplate.id,
+  resolveAllowedString({
+    fallback: template.id,
     path: `${path}.encounterTemplateId`,
     repairs,
     value: input?.encounterTemplateId,
-    isAllowed: (candidate) =>
-      templates.some(({ id }) => id === candidate),
+    isAllowed: (candidate) => candidate === template.id,
   })
-  const template = templates.find(
-    ({ id }) => id === templateId,
-  ) ?? fallbackTemplate
-  const inputMonsterIds = Array.isArray(input?.monsterIds)
+  const inputWaves = Array.isArray(input?.waves)
+    ? input.waves.filter(isRecord)
+    : []
+  const legacyMonsterIds = Array.isArray(input?.monsterIds)
     ? input.monsterIds
     : []
-  const monsterIds = template.slots.map((slot, index) =>
-    resolveAllowedString({
-      fallback: slot.monsterIds[0] as string,
-      path: `${path}.monsterIds[${index}]`,
-      repairs,
-      value: inputMonsterIds[index],
-      isAllowed: (candidate) =>
-        slot.monsterIds.some((id) => id === candidate),
+  let legacyMonsterIndex = 0
+  const waves = template.waves.map((wave, waveIndex) => {
+    const inputWave = inputWaves.find(
+      ({ waveId }) => waveId === wave.id,
+    )
+    const inputSlots = Array.isArray(inputWave?.slots)
+      ? inputWave.slots.filter(isRecord)
+      : []
+    const slots = wave.slots.flatMap((slot, slotIndex) => {
+      const inputSlot = inputSlots.find(
+        ({ slotId }) => slotId === slot.id,
+      )
+      const legacyMonsterId = legacyMonsterIds[legacyMonsterIndex]
+      legacyMonsterIndex += 1
+
+      if (!slot.required && !inputSlot && legacyMonsterId === undefined) {
+        return []
+      }
+
+      const monsterId = resolveAllowedString({
+        fallback: slot.monsterIds[0] as string,
+        path: `${path}.waves[${waveIndex}].slots[${slotIndex}].monsterId`,
+        repairs,
+        value: inputSlot?.monsterId ?? legacyMonsterId,
+        isAllowed: (candidate) =>
+          slot.monsterIds.some((id) => id === candidate),
+      })
+
+      return [{ slotId: slot.id, monsterId }]
     })
-  )
+
+    return { waveId: wave.id, slots }
+  })
 
   return {
     nodeId,
     encounterTemplateId: template.id,
-    monsterIds,
-    rewardOptionIds: repairRewardIds({
-      content,
-      path: `${path}.rewardOptionIds`,
-      repairs,
-      value: input?.rewardOptionIds,
-    }),
+    waves,
+    rewardOptionIds: rewardsEnabled
+      ? repairRewardIds({
+          content,
+          path: `${path}.rewardOptionIds`,
+          repairs,
+          value: input?.rewardOptionIds,
+        })
+      : [],
   }
 }
 
 interface StageDefinition {
   readonly blueprintId: string
   readonly routeTemplateIds: readonly string[]
-  readonly encounterTemplateIds: readonly string[]
+  readonly nodeEncounters: readonly StageNodeEncounterConfig[]
 }
 
 function repairStage({
@@ -287,8 +303,19 @@ function repairStage({
     ? record.encounters.filter(isRecord)
     : []
   const encounters = route.nodes.flatMap((node, nodeIndex) => {
-    if (node.type !== 'combat' && node.type !== 'elite') {
+    if (
+      node.type !== 'combat'
+      && node.type !== 'elite'
+      && node.type !== 'boss'
+    ) {
       return []
+    }
+
+    const binding = definition.nodeEncounters.find(
+      ({ nodeId }) => nodeId === node.id,
+    )
+    if (!binding) {
+      throw new Error(`No authored encounter for node ${node.id}`)
     }
 
     const encounterIndex = inputEncounters.findIndex(
@@ -303,12 +330,12 @@ function repairStage({
 
     return [repairEncounter({
       content,
-      encounterTemplateIds: definition.encounterTemplateIds,
+      encounterTemplateId: binding.encounterTemplateId,
       input: inputEncounter,
       nodeId: node.id,
-      nodeType: node.type,
       path: `${path}.encounters[${pathIndex}]`,
       repairs,
+      rewardsEnabled: node.type !== 'boss',
     })]
   })
 
@@ -360,6 +387,16 @@ export function repairRoundMapRecord({
 }): RoundLevelMapRecord {
   const map = isRecord(value) ? value : {}
   const content = getContent(map, dependencies, repairs)
+
+  if (isLegacyLevelContent(content)) {
+    return repairLegacyRoundMapRecord({
+      content,
+      monsters: dependencies.monsters,
+      repairs,
+      value,
+    })
+  }
+
   const fallback = generateRoundLevelMapRecord({
     content,
     monsters: dependencies.monsters,
@@ -397,8 +434,7 @@ export function repairRoundMapRecord({
         definition: {
           blueprintId: blueprint.id,
           routeTemplateIds: blueprint.routeTemplateIds,
-          encounterTemplateIds:
-            blueprint.encounterTemplateIds,
+          nodeEncounters: blueprint.nodeEncounters,
         },
         input,
         path: `currentRound.roundMap.sideStages[${index}]`,
@@ -417,8 +453,7 @@ export function repairRoundMapRecord({
         routeTemplateIds: [
           content.finalMission.routeTemplateId,
         ],
-        encounterTemplateIds:
-          content.finalMission.encounterTemplateIds,
+        nodeEncounters: content.finalMission.nodeEncounters,
       },
       input: map.finalStage,
       path: 'currentRound.roundMap.finalStage',

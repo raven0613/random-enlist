@@ -5,6 +5,7 @@ import type {
 import type {
   MonsterConfig,
   MonsterChallengeRole,
+  MonsterGrowthProfile,
   MonsterId,
 } from '../../configs/combat/monsters.ts'
 import type {
@@ -19,6 +20,10 @@ export type LevelNodeType =
   | 'event'
   | 'treasure'
   | 'boss'
+export type RewardableLevelNodeType = Exclude<
+  LevelNodeType,
+  'boss'
+>
 
 export interface LevelRulesConfig {
   readonly rulesVersion: string
@@ -35,14 +40,29 @@ export interface LevelRulesConfig {
 export interface LevelDifficultyConfig {
   readonly id: LevelDifficulty
   readonly warningLabel: string
-  readonly baseStatMultipliers: EncounterEnemyStatMultipliers
-  readonly depthStatMultipliers: EncounterEnemyStatMultipliers
-  readonly eliteStatBonuses: EncounterEnemyStatMultipliers
+  readonly growthProfiles: Readonly<Record<
+    Exclude<MonsterGrowthProfile, 'boss'>,
+    LevelGrowthProfileConfig
+  >>
   readonly bossStatMultipliers: EncounterEnemyStatMultipliers
   readonly bossGuardStatMultipliers: EncounterEnemyStatMultipliers
   readonly ordinarySkillLevel: number
   readonly eliteSkillLevel: number
   readonly bossSkillLevel: number
+}
+
+export interface ExpeditionRewardConfig {
+  readonly defeatSalvageRate: number
+  readonly nodeLootMoney: Readonly<Record<
+    LevelDifficulty,
+    Readonly<Record<RewardableLevelNodeType, number>>
+  >>
+}
+
+export interface LevelGrowthProfileConfig {
+  readonly baseStatMultipliers: EncounterEnemyStatMultipliers
+  readonly depthStatMultipliers: EncounterEnemyStatMultipliers
+  readonly eliteStatBonuses: EncounterEnemyStatMultipliers
 }
 
 export interface ExpeditionStatModifiers {
@@ -84,16 +104,30 @@ export interface RouteTemplate {
 }
 
 export interface EncounterSlotConfig {
+  readonly id: string
   readonly monsterIds: readonly MonsterId[]
   readonly positionRatio: number
+  readonly required: boolean
+  readonly inclusionChance: number
+  readonly rank: 'ordinary' | 'elite' | 'boss' | 'boss_guard'
+}
+
+export interface EncounterWaveTemplate {
+  readonly id: string
+  readonly arrivalTimeSeconds: number
+  readonly slots: readonly EncounterSlotConfig[]
 }
 
 export interface LevelEncounterTemplate {
   readonly id: string
   readonly displayName: string
-  readonly allowedNodeTypes: readonly ('combat' | 'elite')[]
   readonly challengeTags: readonly MonsterChallengeRole[]
-  readonly slots: readonly EncounterSlotConfig[]
+  readonly waves: readonly EncounterWaveTemplate[]
+}
+
+export interface StageNodeEncounterConfig {
+  readonly nodeId: string
+  readonly encounterTemplateId: string
 }
 
 export interface LevelStageBlueprint {
@@ -105,9 +139,7 @@ export interface LevelStageBlueprint {
   readonly rewardLabel: string
   readonly completionMoney: number
   readonly routeTemplateIds: readonly string[]
-  readonly encounterTemplateIds: readonly string[]
-  readonly bossMonsterId: MonsterId
-  readonly bossGuardMonsterIds: readonly MonsterId[]
+  readonly nodeEncounters: readonly StageNodeEncounterConfig[]
 }
 
 export interface FinalMissionConfig {
@@ -117,15 +149,14 @@ export interface FinalMissionConfig {
   readonly stageDisplayName: string
   readonly stageDescription: string
   readonly routeTemplateId: string
-  readonly encounterTemplateIds: readonly string[]
+  readonly nodeEncounters: readonly StageNodeEncounterConfig[]
   readonly challengeTags: readonly MonsterChallengeRole[]
   readonly completionMoney: number
-  readonly bossMonsterId: MonsterId
-  readonly bossGuardMonsterIds: readonly MonsterId[]
 }
 
 export interface LevelContentConfig {
   readonly rules: LevelRulesConfig
+  readonly expeditionRewards: ExpeditionRewardConfig
   readonly difficultyModels:
     Readonly<Record<LevelDifficulty, LevelDifficultyConfig>>
   readonly expeditionAbilities: readonly ExpeditionAbilityConfig[]
@@ -153,7 +184,7 @@ export interface GeneratedNonCombatNode
 export interface GeneratedCombatNode
   extends GeneratedLevelNodeBase {
   readonly type: 'combat' | 'elite' | 'boss'
-  readonly encounterTemplateId: string | null
+  readonly encounterTemplateId: string
   readonly encounter: EncounterConfig
   readonly rewardOptionIds: readonly string[]
 }
@@ -189,8 +220,18 @@ export interface RoundLevelMap {
 export interface GeneratedEncounterRecord {
   readonly nodeId: string
   readonly encounterTemplateId: string
-  readonly monsterIds: readonly string[]
+  readonly waves: readonly GeneratedEncounterWaveRecord[]
   readonly rewardOptionIds: readonly string[]
+}
+
+export interface GeneratedEncounterWaveRecord {
+  readonly waveId: string
+  readonly slots: readonly GeneratedEncounterSlotRecord[]
+}
+
+export interface GeneratedEncounterSlotRecord {
+  readonly slotId: string
+  readonly monsterId: string
 }
 
 export interface GeneratedStageRecord {
@@ -212,7 +253,28 @@ export interface StageExpedition {
   readonly completedNodeIds: readonly string[]
   readonly abilityIds: readonly string[]
   readonly pendingRewardOptionIds: readonly string[]
+  readonly pendingLootMoney: number
 }
+
+export type ExpeditionBattleSettlement =
+  | {
+      readonly kind: 'node_victory'
+      readonly nodeLootMoney: number
+      readonly pendingLootMoney: number
+    }
+  | {
+      readonly kind: 'boss_victory'
+      readonly pendingLootMoney: number
+      readonly returnedMoney: number
+      readonly completionMoney: number
+    }
+  | {
+      readonly kind: 'defeat'
+      readonly pendingLootMoney: number
+      readonly salvageRate: number
+      readonly returnedMoney: number
+      readonly lostMoney: number
+    }
 
 export interface GenerateRoundLevelMapOptions {
   readonly content: LevelContentConfig

@@ -6,6 +6,8 @@
 >
 > 戰鬥核心：[戰鬥系統實作規劃](./combat_implementation.md)
 >
+> 遠征模式對照：[遠征據點防守戰規格](./combat_defense.md)
+>
 > 關卡與正式解鎖流程：[關卡與難度設計規格](./level_design.md)
 >
 > 本文件記錄目前已完成的冠軍系統、既有接口與未來接續邊界。後續實作最終 Boss 或存檔時，必須先沿用本文列出的接口，不得另建平行流程。
@@ -32,6 +34,7 @@
 
 ## 1.2 尚未完成
 
+- 共用戰鬥核心的明確情境欄位；冠軍 `BattleSetup` 必須指定對稱競技場，不能在遠征據點防守改版後繼承怪物推進、記仇、波次或補給據點。
 - 真正的最終 Boss 系統，以及擊敗最終 Boss 後解鎖冠軍挑戰的正式進度條件。
 - 任務完成後返回主畫面、保持本輪經營並允許玩家繼續整備或主動結束本輪的終局流程。
 - 獨立的冠軍隊命名流程；目前勝利後沿用現正編隊名稱。
@@ -44,7 +47,7 @@
 - 沿用現正編隊，讓玩家自由選擇五人及站位。
 - 以 SR／冠軍標準預算換算雙方四項基礎屬性。
 - 完整保留挑戰當下的技能、被動等級與分支。
-- 重用既有 `BattleSetup`、`BattleRunner` 與固定步長戰鬥核心。
+- 重用既有 `BattleSetup`、`BattleRunner` 與固定步長戰鬥核心，並將冠軍 setup 明確標示為對稱競技場情境。
 - 勝利後建立可重現的下輪冠軍候選快照；同輪後續勝利覆蓋候選，失敗不清除候選。
 
 本系統只編排冠軍資料與既有戰鬥，不建立冠軍專用戰鬥引擎、技能 resolver 或角色資料來源。
@@ -105,6 +108,8 @@ encounter(setup)
 champion(setup, challengerSnapshot)
 ```
 
+session 的 `encounter`／`champion` 分支負責上層來源；`BattleSetup` 另以具辨識欄位選擇遠征據點防守或冠軍競技場情境。冠軍分支必須固定建立競技場：雙方五人一次進場、以對稱配置區建立初始位置，開戰後只受競技場外緣限制並可越過中央，依鏡像移動與交戰至任一方全滅；沒有波次、補給據點、據點耐久、第一攻擊者記仇或怪物推進 AI。
+
 這是戰鬥執行資料，不是存檔的第二份角色權威。`SaveDocument` 不保存完整
 `BattleSetup`；遭遇戰只保存 stage／node 參照，冠軍戰保存 challenger
 快照，讀檔後再建立 runtime setup。角色姓名、圖片、稀有度、能力值與技能
@@ -118,11 +123,11 @@ champion(setup, challengerSnapshot)
 | 責任 | 既有接口 | 接續規則 |
 | --- | --- | --- |
 | 冠軍規則與預設隊伍 | `src/configs/champion/championConfig.ts` 的 `CHAMPION_CONFIG` | 預設冠軍、規則版本、SR 標準與暫時入口開關只能由此設定，不得在 UI 複製數值。 |
-| 共用戰鬥 session | `src/service/combat/battle/battleSessionTypes.ts` 的 `RoundBattleSession` | `encounter` 與 `champion` 共用同一 session；不得新增 `championBattleStore` 或第二套戰鬥狀態。 |
+| 共用戰鬥 session | `src/service/combat/battle/battleSessionTypes.ts` 的 `RoundBattleSession` | `encounter` 與 `champion` 共用同一 session；setup 分別指定據點防守與競技場情境，不得新增 `championBattleStore` 或第二套戰鬥狀態。 |
 | 送出冠軍挑戰 | `src/store/battle/battleStoreActions.ts` 的 `startChampionChallenge()` | 區域地圖與未來其他冠軍入口都呼叫此 action；建立戰鬥時永遠讀取本輪 `champion`，不得改用候選或在元件內自行建立快照。 |
 | 目前戰鬥與冠軍狀態 | `src/store/useRoundStore.ts` 的 `battleSession`、`champion`、`nextChampionCandidate` | 右上角戰鬥區只依 session 顯示戰鬥；現任與候選都在同一 round store，不新增冠軍專用 store。 |
 | 建立挑戰快照 | `src/service/champion/championBattle.ts` 的 `createChampionChallengerSnapshot()` | 從現正編隊建立不可變快照；戰鬥結束時不得重新讀取 roster。 |
-| 建立冠軍戰 | `src/service/champion/championBattle.ts` 的 `createChampionBattleSetup()` | 只產生既有 `BattleSetup`，不得建立冠軍專用 runner、resolver 或戰鬥資料格式。 |
+| 建立冠軍戰 | `src/service/champion/championBattle.ts` 的 `createChampionBattleSetup()` | 產生競技場情境的既有 `BattleSetup`，不得建立冠軍專用 runner、resolver 或戰鬥資料格式。 |
 | 提交戰鬥結果 | `src/store/battle/battleStoreActions.ts` 的 `finishBattle()` | 正式 `player_victory` 會原子登錄或覆蓋 `nextChampionCandidate`，不改寫 `champion`；失敗與取消不清除既有候選。 |
 | 輪次交接 | `src/store/useRoundStore.ts` 的 `resetRound()` 與未來正式結算 action | `resetRound()` 已先執行候選晉升或現任留任、更新維持輪數並清除候選，再重置其他本輪資料。未來結束本輪 UI 只需呼叫正式結算入口。 |
 | 顯示戰鬥 | `src/components/expedition/BattleViewport.tsx` | 讀取 `battleSession.setup` 並沿用既有 `BattleCanvas`。 |
@@ -139,7 +144,7 @@ champion(setup, challengerSnapshot)
 5. 任務完成後不停止金錢、會費、招募、合成或技能升級；玩家每次送出挑戰時仍從當下現正編隊建立新快照。
 6. 玩家按下挑戰後仍呼叫同一個 `startChampionChallenge()`，並繼續建立 `RoundBattleSession` 的 `champion` 分支。
 7. 玩家勝利時只登錄或覆蓋下輪冠軍候選並返回主畫面，不觸發輪次重置；玩家之後主動結束本輪時，才由輪次結算交接候選或讓現任冠軍留任。
-8. 最終 Boss 本身若也顯示於右上角戰鬥區，使用既有 `encounter(setup)` session，不建立另一套 viewport 或 runner。
+8. 最終 Boss 本身若也顯示於右上角戰鬥區，使用據點防守情境的既有 `encounter(setup)` session，不建立另一套 viewport 或 runner。
 
 目前沒有偽造 `finalBossDefeated` 欄位。正式任務完成與結算狀態屬於未來關卡／輪次流程的責任，冠軍 service 不保存該進度，也不控制招募、收入或其他經營系統。
 
@@ -252,7 +257,7 @@ champion(setup, challengerSnapshot)
 
 - 冠軍快照識別碼及規則版本。
 - 挑戰者快照中的角色、技能、等級、分支及站位。
-- encounter／戰鬥規則版本。
+- 戰鬥情境／戰鬥規則版本。
 
 不得使用物件記憶體位址、陣列偶然順序、真實時間或畫面物件產生 Seed。相同快照重新挑戰時必須得到相同結果。
 
@@ -340,6 +345,7 @@ champion(setup, challengerSnapshot)
 - 正式結算才晉升最後一份候選；沒有候選時現任冠軍留任。
 - 提交失敗不留下半套冠軍資料。
 - 冠軍快照重新載入後能建立相同 `BattleSetup`。
+- 冠軍 setup 固定為對稱競技場；不生成波次、補給據點、據點耐久、待結算戰利品、記仇或怪物推進狀態。
 
 ---
 
@@ -373,3 +379,4 @@ champion(setup, challengerSnapshot)
 - [x] schema `4` 已將預設冠軍遷移為版本化定義 ID 與動態在位資料；玩家產生的冠軍繼續保存歷史快照。
 - [x] 沒有冠軍專用戰鬥核心或第二份角色／技能資料。
 - [x] 新跨輪規則的測試、TypeScript build 與 ESLint 通過。
+- [ ] 共用核心加入情境欄位後，冠軍 setup 明確使用對稱競技場並完成模式隔離測試。

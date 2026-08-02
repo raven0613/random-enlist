@@ -29,7 +29,7 @@ function hasOwn(value: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(value, key)
 }
 
-test('writes schema four with only normalized save authorities', () => {
+test('writes schema five with only normalized save authorities', () => {
   const store = createTestRoundStore()
   assert.deepEqual(store.getState().openRecruitment(), {
     ok: true,
@@ -54,7 +54,7 @@ test('writes schema four with only normalized save authorities', () => {
   const firstStage = round.roundMap.sideStages[0]
   const firstEncounter = firstStage?.encounters[0]
 
-  assert.equal(document.schemaVersion, 4)
+  assert.equal(document.schemaVersion, 5)
   assert.equal(hasOwn(document, 'contentVersions'), false)
   assert.equal(hasOwn(round, 'economyAudit'), false)
   assert.equal(hasOwn(round, 'battleStatus'), false)
@@ -186,7 +186,7 @@ test('migrates a schema two battle missing rarity without blocking', () => {
     return
   }
 
-  assert.equal(result.document.schemaVersion, 4)
+  assert.equal(result.document.schemaVersion, 5)
   assert.deepEqual(result.document.currentRound.battle, {
     status: 'fighting',
     session: {

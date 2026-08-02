@@ -17,6 +17,31 @@ import type {
 function cloneBattleState(state: BattleState): BattleState {
   return {
     ...state,
+    scenario: state.scenario.type === 'arena'
+      ? {
+          type: 'arena',
+        }
+      : {
+          ...state.scenario,
+          outpost: {
+            ...state.scenario.outpost,
+          },
+          waves: state.scenario.waves.map((wave) => ({
+            ...wave,
+            combatants: wave.combatants.map((combatant) => ({
+              ...combatant,
+              stats: {
+                ...combatant.stats,
+              },
+              passiveAbilities:
+                combatant.passiveAbilities.map(
+                  (passiveAbility) => ({
+                    ...passiveAbility,
+                  }),
+                ),
+            })),
+          })),
+        },
     combatants: state.combatants.map((combatant) => ({
       ...combatant,
       stats: {

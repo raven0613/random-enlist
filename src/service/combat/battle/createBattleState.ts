@@ -4,8 +4,10 @@ import type {
 import type {
   BattleCombatantSetup,
   BattleOutcome,
+  BattleScenarioState,
   BattleSetup,
   BattleState,
+  CombatantState,
 } from './combatTypes.ts'
 import {
   resolveActiveSkillConfig,
@@ -43,8 +45,10 @@ function validateCombatant(
   }
 
   if (
-    combatant.positionX < battleConfig.battlefieldMinimumX
-    || combatant.positionX > battleConfig.battlefieldMaximumX
+    combatant.positionX - combatant.unitWidth / 2
+      < battleConfig.battlefieldMinimumX
+    || combatant.positionX + combatant.unitWidth / 2
+      > battleConfig.battlefieldMaximumX
   ) {
     throw new Error(`${context} starts outside the battlefield`)
   }
@@ -59,32 +63,245 @@ function validateCombatant(
   ) {
     throw new Error(`${context} has invalid combat values`)
   }
+
+  if (
+    combatant.defenseProfile !== null
+    && (
+      combatant.teamId !== 'enemy'
+      || combatant.defenseProfile.breakthroughCount < 0
+      || !Number.isInteger(
+        combatant.defenseProfile.breakthroughCount,
+      )
+      || combatant.defenseProfile.outpostAttack
+        .initialWindupSeconds <= 0
+      || combatant.defenseProfile.outpostAttack
+        .repeatIntervalSeconds <= 0
+    )
+  ) {
+    throw new Error(`${context} has invalid defense profile`)
+  }
+}
+
+function validateScenario(
+  setup: BattleSetup,
+): void {
+  if (setup.scenario.type === 'arena') {
+    return
+  }
+
+  if (setup.teams.enemy.length > 0) {
+    throw new Error(
+      `Defense battle ${setup.encounterId} must place enemies in waves`,
+    )
+  }
+
+  if (setup.scenario.waves.length === 0) {
+    throw new Error(
+      `Defense battle ${setup.encounterId} has no waves`,
+    )
+  }
+
+  if (
+    !Number.isInteger(setup.scenario.outpostMaximumDurability)
+    || setup.scenario.outpostMaximumDurability <= 0
+  ) {
+    throw new Error(
+      `Defense battle ${setup.encounterId} has invalid outpost durability`,
+    )
+  }
+
+  const waveIds = setup.scenario.waves.map(({ id }) => id)
+
+  if (new Set(waveIds).size !== waveIds.length) {
+    throw new Error(
+      `Defense battle ${setup.encounterId} has duplicate wave ids`,
+    )
+  }
+
+  if (setup.scenario.waves[0]?.arrivalTimeSeconds !== 0) {
+    throw new Error(
+      `Defense battle ${setup.encounterId} first wave must arrive at time zero`,
+    )
+  }
+
+  let previousArrivalTime = 0
+
+  for (const wave of setup.scenario.waves) {
+    if (
+      !Number.isFinite(wave.arrivalTimeSeconds)
+      || wave.arrivalTimeSeconds < 0
+    ) {
+      throw new Error(
+        `Defense battle ${setup.encounterId} wave ${wave.id} has invalid arrival time`,
+      )
+    }
+
+    if (wave.arrivalTimeSeconds < previousArrivalTime) {
+      throw new Error(
+        `Defense battle ${setup.encounterId} wave arrival times must be non-decreasing`,
+      )
+    }
+
+    if (wave.combatants.length === 0) {
+      throw new Error(
+        `Defense battle ${setup.encounterId} wave ${wave.id} has no combatants`,
+      )
+    }
+
+    if (wave.combatants.some(({ teamId }) => teamId !== 'enemy')) {
+      throw new Error(
+        `Defense battle ${setup.encounterId} wave ${wave.id} contains a non-enemy combatant`,
+      )
+    }
+
+    if (wave.combatants.some(({ defenseProfile }) =>
+      defenseProfile === null
+    )) {
+      throw new Error(
+        `Defense battle ${setup.encounterId} wave ${wave.id} contains an enemy without a defense profile`,
+      )
+    }
+
+    previousArrivalTime = wave.arrivalTimeSeconds
+  }
 }
 
 function getInitialOutcome(
-  playerCount: number,
-  enemyCount: number,
+  setup: BattleSetup,
 ): BattleOutcome | null {
-  if (playerCount === 0) {
+  if (setup.teams.player.length === 0) {
     return 'player_defeat'
   }
 
-  if (enemyCount === 0) {
+  if (
+    setup.scenario.type === 'arena'
+    && setup.teams.enemy.length === 0
+  ) {
     return 'player_victory'
   }
 
   return null
 }
 
+function createScenarioState(
+  setup: BattleSetup,
+  battleConfig: BattleConfig,
+): BattleScenarioState {
+  if (setup.scenario.type === 'arena') {
+    return {
+      type: 'arena',
+    }
+  }
+
+  return {
+    type: 'defense',
+    waves: setup.scenario.waves.map((wave) => ({
+      ...wave,
+      combatants: wave.combatants.map((combatant) => ({
+        ...combatant,
+        stats: {
+          ...combatant.stats,
+        },
+        passiveAbilities: combatant.passiveAbilities.map(
+          (passiveAbility) => ({
+            ...passiveAbility,
+          }),
+        ),
+      })),
+    })),
+    nextWaveIndex: 0,
+    enemyClearStartedAtSeconds: 0,
+    outpost: {
+      positionX: battleConfig.defenseOutpostPositionX,
+      unitWidth: battleConfig.defenseOutpostUnitWidth,
+      currentDurability:
+        setup.scenario.outpostMaximumDurability,
+      maximumDurability:
+        setup.scenario.outpostMaximumDurability,
+    },
+  }
+}
+
+export function createCombatantState(
+  combatant: BattleCombatantSetup,
+  battleConfig: BattleConfig,
+  movementMinimumX = battleConfig.battlefieldMinimumX,
+): CombatantState {
+  const resolvedPassiveAbilities =
+    combatant.passiveAbilities.map(
+      ({ id, level }) =>
+        resolvePassiveAbilityConfig({
+          level,
+          passiveAbilityId: id,
+        }),
+    )
+  const passiveCombatProfile =
+    createPassiveCombatProfile(
+      resolvedPassiveAbilities,
+    )
+  const stats = applyPassiveStatModifiers(
+    combatant.stats,
+    passiveCombatProfile,
+  )
+
+  return {
+    ...combatant,
+    movementMinimumX,
+    movementMaximumX: battleConfig.battlefieldMaximumX,
+    resolvedActiveSkill: resolveActiveSkillConfig({
+      branch: combatant.activeSkillBranch,
+      level: combatant.activeSkillLevel,
+      skillId: combatant.activeSkillId,
+    }),
+    resolvedPassiveAbilities,
+    passiveCombatProfile,
+    passiveRuntimeState: createPassiveRuntimeState(),
+    stats,
+    passiveAbilities: combatant.passiveAbilities.map(
+      (passiveAbility) => ({
+        ...passiveAbility,
+      }),
+    ),
+    currentHealth: stats.health,
+    basicAttackProgress: 0,
+    activeSkillProgress:
+      passiveCombatProfile.activeSkillProgressFloor,
+    targetId: null,
+    persistentSkillTargetId: null,
+    facing:
+      combatant.side === 'left' ? 'right' : 'left',
+    statuses: [],
+    consumedBattleMechanicIds: [],
+    currentAction: null,
+    actionLockRemainingSeconds: 0,
+    naturalInterceptorId: null,
+    tauntSourceId: null,
+    firstAttackerId: null,
+    hasEvaluatedFirstAttacker: false,
+    remainingBreakthroughs:
+      combatant.defenseProfile?.breakthroughCount ?? 0,
+    isAlive: true,
+  }
+}
+
 export function createBattleState(
   setup: BattleSetup,
   battleConfig: BattleConfig,
 ): BattleState {
-  const allCombatants = [
+  validateScenario(setup)
+
+  const pendingWaveCombatants =
+    setup.scenario.type === 'defense'
+      ? setup.scenario.waves.flatMap(
+          ({ combatants }) => combatants,
+        )
+      : []
+  const allConfiguredCombatants = [
     ...setup.teams.player,
     ...setup.teams.enemy,
+    ...pendingWaveCombatants,
   ]
-  const instanceIds = allCombatants.map(
+  const instanceIds = allConfiguredCombatants.map(
     ({ instanceId }) => instanceId,
   )
 
@@ -94,17 +311,19 @@ export function createBattleState(
     )
   }
 
-  for (const combatant of allCombatants) {
+  for (const combatant of allConfiguredCombatants) {
     validateCombatant(combatant, battleConfig)
   }
 
-  const outcome = getInitialOutcome(
-    setup.teams.player.length,
-    setup.teams.enemy.length,
-  )
+  const outcome = getInitialOutcome(setup)
+  const initialCombatants = [
+    ...setup.teams.player,
+    ...setup.teams.enemy,
+  ]
 
   return {
     encounterId: setup.encounterId,
+    scenario: createScenarioState(setup, battleConfig),
     phase: outcome === null ? 'fighting' : 'finished',
     outcome,
     simulationTimeSeconds: 0,
@@ -112,54 +331,15 @@ export function createBattleState(
     nextEffectSequence: 1,
     projectiles: [],
     areas: [],
-    combatants: allCombatants.map((combatant) => {
-      const resolvedPassiveAbilities =
-        combatant.passiveAbilities.map(
-          ({ id, level }) =>
-            resolvePassiveAbilityConfig({
-              level,
-              passiveAbilityId: id,
-            }),
-        )
-      const passiveCombatProfile =
-        createPassiveCombatProfile(
-          resolvedPassiveAbilities,
-        )
-      const stats = applyPassiveStatModifiers(
-        combatant.stats,
-        passiveCombatProfile,
+    combatants: initialCombatants.map((combatant) =>
+      createCombatantState(
+        combatant,
+        battleConfig,
+        setup.scenario.type === 'defense'
+          ? battleConfig.defenseOutpostPositionX
+            + battleConfig.defenseOutpostUnitWidth / 2
+          : battleConfig.battlefieldMinimumX,
       )
-
-      return {
-        ...combatant,
-        resolvedActiveSkill: resolveActiveSkillConfig({
-          branch: combatant.activeSkillBranch,
-          level: combatant.activeSkillLevel,
-          skillId: combatant.activeSkillId,
-        }),
-        resolvedPassiveAbilities,
-        passiveCombatProfile,
-        passiveRuntimeState: createPassiveRuntimeState(),
-        stats,
-        passiveAbilities: combatant.passiveAbilities.map(
-          (passiveAbility) => ({
-            ...passiveAbility,
-          }),
-        ),
-        currentHealth: stats.health,
-        basicAttackProgress: 0,
-        activeSkillProgress:
-          passiveCombatProfile.activeSkillProgressFloor,
-        targetId: null,
-        persistentSkillTargetId: null,
-        facing:
-          combatant.side === 'left' ? 'right' : 'left',
-        statuses: [],
-        consumedBattleMechanicIds: [],
-        currentAction: null,
-        actionLockRemainingSeconds: 0,
-        isAlive: true,
-      }
-    }),
+    ),
   }
 }

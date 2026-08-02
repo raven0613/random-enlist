@@ -31,6 +31,7 @@ import {
 const EMPTY_HUD_SNAPSHOT: BattleHudSnapshot = {
   combatants: [],
   partyMembers: [],
+  scenario: { type: 'arena' },
 }
 
 interface ActiveBattleViewProps {
@@ -39,6 +40,7 @@ interface ActiveBattleViewProps {
   readonly battleStatus: BattleSessionStatus
   readonly onBattleFinished: (outcome: BattleOutcome) => void
   readonly onReturnToPreparation: () => void
+  readonly pendingLootMoney: number | null
   readonly setup: BattleSetup
 }
 
@@ -48,6 +50,7 @@ export function ActiveBattleView({
   battleStatus,
   onBattleFinished,
   onReturnToPreparation,
+  pendingLootMoney,
   setup,
 }: ActiveBattleViewProps) {
   const [hudSnapshot, setHudSnapshot] = useState(
@@ -62,6 +65,7 @@ export function ActiveBattleView({
       setHudSnapshot({
         combatants: update.combatants,
         partyMembers: update.partyMembers,
+        scenario: update.scenario,
       })
 
       if (update.events.length === 0) {
@@ -98,6 +102,7 @@ export function ActiveBattleView({
       />
       <BattleHud
         entries={logEntries}
+        pendingLootMoney={pendingLootMoney}
         snapshot={hudSnapshot}
       />
 
@@ -114,7 +119,9 @@ export function ActiveBattleView({
             type="button"
             onClick={onReturnToPreparation}
           >
-            返回整備
+            {battleKind === 'encounter'
+              ? '查看結算'
+              : '返回整備'}
           </button>
         </div>
       ) : (

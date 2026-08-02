@@ -191,7 +191,7 @@ export const LIGHT_STEP_DEFINITION = {
         role: 'feature',
         type: 'reaction',
         trigger: {
-          type: 'autonomous_movement_distance_reached',
+          type: 'movement_distance_reached',
           distance: 6,
         },
         target: 'source',
@@ -232,7 +232,7 @@ export const LIGHT_STEP_DEFINITION = {
         role: 'feature',
         type: 'reaction',
         trigger: {
-          type: 'autonomous_movement_distance_reached',
+          type: 'movement_distance_reached',
           distance: 6,
         },
         target: 'source',

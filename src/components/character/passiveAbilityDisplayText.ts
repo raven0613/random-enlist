@@ -123,14 +123,14 @@ function formatPassiveReaction(
         `受到普通攻擊傷害後，${formatPassiveStatus(action.status)}`,
       ]
     }
-    case 'autonomous_movement_distance_reached': {
+    case 'movement_distance_reached': {
       const action = requireReactionAction(
         effect,
         'apply_status',
       )
 
       return [
-        `單次自主移動達 ${trigger.distance} 距離時，${formatPassiveStatus(action.status)}`,
+        `戰鬥中實際移動累積達 ${trigger.distance} 距離時，${formatPassiveStatus(action.status)}`,
       ]
     }
     case 'target_defeated': {

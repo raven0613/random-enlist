@@ -68,6 +68,18 @@ function formatAmount(amount: number): number {
   return Math.max(0, Math.round(amount))
 }
 
+function createSystemEntry(
+  sequence: number,
+  text: string,
+): BattleLogEntry {
+  return {
+    id: `battle-log:${sequence}`,
+    isLethal: false,
+    kind: 'system',
+    text,
+  }
+}
+
 export function createBattleLogEntries({
   combatants,
   events,
@@ -83,6 +95,56 @@ export function createBattleLogEntries({
   let sequence = startingSequence
 
   for (const event of events) {
+    if (event.type === 'wave_started') {
+      entries.push(createSystemEntry(
+        sequence,
+        `第 ${event.waveNumber}／${event.totalWaves} 波開始。`,
+      ))
+      sequence += 1
+      continue
+    }
+
+    if (event.type === 'outpost_attack_started') {
+      entries.push(createSystemEntry(
+        sequence,
+        `${getCombatantLabel(event.attackerId, combatantsById)}`
+        + '開始攻擊據點。',
+      ))
+      sequence += 1
+      continue
+    }
+
+    if (event.type === 'outpost_attack_cancelled') {
+      entries.push(createSystemEntry(
+        sequence,
+        `${getCombatantLabel(event.attackerId, combatantsById)}`
+        + '中止據點攻擊。',
+      ))
+      sequence += 1
+      continue
+    }
+
+    if (event.type === 'outpost_damaged') {
+      entries.push(createSystemEntry(
+        sequence,
+        `${getCombatantLabel(event.attackerId, combatantsById)}`
+        + `使據點耐久減少 ${formatAmount(event.damage)}，`
+        + `剩餘 ${formatAmount(event.remainingDurability)}。`,
+      ))
+      sequence += 1
+      continue
+    }
+
+    if (event.type === 'outpost_attack_completed') {
+      entries.push(createSystemEntry(
+        sequence,
+        `${getCombatantLabel(event.attackerId, combatantsById)}`
+        + '完成據點攻擊。',
+      ))
+      sequence += 1
+      continue
+    }
+
     if (event.type === 'damage') {
       const healthDamage = formatAmount(
         event.actualHealthDamage,

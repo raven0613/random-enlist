@@ -10,8 +10,14 @@ import {
   createBattleState,
 } from '../../../src/service/combat/battle/createBattleState.ts'
 import {
+  applyDamage,
+} from '../../../src/service/combat/battle/applyCombatDamage.ts'
+import {
   executePassiveEffects,
 } from '../../../src/service/combat/passives/executePassiveEffects.ts'
+import {
+  executeMovementPassives,
+} from '../../../src/service/combat/passives/executeMovementPassives.ts'
 import {
   resolvePassiveAbilityConfig,
 } from '../../../src/service/combat/passives/resolvePassiveAbilityConfig.ts'
@@ -21,7 +27,7 @@ import {
 } from './battleTestFixtures.ts'
 
 for (const level of [3, 5]) {
-  test(`light step level ${level} triggers once per continuous autonomous movement segment`, () => {
+  test(`light step level ${level} adds each actual movement segment instead of net displacement`, () => {
     const reaction = resolvePassiveAbilityConfig({
       level,
       passiveAbilityId: 'light_step',
@@ -29,18 +35,18 @@ for (const level of [3, 5]) {
       (effect) =>
         effect.type === 'reaction'
         && effect.trigger.type
-          === 'autonomous_movement_distance_reached',
+          === 'movement_distance_reached',
     )
     assert.ok(reaction)
     assert.equal(reaction.type, 'reaction')
     assert.equal(
       reaction.trigger.type,
-      'autonomous_movement_distance_reached',
+      'movement_distance_reached',
     )
     if (
       reaction.type !== 'reaction'
       || reaction.trigger.type
-        !== 'autonomous_movement_distance_reached'
+        !== 'movement_distance_reached'
     ) {
       return
     }
@@ -63,57 +69,93 @@ for (const level of [3, 5]) {
     assert.ok(source)
     const executeMovement = (
       combatants: typeof state.combatants,
-      distance: number,
+      fromPositionX: number,
+      toPositionX: number,
       sequence: number,
-    ) => executePassiveEffects({
+    ) => executeMovementPassives({
       battleConfig: BATTLE_CONFIG,
       battleId: state.encounterId,
       combatants,
       effectExecutionBudget:
         BATTLE_CONFIG.maximumSkillEffectExecutionsPerStep,
-      event: {
-        type: 'autonomous_movement',
-        actionId: `movement:${sequence}`,
-        sourceId: source.instanceId,
-        targetId: source.instanceId,
-        distance,
-      },
+      movements: [{
+        combatantId: source.instanceId,
+        cause: 'forced',
+        fromPositionX,
+        toPositionX,
+      }],
       nextEffectSequence: sequence,
+      simulationTimeSeconds: 0,
     })
 
+    const firstDistance = reaction.trigger.distance * 2 / 3
+    const secondDistance = reaction.trigger.distance / 2
     const first = executeMovement(
       state.combatants,
-      reaction.trigger.distance / 2,
+      0,
+      firstDistance,
       state.nextEffectSequence,
     )
     assert.equal(first.effectExecutions, 0)
     const triggered = executeMovement(
       first.combatants,
-      reaction.trigger.distance / 2,
+      firstDistance,
+      firstDistance - secondDistance,
       first.nextEffectSequence,
     )
     assert.equal(
       triggered.effectExecutions,
       reaction.actions.length,
     )
-    const sameSegment = executeMovement(
+
+    const holder = triggered.combatants.find(
+      ({ instanceId }) => instanceId === source.instanceId,
+    )
+    assert.ok(holder)
+    assert.equal(
+      Object.values(
+        holder.passiveRuntimeState.countersByEffectId,
+      )[0],
+      firstDistance + secondDistance,
+    )
+
+    const enemy = triggered.combatants.find(
+      ({ teamId }) => teamId === 'enemy',
+    )
+    assert.ok(enemy)
+    const damaged = applyDamage(
       triggered.combatants,
-      reaction.trigger.distance,
-      triggered.nextEffectSequence,
+      {
+        actionId: 'consume-light-step',
+        sourceId: enemy.instanceId,
+        targetId: source.instanceId,
+        kind: 'basic_attack',
+        rawDamage: enemy.stats.attack,
+      },
+      BATTLE_CONFIG,
     )
-    assert.equal(sameSegment.effectExecutions, 0)
-    const stopped = executeMovement(
-      sameSegment.combatants,
+    assert.ok(damaged.damageResult)
+    const consumed = executePassiveEffects({
+      battleConfig: BATTLE_CONFIG,
+      battleId: state.encounterId,
+      combatants: damaged.combatants,
+      effectExecutionBudget:
+        BATTLE_CONFIG.maximumSkillEffectExecutionsPerStep,
+      event: {
+        type: 'damage_completed',
+        damageResult: damaged.damageResult,
+        targetHealthBeforeDamage: source.currentHealth,
+      },
+      nextEffectSequence: triggered.nextEffectSequence,
+    })
+    const rearmed = executeMovement(
+      consumed.combatants,
       0,
-      sameSegment.nextEffectSequence,
-    )
-    const nextSegment = executeMovement(
-      stopped.combatants,
       reaction.trigger.distance,
-      stopped.nextEffectSequence,
+      consumed.nextEffectSequence,
     )
     assert.equal(
-      nextSegment.effectExecutions,
+      rearmed.effectExecutions,
       reaction.actions.length,
     )
   })

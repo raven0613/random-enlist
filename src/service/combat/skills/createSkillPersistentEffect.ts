@@ -9,6 +9,9 @@ import type {
 import type {
   ExecuteSkillEffectsInput,
 } from './skillEffectTypes.ts'
+import {
+  createProjectileInterception,
+} from '../battle/createProjectileInterception.ts'
 
 function selectProjectileTarget(
   combatants: readonly CombatantState[],
@@ -74,7 +77,7 @@ export function createSpawnedSkillProjectile(
     maximumLifetimeSeconds: delivery.maximumLifetimeSeconds,
     travelledDistance: 0,
     elapsedSeconds: 0,
-    interception: delivery.interception,
+    ...createProjectileInterception(delivery),
     payload: {
       type: 'active_skill',
       actionId: input.actionId,

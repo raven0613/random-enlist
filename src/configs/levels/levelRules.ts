@@ -5,7 +5,7 @@ import type {
 } from '../../service/levels/levelTypes.ts'
 
 export const LEVEL_RULES = {
-  rulesVersion: 'round-level-v1',
+  rulesVersion: 'round-level-v2',
   sideStageCount: 6,
   difficultyOrder: ['low', 'medium', 'high'],
   sideStageQuota: {
@@ -24,20 +24,22 @@ export const LEVEL_DIFFICULTY_MODELS = {
   low: {
     id: 'low',
     warningLabel: 'Ⅰ・低',
-    baseStatMultipliers: {
-      health: 0.76,
-      attack: 0.76,
-      defense: 0.76,
-    },
-    depthStatMultipliers: {
-      health: 0.035,
-      attack: 0.035,
-      defense: 0.035,
-    },
-    eliteStatBonuses: {
-      health: 0.08,
-      attack: 0.08,
-      defense: 0.08,
+    growthProfiles: {
+      mook: {
+        baseStatMultipliers: { health: 0.76, attack: 0.76, defense: 0.76 },
+        depthStatMultipliers: { health: 0, attack: 0.018, defense: 0 },
+        eliteStatBonuses: { health: 0.06, attack: 0.07, defense: 0.04 },
+      },
+      standard: {
+        baseStatMultipliers: { health: 0.76, attack: 0.76, defense: 0.76 },
+        depthStatMultipliers: { health: 0.03, attack: 0.035, defense: 0.025 },
+        eliteStatBonuses: { health: 0.08, attack: 0.08, defense: 0.08 },
+      },
+      heavy: {
+        baseStatMultipliers: { health: 0.76, attack: 0.76, defense: 0.76 },
+        depthStatMultipliers: { health: 0.04, attack: 0.025, defense: 0.04 },
+        eliteStatBonuses: { health: 0.12, attack: 0.06, defense: 0.1 },
+      },
     },
     bossStatMultipliers: {
       health: 1,
@@ -56,20 +58,22 @@ export const LEVEL_DIFFICULTY_MODELS = {
   medium: {
     id: 'medium',
     warningLabel: 'Ⅱ・中',
-    baseStatMultipliers: {
-      health: 0.94,
-      attack: 0.94,
-      defense: 0.94,
-    },
-    depthStatMultipliers: {
-      health: 0.04,
-      attack: 0.04,
-      defense: 0.04,
-    },
-    eliteStatBonuses: {
-      health: 0.08,
-      attack: 0.08,
-      defense: 0.08,
+    growthProfiles: {
+      mook: {
+        baseStatMultipliers: { health: 0.94, attack: 0.94, defense: 0.94 },
+        depthStatMultipliers: { health: 0, attack: 0.016, defense: 0 },
+        eliteStatBonuses: { health: 0.06, attack: 0.07, defense: 0.04 },
+      },
+      standard: {
+        baseStatMultipliers: { health: 0.94, attack: 0.94, defense: 0.94 },
+        depthStatMultipliers: { health: 0.032, attack: 0.035, defense: 0.025 },
+        eliteStatBonuses: { health: 0.08, attack: 0.08, defense: 0.08 },
+      },
+      heavy: {
+        baseStatMultipliers: { health: 0.94, attack: 0.94, defense: 0.94 },
+        depthStatMultipliers: { health: 0.045, attack: 0.026, defense: 0.04 },
+        eliteStatBonuses: { health: 0.12, attack: 0.06, defense: 0.1 },
+      },
     },
     bossStatMultipliers: {
       health: 1,
@@ -88,20 +92,22 @@ export const LEVEL_DIFFICULTY_MODELS = {
   high: {
     id: 'high',
     warningLabel: 'Ⅲ・高',
-    baseStatMultipliers: {
-      health: 1.08,
-      attack: 1.08,
-      defense: 1.08,
-    },
-    depthStatMultipliers: {
-      health: 0.045,
-      attack: 0.045,
-      defense: 0.045,
-    },
-    eliteStatBonuses: {
-      health: 0.08,
-      attack: 0.08,
-      defense: 0.08,
+    growthProfiles: {
+      mook: {
+        baseStatMultipliers: { health: 1.08, attack: 1.08, defense: 1.08 },
+        depthStatMultipliers: { health: 0, attack: 0.014, defense: 0 },
+        eliteStatBonuses: { health: 0.06, attack: 0.07, defense: 0.04 },
+      },
+      standard: {
+        baseStatMultipliers: { health: 1.08, attack: 1.08, defense: 1.08 },
+        depthStatMultipliers: { health: 0.032, attack: 0.034, defense: 0.024 },
+        eliteStatBonuses: { health: 0.08, attack: 0.08, defense: 0.08 },
+      },
+      heavy: {
+        baseStatMultipliers: { health: 1.08, attack: 1.08, defense: 1.08 },
+        depthStatMultipliers: { health: 0.044, attack: 0.024, defense: 0.038 },
+        eliteStatBonuses: { health: 0.12, attack: 0.06, defense: 0.1 },
+      },
     },
     bossStatMultipliers: {
       health: 1,
@@ -120,30 +126,32 @@ export const LEVEL_DIFFICULTY_MODELS = {
   final: {
     id: 'final',
     warningLabel: '最終任務',
-    baseStatMultipliers: {
-      health: 1.18,
-      attack: 1.06,
-      defense: 1.09,
-    },
-    depthStatMultipliers: {
-      health: 0.02,
-      attack: 0.02,
-      defense: 0.01,
-    },
-    eliteStatBonuses: {
-      health: 0.06,
-      attack: 0.04,
-      defense: 0.03,
+    growthProfiles: {
+      mook: {
+        baseStatMultipliers: { health: 1.18, attack: 1.06, defense: 1.09 },
+        depthStatMultipliers: { health: 0, attack: 0.01, defense: 0 },
+        eliteStatBonuses: { health: 0.05, attack: 0.05, defense: 0.03 },
+      },
+      standard: {
+        baseStatMultipliers: { health: 1.18, attack: 1.06, defense: 1.09 },
+        depthStatMultipliers: { health: 0.018, attack: 0.018, defense: 0.01 },
+        eliteStatBonuses: { health: 0.06, attack: 0.04, defense: 0.03 },
+      },
+      heavy: {
+        baseStatMultipliers: { health: 1.18, attack: 1.06, defense: 1.09 },
+        depthStatMultipliers: { health: 0.025, attack: 0.014, defense: 0.018 },
+        eliteStatBonuses: { health: 0.09, attack: 0.04, defense: 0.07 },
+      },
     },
     bossStatMultipliers: {
-      health: 0.82,
+      health: 0.74,
       attack: 0.66,
-      defense: 0.8,
+      defense: 0.74,
     },
     bossGuardStatMultipliers: {
-      health: 0.54,
-      attack: 0.47,
-      defense: 0.6,
+      health: 0.28,
+      attack: 0.2,
+      defense: 0.32,
     },
     ordinarySkillLevel: 3,
     eliteSkillLevel: 4,
