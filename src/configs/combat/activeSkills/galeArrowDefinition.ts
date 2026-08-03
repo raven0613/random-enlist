@@ -17,6 +17,7 @@ function createDamage(
   fullTailwindDamage: number,
   projectileStage = 'main',
   triggersOnHitAbilities = false,
+  mainDamage = 1.2,
 ): ActiveSkillEffectDefinition {
   return {
     effectId: projectileStage === 'main'
@@ -26,14 +27,16 @@ function createDamage(
     projectileStage,
     target: HIT_TARGETS,
     type: 'damage',
-    damageMultiplier: projectileStage === 'main' ? 1.2 : fullTailwindDamage,
+    damageMultiplier: projectileStage === 'main'
+      ? mainDamage
+      : fullTailwindDamage,
     ...(projectileStage === 'main'
       ? {
           scalings: [{
             type: 'source_snapshot_status_threshold',
             statusId: 'tailwind',
             minimumStacks: 3,
-            multiplier: fullTailwindDamage / 1.2,
+            multiplier: fullTailwindDamage / mainDamage,
           }] as const,
         }
       : {}),
@@ -43,6 +46,7 @@ function createDamage(
 
 function createTailwind(
   naturalExpiration?: 'never',
+  durationSeconds = 8,
 ): ActiveSkillEffectDefinition {
   return {
     effectId: 'gale_tailwind',
@@ -52,7 +56,7 @@ function createTailwind(
     status: {
       statusId: 'tailwind',
       tags: ['buff'],
-      durationSeconds: 6,
+      durationSeconds,
       maximumStacks: 3,
       stackingGroup: 'tailwind',
       stackingScope: 'per_source',
@@ -88,21 +92,25 @@ function createFollowUp(
   }
 }
 
-function createSlow(ratio: number): ActiveSkillEffectDefinition {
+function createSlow(
+  ratio: number,
+  requiredStacks = 3,
+  durationSeconds = 3,
+): ActiveSkillEffectDefinition {
   return {
     effectId: 'gale_slow',
     trigger: 'projectile_hit',
     condition: {
       type: 'source_snapshot_status_stacks_at_least',
       statusId: 'tailwind',
-      stacks: 3,
+      stacks: requiredStacks,
     },
     target: HIT_TARGETS,
     type: 'apply_status',
     status: {
       statusId: 'gale_slow',
       tags: ['debuff'],
-      durationSeconds: 3,
+      durationSeconds,
       maximumStacks: 1,
       stackingGroup: 'gale_slow',
       stackingScope: 'per_source_target',
@@ -161,16 +169,22 @@ export const GALE_ARROW_DEFINITION = {
     effects: [createDamage(1.2)],
   },
   fixedUpgrades: {
-    level2: { castSeconds: 0.55 },
+    level2: {
+      castSeconds: 0.5,
+      replaceEffects: [createDamage(1.5, 'main', false, 1.5)],
+    },
     level3: {
+      cooldownSeconds: 2.4,
       cooldownStatusModifier: {
         statusId: 'tailwind',
-        secondsPerStack: -0.2,
+        secondsPerStack: -0.35,
       },
+      replaceEffects: [createDamage(1.9, 'main', false, 1.9)],
       addEffects: [createTailwind()],
     },
     level4: {
-      replaceEffects: [createDamage(1.5)],
+      cooldownSeconds: 2.2,
+      replaceEffects: [createDamage(2.8, 'main', false, 2.2)],
     },
   },
   branches: {
@@ -179,33 +193,44 @@ export const GALE_ARROW_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.gale_arrow.A
           .presentation,
       level5: {
+        replaceEffects: [
+          createDamage(3.2, 'main', false, 2.5),
+        ],
         addEffects: [
           createFollowUp(
             'gale_spawn_followup_one',
             'main',
             'followup_one',
           ),
-          createDamage(0.55, 'followup_one'),
+          createDamage(0.9, 'followup_one'),
         ],
       },
       level6: {
+        cooldownSeconds: 1.6,
         replaceEffects: [
-          createDamage(0.7, 'followup_one'),
+          createDamage(3.6, 'main', false, 2.8),
+          createDamage(1.4, 'followup_one'),
         ],
       },
       level7: {
+        cooldownSeconds: 1.3,
         replaceEffects: [
-          createDamage(0.7, 'followup_one', true),
+          createDamage(4, 'main', false, 3.1),
+          createDamage(1.8, 'followup_one', true),
         ],
       },
       level8: {
+        cooldownSeconds: 1,
+        replaceEffects: [
+          createDamage(4.5, 'main', false, 3.5),
+        ],
         addEffects: [
           createFollowUp(
             'gale_spawn_followup_two',
             'followup_one',
             'followup_two',
           ),
-          createDamage(0.45, 'followup_two', true),
+          createDamage(1.3, 'followup_two', true),
         ],
       },
     },
@@ -214,23 +239,36 @@ export const GALE_ARROW_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.gale_arrow.B
           .presentation,
       level5: {
-        replaceEffects: [createDamage(1.9)],
+        replaceEffects: [
+          createDamage(3.5, 'main', false, 2.5),
+        ],
       },
       level6: {
-        replaceEffects: [createTailwind('never')],
+        cooldownSeconds: 1.7,
+        replaceEffects: [
+          createDamage(4, 'main', false, 2.8),
+          createTailwind('never'),
+        ],
       },
       level7: {
+        cooldownSeconds: 1.3,
+        replaceEffects: [
+          createDamage(4.6, 'main', false, 3.2),
+        ],
         conditionalCast: {
-          castSeconds: 0.4,
+          castSeconds: 0.2,
           condition: {
             type: 'source_status_stacks_at_least',
             statusId: 'tailwind',
-            stacks: 3,
+            stacks: 2,
           },
         },
       },
       level8: {
-        replaceEffects: [createDamage(2.3)],
+        cooldownSeconds: 0.4,
+        replaceEffects: [
+          createDamage(10, 'main', false, 6),
+        ],
       },
     },
     C: {
@@ -238,20 +276,33 @@ export const GALE_ARROW_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.gale_arrow.C
           .presentation,
       level5: {
-        replaceEffects: [createDamage(2.3)],
+        cooldownSeconds: 1.7,
+        replaceEffects: [
+          createDamage(3.8, 'main', false, 2.7),
+        ],
         addEffects: [
           createSlow(-0.35),
           REMOVE_TAILWIND,
         ],
       },
       level6: {
-        replaceEffects: [createDamage(2.9)],
+        cooldownSeconds: 1.3,
+        replaceEffects: [
+          createDamage(5, 'main', false, 3.2),
+        ],
       },
       level7: {
-        replaceEffects: [createSlow(-0.45)],
+        cooldownSeconds: 1,
+        replaceEffects: [
+          createDamage(5.8, 'main', false, 3.7),
+          createSlow(-0.55, 2, 5),
+        ],
       },
       level8: {
-        replaceEffects: [createDamage(3.5)],
+        cooldownSeconds: 0.8,
+        replaceEffects: [
+          createDamage(7.5, 'main', false, 4.5),
+        ],
         addEffects: [
           {
             effectId: 'gale_knockback',
@@ -264,7 +315,7 @@ export const GALE_ARROW_DEFINITION = {
             target: HIT_TARGETS,
             type: 'forced_displacement',
             direction: 'away_from_source',
-            distance: 12,
+            distance: 18,
           },
           {
             ...createTailwind(),

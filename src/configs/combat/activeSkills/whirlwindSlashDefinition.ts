@@ -157,13 +157,13 @@ export const WHIRLWIND_SLASH_DEFINITION = {
   },
   fixedUpgrades: {
     level2: {
-      replaceEffects: [createAreaDamage(1.32, 14)],
+      replaceEffects: [createAreaDamage(2, 16)],
     },
     level3: {
-      replaceEffects: [createAreaDamage(1.32, 18)],
+      replaceEffects: [createAreaDamage(3, 22)],
     },
     level4: {
-      replaceEffects: [createAreaDamage(1.7, 18)],
+      replaceEffects: [createAreaDamage(4.5, 22)],
     },
   },
   branches: {
@@ -172,15 +172,20 @@ export const WHIRLWIND_SLASH_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.whirlwind_slash.A
           .presentation,
       level5: {
-        replaceEffects: [createAreaDamage(1.9, 18)],
+        cooldownSeconds: 4.8,
+        replaceEffects: [createAreaDamage(5.2, 22)],
       },
       level6: {
-        replaceEffects: [createAreaDamage(1.9, 21)],
+        cooldownSeconds: 4.7,
+        replaceEffects: [createAreaDamage(5.8, 26)],
       },
-      level7: { cooldownSeconds: 5 },
+      level7: {
+        cooldownSeconds: 4.3,
+        replaceEffects: [createAreaDamage(6.2, 28)],
+      },
       level8: {
-        cooldownSeconds: 4.8,
-        replaceEffects: [createAreaDamage(2.1, 21)],
+        cooldownSeconds: 4,
+        replaceEffects: [createAreaDamage(6.8, 30)],
       },
     },
     B: {
@@ -188,18 +193,31 @@ export const WHIRLWIND_SLASH_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.whirlwind_slash.B
           .presentation,
       level5: {
-        addEffects: [createHealing(0.2, 0.5)],
+        cooldownSeconds: 5.3,
+        replaceEffects: [createAreaDamage(4.8, 22)],
+        addEffects: [createHealing(0.35, 1.5)],
       },
       level6: {
-        replaceEffects: [createHealing(0.28, 0.75)],
+        cooldownSeconds: 5.1,
+        replaceEffects: [
+          createAreaDamage(5.2, 24),
+          createHealing(0.42, 1.8),
+        ],
       },
       level7: {
+        cooldownSeconds: 4.8,
+        replaceEffects: [
+          createAreaDamage(5.7, 24),
+          createHealing(0.5, 2.2),
+        ],
         addEffects: [createGuard(-0.08)],
       },
       level8: {
+        cooldownSeconds: 4.5,
         replaceEffects: [
-          createHealing(0.35, 1),
-          createGuard(-0.1),
+          createAreaDamage(6.4, 28),
+          createHealing(0.6, 3),
+          createGuard(-0.12),
         ],
       },
     },
@@ -208,18 +226,30 @@ export const WHIRLWIND_SLASH_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.whirlwind_slash.C
           .presentation,
       level5: {
+        cooldownSeconds: 5.3,
+        replaceEffects: [createAreaDamage(4.8, 24)],
         addEffects: [createPull(8)],
       },
       level6: {
-        replaceEffects: [createPull(12)],
+        cooldownSeconds: 5.1,
+        replaceEffects: [
+          createAreaDamage(5.2, 24),
+          createPull(12),
+        ],
       },
       level7: {
+        cooldownSeconds: 4.8,
+        replaceEffects: [
+          createAreaDamage(5.7, 26),
+          createPull(14),
+        ],
         addEffects: [SLOW],
       },
       level8: {
+        cooldownSeconds: 4.5,
         replaceEffects: [
-          createAreaDamage(1.7, 22),
-          createPull(16),
+          createAreaDamage(6.2, 30),
+          createPull(18),
         ],
         addEffects: [STUN],
       },

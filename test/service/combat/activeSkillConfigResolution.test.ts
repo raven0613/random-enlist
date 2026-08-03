@@ -171,6 +171,33 @@ test('resolves fixed upgrades before the selected branch without mutating defini
   assert.deepEqual(definition, definitionBeforeResolution)
 })
 
+test('preserves condition-based timing fields in resolved combat config', () => {
+  const definition = ACTIVE_SKILL_DEFINITIONS.find(
+    ({ id }) => id === 'gale_arrow',
+  )
+  assert.ok(definition)
+
+  const level3 = resolveActiveSkillConfig({
+    branch: null,
+    level: 3,
+    skillId: definition.id,
+  })
+  const level7B = resolveActiveSkillConfig({
+    branch: 'B',
+    level: 7,
+    skillId: definition.id,
+  })
+
+  assert.deepEqual(
+    level3.cooldownStatusModifier,
+    definition.fixedUpgrades.level3.cooldownStatusModifier,
+  )
+  assert.deepEqual(
+    level7B.conditionalCast,
+    definition.branches.B.level7.conditionalCast,
+  )
+})
+
 test('requires a branch only from active skill level five onward', () => {
   const definition = createDefinition()
 

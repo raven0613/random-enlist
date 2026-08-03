@@ -56,7 +56,7 @@ const BURN = {
     payload: {
       type: 'periodic_damage',
       intervalSeconds: 1,
-      damageMultiplierPerTick: 0.08,
+      damageMultiplierPerTick: 0.16,
     },
   },
 } as const satisfies ActiveSkillEffectDefinition
@@ -92,50 +92,59 @@ function createKnockback(
   }
 }
 
-const SLOW = {
-  effectId: 'fireball_slow',
-  trigger: 'after_skill_damage',
-  target: { type: 'hit_targets' },
-  type: 'apply_status',
-  status: {
-    statusId: 'fireball_slow',
-    tags: ['debuff'],
-    durationSeconds: 3,
-    maximumStacks: 1,
-    stackingGroup: 'fireball_slow',
-    stackingScope: 'per_source_target',
-    stackingPolicy: 'highest',
-    sourceDeathPolicy: 'persist',
-    payload: {
-      type: 'attribute_modifier',
-      attribute: 'movement_speed',
-      layer: 'fireball_slow',
-      operation: 'highest',
-      ratio: -0.3,
+function createSlow(
+  ratio: number,
+  durationSeconds: number,
+): ActiveSkillEffectDefinition {
+  return {
+    effectId: 'fireball_slow',
+    trigger: 'after_skill_damage',
+    target: { type: 'hit_targets' },
+    type: 'apply_status',
+    status: {
+      statusId: 'fireball_slow',
+      tags: ['debuff'],
+      durationSeconds,
+      maximumStacks: 1,
+      stackingGroup: 'fireball_slow',
+      stackingScope: 'per_source_target',
+      stackingPolicy: 'highest',
+      sourceDeathPolicy: 'persist',
+      payload: {
+        type: 'attribute_modifier',
+        attribute: 'movement_speed',
+        layer: 'fireball_slow',
+        operation: 'highest',
+        ratio,
+      },
     },
-  },
-} as const satisfies ActiveSkillEffectDefinition
+  }
+}
 
-const STUN = {
-  effectId: 'fireball_stun',
-  trigger: 'after_skill_damage',
-  target: { type: 'hit_targets' },
-  type: 'apply_status',
-  status: {
-    statusId: 'stun',
-    tags: ['control', 'debuff'],
-    durationSeconds: 0.8,
-    maximumStacks: 1,
-    stackingGroup: 'stun',
-    stackingScope: 'per_source_target',
-    stackingPolicy: 'independent',
-    sourceDeathPolicy: 'persist',
-    payload: {
-      type: 'control',
-      controlType: 'stun',
+function createStun(
+  durationSeconds: number,
+): ActiveSkillEffectDefinition {
+  return {
+    effectId: 'fireball_stun',
+    trigger: 'after_skill_damage',
+    target: { type: 'hit_targets' },
+    type: 'apply_status',
+    status: {
+      statusId: 'stun',
+      tags: ['control', 'debuff'],
+      durationSeconds,
+      maximumStacks: 1,
+      stackingGroup: 'stun',
+      stackingScope: 'per_source_target',
+      stackingPolicy: 'independent',
+      sourceDeathPolicy: 'persist',
+      payload: {
+        type: 'control',
+        controlType: 'stun',
+      },
     },
-  },
-} as const satisfies ActiveSkillEffectDefinition
+  }
+}
 
 function createTargeting(radius: number) {
   return {
@@ -170,13 +179,16 @@ export const EXPLOSIVE_FIREBALL_DEFINITION = {
   },
   fixedUpgrades: {
     level2: {
-      replaceEffects: [createExplosion(16)],
+      replaceEffects: [createExplosion(16, 2.2)],
     },
     level3: {
-      targeting: createTargeting(20),
-      replaceEffects: [createExplosion(20)],
+      cooldownSeconds: 4.5,
+      targeting: createTargeting(24),
+      replaceEffects: [createExplosion(24, 3.2)],
     },
     level4: {
+      cooldownSeconds: 3.8,
+      replaceEffects: [createExplosion(24, 4.5)],
       addEffects: [BURN],
     },
   },
@@ -186,15 +198,20 @@ export const EXPLOSIVE_FIREBALL_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.explosive_fireball.A
           .presentation,
       level5: {
-        replaceEffects: [createExplosion(20, 1.65, 8, 1.3)],
+        cooldownSeconds: 3,
+        replaceEffects: [createExplosion(24, 6, 10, 1.5)],
       },
       level6: {
-        replaceEffects: [createExplosion(20, 1.65, 10, 1.3)],
+        cooldownSeconds: 1.8,
+        replaceEffects: [createExplosion(26, 8, 14, 1.8)],
       },
       level7: {
-        replaceEffects: [createExplosion(20, 1.65, 10, 1.5)],
+        cooldownSeconds: 1.3,
+        replaceEffects: [createExplosion(28, 11, 16, 2)],
       },
       level8: {
+        cooldownSeconds: 0.8,
+        replaceEffects: [createExplosion(30, 15, 18, 2.2)],
         addEffects: [{
           effectId: 'fireball_core_bonus',
           trigger: 'after_skill_damage',
@@ -202,7 +219,7 @@ export const EXPLOSIVE_FIREBALL_DEFINITION = {
             type: 'closest_hit_target_to_impact',
           },
           type: 'damage',
-          damageMultiplier: 0.9,
+          damageMultiplier: 5,
         }],
       },
     },
@@ -211,16 +228,29 @@ export const EXPLOSIVE_FIREBALL_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.explosive_fireball.B
           .presentation,
       level5: {
-        addEffects: [createArea(18, 5, 0.18)],
+        replaceEffects: [createExplosion(24, 5.5)],
+        addEffects: [createArea(22, 5, 0.3)],
       },
       level6: {
-        replaceEffects: [createArea(18, 6, 0.18)],
+        cooldownSeconds: 3.2,
+        replaceEffects: [
+          createExplosion(26, 7),
+          createArea(24, 6, 0.45),
+        ],
       },
       level7: {
-        replaceEffects: [createArea(18, 6, 0.22)],
+        cooldownSeconds: 2.4,
+        replaceEffects: [
+          createExplosion(28, 9.5),
+          createArea(26, 7, 0.65),
+        ],
       },
       level8: {
-        replaceEffects: [createArea(24, 7, 0.22)],
+        cooldownSeconds: 1.6,
+        replaceEffects: [
+          createExplosion(32, 14),
+          createArea(32, 8, 0.9),
+        ],
       },
     },
     C: {
@@ -228,17 +258,34 @@ export const EXPLOSIVE_FIREBALL_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.explosive_fireball.C
           .presentation,
       level5: {
-        addEffects: [createKnockback(9)],
+        replaceEffects: [createExplosion(24, 5.5)],
+        addEffects: [
+          createKnockback(10),
+          createSlow(-0.25, 3),
+        ],
       },
       level6: {
-        replaceEffects: [createKnockback(14)],
+        cooldownSeconds: 2.5,
+        replaceEffects: [
+          createExplosion(26, 8),
+          createKnockback(15),
+        ],
       },
       level7: {
-        addEffects: [SLOW],
+        cooldownSeconds: 1.8,
+        replaceEffects: [
+          createExplosion(28, 11),
+          createSlow(-0.45, 5),
+        ],
       },
       level8: {
-        replaceEffects: [createKnockback(19)],
-        addEffects: [STUN],
+        cooldownSeconds: 1.2,
+        replaceEffects: [
+          createExplosion(32, 15),
+          createKnockback(22),
+          createSlow(-0.6, 6),
+        ],
+        addEffects: [createStun(1.5)],
       },
     },
   },

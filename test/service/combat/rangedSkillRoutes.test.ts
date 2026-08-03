@@ -362,14 +362,17 @@ test('fireball routes respectively reward the blast center, create an area, and 
   const core = resolveImpact('explosive_fireball', 'A')
   const embers = resolveImpact('explosive_fireball', 'B')
   const shock = resolveImpact('explosive_fireball', 'C')
-  const coreCenterDamage =
-    3_000
-    - getCombatant(core.combatants, 'enemy-center')
-      .currentHealth
-  const coreOuterDamage =
-    3_000
-    - getCombatant(core.combatants, 'enemy-near-3')
-      .currentHealth
+  const getFinalDamage = (targetId: string) =>
+    core.events.reduce(
+      (total, event) =>
+        event.type === 'damage'
+        && event.targetId === targetId
+          ? total + event.finalDamage
+          : total,
+      0,
+    )
+  const coreCenterDamage = getFinalDamage('enemy-center')
+  const coreOuterDamage = getFinalDamage('enemy-far')
 
   assert.ok(coreCenterDamage > coreOuterDamage)
   assert.equal(embers.spawnedAreas.length, 1)

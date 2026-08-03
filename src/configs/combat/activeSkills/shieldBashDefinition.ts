@@ -163,15 +163,22 @@ export const SHIELD_BASH_DEFINITION = {
   },
   fixedUpgrades: {
     level2: {
-      replaceEffects: [createDamage(1.5)],
+      cooldownSeconds: 4.5,
+      replaceEffects: [createDamage(2.5)],
     },
     level3: {
+      cooldownSeconds: 4,
+      replaceEffects: [createDamage(3.5)],
       addEffects: [
-        createShield(1, { type: 'source' }),
+        createShield(1.5, { type: 'source' }),
       ],
     },
     level4: {
-      replaceEffects: [createKnockback(16)],
+      cooldownSeconds: 3.5,
+      replaceEffects: [
+        createDamage(5),
+        createKnockback(16, 4),
+      ],
     },
   },
   branches: {
@@ -181,18 +188,27 @@ export const SHIELD_BASH_DEFINITION = {
           .presentation,
       level5: {
         replaceEffects: [
-          createDamage(2),
-          createKnockback(22),
+          createDamage(7, undefined, true),
+          createKnockback(22, 5),
         ],
       },
       level6: {
-        replaceEffects: [createDamage(2.35)],
+        cooldownSeconds: 3,
+        replaceEffects: [createDamage(12, undefined, true)],
       },
       level7: {
-        replaceEffects: [createKnockback(22, 1)],
+        cooldownSeconds: 2.2,
+        replaceEffects: [
+          createDamage(14, undefined, true),
+          createKnockback(25, 7),
+        ],
       },
       level8: {
-        replaceEffects: [createKnockback(28, 1.35)],
+        cooldownSeconds: 1.5,
+        replaceEffects: [
+          createDamage(20, undefined, true),
+          createKnockback(30, 10),
+        ],
       },
     },
     B: {
@@ -206,27 +222,32 @@ export const SHIELD_BASH_DEFINITION = {
             TARGET_PRIORITIES.enemyNearestLowestHealthAlly,
         },
         replaceEffects: [
-          createShield(1.1, {
+          createDamage(5),
+          createKnockback(16),
+          createShield(1.8, {
             type: 'source_and_lowest_other_ally',
           }),
         ],
       },
       level6: {
         replaceEffects: [
-          createShield(1.5, {
+          createDamage(6),
+          createShield(2.6, {
             type: 'source_and_lowest_other_ally',
           }),
         ],
       },
       level7: {
+        replaceEffects: [createDamage(7)],
         addEffects: [createGuardianReduction(-0.15)],
       },
       level8: {
         replaceEffects: [
-          createShield(1.9, {
+          createDamage(8),
+          createShield(3.6, {
             type: 'source_and_lowest_other_ally',
           }),
-          createGuardianReduction(-0.25),
+          createGuardianReduction(-0.4),
         ],
       },
     },
@@ -240,22 +261,27 @@ export const SHIELD_BASH_DEFINITION = {
           priority: TARGET_PRIORITIES.mostEnemiesInPath,
         },
         replaceEffects: [
-          createDamage(1.5, undefined, true),
+          createDamage(7, undefined, true),
         ],
         addEffects: [
-          createPathDamage(0.7),
+          createPathDamage(3),
         ],
       },
       level6: {
-        replaceEffects: [createPathDamage(0.95)],
+        replaceEffects: [
+          createDamage(11, undefined, true),
+          createPathDamage(5),
+        ],
       },
       level7: {
+        cooldownSeconds: 3.5,
         replaceEffects: [
-          createDamage(1.5, [{
+          createDamage(16, [{
             type: 'hit_count',
-            multiplierPerHit: 0.2,
-            maximumHits: 3,
+            multiplierPerHit: 0.45,
+            maximumHits: 4,
           }], true),
+          createPathDamage(7),
         ],
       },
       level8: {
@@ -264,7 +290,14 @@ export const SHIELD_BASH_DEFINITION = {
           priority: TARGET_PRIORITIES.mostEnemiesInPath,
           lockStrategy: TARGET_LOCK_STRATEGIES.perAction,
         },
-        replaceEffects: [createPathDamage(1.15)],
+        replaceEffects: [
+          createDamage(25, [{
+            type: 'hit_count',
+            multiplierPerHit: 0.55,
+            maximumHits: 5,
+          }], true),
+          createPathDamage(11),
+        ],
       },
     },
   },

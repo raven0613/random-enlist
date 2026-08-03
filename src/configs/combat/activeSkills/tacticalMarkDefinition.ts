@@ -121,28 +121,46 @@ export const TACTICAL_MARK_DEFINITION = {
       interception: 'first_valid_unit',
     },
     effects: [
-      createDamage(0.9),
       createMark({
         damage: 0.3,
         duration: 4,
         vulnerability: null,
       }),
+      createDamage(0.9),
     ],
   },
   fixedUpgrades: {
     level2: {
-      replaceEffects: [createMark({
-        duration: 4,
-        vulnerability: null,
-      })],
+      castSeconds: 0.3,
+      replaceEffects: [
+        createDamage(1.5),
+        createMark({
+          damage: 0.55,
+          duration: 4,
+          vulnerability: null,
+        }),
+      ],
     },
     level3: {
-      replaceEffects: [createMark({ duration: 4 })],
+      replaceEffects: [
+        createDamage(2.2),
+        createMark({
+          damage: 0.8,
+          duration: 5,
+          vulnerability: 0.15,
+          vulnerabilitySeconds: 4,
+        }),
+      ],
     },
     level4: {
       replaceEffects: [
-        createDamage(1.2),
-        createMark({}),
+        createDamage(3.2),
+        createMark({
+          damage: 1.1,
+          duration: 6,
+          vulnerability: 0.2,
+          vulnerabilitySeconds: 4,
+        }),
       ],
     },
   },
@@ -153,27 +171,44 @@ export const TACTICAL_MARK_DEFINITION = {
         '提高標記追加傷害與全員完成集火後的增傷窗口。',
       ),
       level5: {
-        replaceEffects: [createMark({
-          damage: 0.48,
-          vulnerability: 0.08,
-        })],
+        replaceEffects: [
+          createDamage(4.5),
+          createMark({
+            damage: 1.5,
+            duration: 6,
+            vulnerability: 0.25,
+            vulnerabilitySeconds: 4,
+          }),
+        ],
       },
       level6: {
-        replaceEffects: [createDamage(1.45)],
+        cooldownSeconds: 4,
+        replaceEffects: [createDamage(7)],
       },
       level7: {
-        replaceEffects: [createMark({
-          damage: 0.58,
-          vulnerability: 0.08,
-        })],
+        cooldownSeconds: 3,
+        replaceEffects: [
+          createDamage(10),
+          createMark({
+            damage: 2.4,
+            duration: 7,
+            vulnerability: 0.35,
+            vulnerabilitySeconds: 5,
+          }),
+        ],
       },
       level8: {
-        replaceEffects: [createMark({
-          charges: 4,
-          damage: 0.58,
-          vulnerability: 0.1,
-          vulnerabilitySeconds: 4,
-        })],
+        cooldownSeconds: 2,
+        replaceEffects: [
+          createDamage(15),
+          createMark({
+            charges: 4,
+            damage: 3.5,
+            duration: 8,
+            vulnerability: 0.5,
+            vulnerabilitySeconds: 6,
+          }),
+        ],
       },
     },
     B: {
@@ -182,27 +217,52 @@ export const TACTICAL_MARK_DEFINITION = {
         '讓參與集火的其他隊友取得主動技能進度。',
       ),
       level5: {
-        replaceEffects: [createMark({ progress: 0.04 })],
+        replaceEffects: [
+          createDamage(4.5),
+          createMark({
+            damage: 1.3,
+            duration: 6,
+            progress: 0.15,
+            vulnerability: 0.2,
+          }),
+        ],
       },
       level6: {
-        replaceEffects: [createMark({
-          damage: 0.45,
-          progress: 0.04,
-        })],
+        cooldownSeconds: 4,
+        replaceEffects: [
+          createDamage(7),
+          createMark({
+            damage: 1.8,
+            duration: 6,
+            progress: 0.25,
+            vulnerability: 0.25,
+          }),
+        ],
       },
       level7: {
-        replaceEffects: [createMark({
-          damage: 0.45,
-          progress: 0.06,
-        })],
+        cooldownSeconds: 3,
+        replaceEffects: [
+          createDamage(10),
+          createMark({
+            damage: 2.5,
+            duration: 7,
+            progress: 0.4,
+            vulnerability: 0.35,
+          }),
+        ],
       },
       level8: {
-        replaceEffects: [createMark({
-          charges: 4,
-          damage: 0.45,
-          duration: 6,
-          progress: 0.06,
-        })],
+        cooldownSeconds: 2,
+        replaceEffects: [
+          createDamage(15),
+          createMark({
+            charges: 4,
+            damage: 3.5,
+            duration: 8,
+            progress: 0.7,
+            vulnerability: 0.5,
+          }),
+        ],
       },
     },
     C: {
@@ -211,37 +271,63 @@ export const TACTICAL_MARK_DEFINITION = {
         '敵人死亡時將未消耗的集火價值轉移到附近敵人。',
       ),
       level5: {
-        replaceEffects: [createMark({
-          transfers: 1,
-          transferDistance: 32,
-          transferDuration: 4,
-        })],
-      },
-      level6: {
-        replaceEffects: [createMark({
-          transfers: 1,
-          transferDistance: 45,
-          transferDuration: 5,
-        })],
-      },
-      level7: {
+        cooldownSeconds: 4,
         replaceEffects: [
-          createDamage(1.45),
+          createDamage(6),
           createMark({
+            damage: 2,
+            duration: 6,
+            vulnerability: 0.25,
             transfers: 1,
             transferDistance: 45,
             transferDuration: 5,
+          }),
+        ],
+      },
+      level6: {
+        cooldownSeconds: 3.2,
+        replaceEffects: [
+          createDamage(8),
+          createMark({
+            damage: 2.5,
+            duration: 7,
+            vulnerability: 0.3,
+            transfers: 2,
+            transferDistance: 60,
+            transferDuration: 6,
             restoreCharges: 1,
           }),
         ],
       },
+      level7: {
+        cooldownSeconds: 2.5,
+        replaceEffects: [
+          createDamage(11),
+          createMark({
+            damage: 3.3,
+            duration: 8,
+            vulnerability: 0.4,
+            transfers: 3,
+            transferDistance: 70,
+            transferDuration: 7,
+            restoreCharges: 2,
+          }),
+        ],
+      },
       level8: {
-        replaceEffects: [createMark({
-          transfers: 2,
-          transferDistance: 45,
-          transferDuration: 5,
-          restoreCharges: 1,
-        })],
+        cooldownSeconds: 1.8,
+        replaceEffects: [
+          createDamage(16),
+          createMark({
+            damage: 4.5,
+            duration: 9,
+            vulnerability: 0.5,
+            transfers: 5,
+            transferDistance: 85,
+            transferDuration: 8,
+            restoreCharges: 2,
+          }),
+        ],
       },
     },
   },

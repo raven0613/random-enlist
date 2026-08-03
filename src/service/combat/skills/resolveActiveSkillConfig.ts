@@ -97,6 +97,8 @@ export function resolveActiveSkillConfig({
     branch,
     cooldownSeconds: resolvedBase.cooldownSeconds,
     castSeconds: resolvedBase.castSeconds,
+    conditionalCast: resolvedBase.conditionalCast,
+    cooldownStatusModifier: resolvedBase.cooldownStatusModifier,
     targeting: resolvedBase.targeting,
     controlAccumulation: resolvedBase.controlAccumulation,
     delivery: resolvedBase.delivery,

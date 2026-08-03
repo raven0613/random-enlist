@@ -17,6 +17,8 @@ const SELECTED_TARGET = {
 function createDirectHeal(
   amountMultiplier: number,
   appliesLowHealthBonus = false,
+  lowHealthRatio = 0.5,
+  lowHealthMultiplier = 1.6,
 ): ActiveSkillEffectDefinition {
   return {
     effectId: 'emergency_direct_heal',
@@ -27,8 +29,8 @@ function createDirectHeal(
     ...(appliesLowHealthBonus
       ? {
           targetHealthBonus: {
-            belowRatio: 0.35,
-            multiplier: 1.4,
+            belowRatio: lowHealthRatio,
+            multiplier: lowHealthMultiplier,
           },
         }
       : {}),
@@ -38,6 +40,7 @@ function createDirectHeal(
 function createRegeneration(
   effectId: string,
   target: ActiveSkillEffectDefinition['target'],
+  healingMultiplierPerTick = 0.22,
 ): ActiveSkillEffectDefinition {
   return {
     effectId,
@@ -56,7 +59,7 @@ function createRegeneration(
       payload: {
         type: 'periodic_heal',
         intervalSeconds: 1,
-        healingMultiplierPerTick: 0.15,
+        healingMultiplierPerTick,
       },
     },
   }
@@ -66,13 +69,14 @@ function createRescueShield(
   amountMultiplier: number,
   durationSeconds: number,
   lethalProtection: boolean,
+  healthRatioThreshold = 0.5,
 ): ActiveSkillEffectDefinition {
   return {
     effectId: 'emergency_rescue_shield',
     trigger: 'cast_complete',
     condition: {
       type: 'target_initial_health_ratio_below',
-      ratio: 0.35,
+      ratio: healthRatioThreshold,
     },
     target: SELECTED_TARGET,
     type: 'apply_status',
@@ -110,15 +114,20 @@ const SECONDARY_ALLY = {
   count: 1,
 } as const
 
-const THIRD_ALLY = {
+const TWO_OTHER_ALLIES = {
   ...SECONDARY_ALLY,
-  skip: 1,
+  count: 2,
+} as const
+
+const THREE_OTHER_ALLIES = {
+  ...SECONDARY_ALLY,
+  count: 3,
 } as const
 
 function createAdditionalHeal(
   effectId: string,
   amountMultiplier: number,
-  target: typeof SECONDARY_ALLY | typeof THIRD_ALLY,
+  target: ActiveSkillEffectDefinition['target'],
 ): ActiveSkillEffectDefinition {
   return {
     effectId,
@@ -155,19 +164,25 @@ export const EMERGENCY_HEAL_DEFINITION = {
   },
   fixedUpgrades: {
     level2: {
-      castSeconds: 0.6,
+      cooldownSeconds: 6,
+      castSeconds: 0.5,
+      replaceEffects: [createDirectHeal(3)],
     },
     level3: {
+      cooldownSeconds: 4.8,
+      replaceEffects: [createDirectHeal(5)],
       addEffects: [
         createRegeneration(
           'emergency_regeneration',
           SELECTED_TARGET,
+          0.45,
         ),
       ],
     },
     level4: {
+      cooldownSeconds: 4,
       replaceEffects: [
-        createDirectHeal(1.8, true),
+        createDirectHeal(8, true, 0.6, 2),
       ],
     },
   },
@@ -177,23 +192,31 @@ export const EMERGENCY_HEAL_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.emergency_heal.A
           .presentation,
       level5: {
+        cooldownSeconds: 4,
+        replaceEffects: [createDirectHeal(12, true, 0.65, 2)],
         addEffects: [
-          createRescueShield(1, 4, false),
+          createRescueShield(4, 5, false, 0.65),
         ],
       },
       level6: {
+        cooldownSeconds: 3,
         replaceEffects: [
-          createRescueShield(1.4, 4, false),
+          createDirectHeal(18, true, 0.7, 2.2),
+          createRescueShield(8, 6, false, 0.7),
         ],
       },
       level7: {
+        cooldownSeconds: 2.2,
         replaceEffects: [
-          createRescueShield(1.4, 6, false),
+          createDirectHeal(27, true, 0.75, 2.4),
+          createRescueShield(14, 7, false, 0.75),
         ],
       },
       level8: {
+        cooldownSeconds: 1.5,
         replaceEffects: [
-          createRescueShield(1.4, 6, true),
+          createDirectHeal(40, true, 0.8, 2.6),
+          createRescueShield(24, 8, true, 0.8),
         ],
       },
     },
@@ -202,37 +225,62 @@ export const EMERGENCY_HEAL_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.emergency_heal.B
           .presentation,
       level5: {
+        cooldownSeconds: 4,
+        replaceEffects: [createDirectHeal(12, true, 0.65, 2)],
         addEffects: [
           createAdditionalHeal(
             'emergency_secondary_heal',
-            0.85,
+            4,
             SECONDARY_ALLY,
           ),
+          createRescueShield(5, 5, false, 0.7),
         ],
       },
       level6: {
+        cooldownSeconds: 3,
         replaceEffects: [
+          createDirectHeal(18, true, 0.7, 2.2),
           createAdditionalHeal(
             'emergency_secondary_heal',
-            1.1,
-            SECONDARY_ALLY,
+            8,
+            TWO_OTHER_ALLIES,
           ),
+          createRescueShield(10, 6, false, 0.75),
         ],
       },
       level7: {
+        cooldownSeconds: 2.2,
+        replaceEffects: [
+          createDirectHeal(27, true, 0.75, 2.4),
+          createAdditionalHeal(
+            'emergency_secondary_heal',
+            14,
+            TWO_OTHER_ALLIES,
+          ),
+          createRescueShield(22, 7, false, 0.8),
+        ],
         addEffects: [
           createRegeneration(
             'emergency_secondary_regeneration',
-            SECONDARY_ALLY,
+            TWO_OTHER_ALLIES,
+            0.8,
           ),
         ],
       },
       level8: {
-        addEffects: [
+        cooldownSeconds: 1.5,
+        replaceEffects: [
+          createDirectHeal(40, true, 0.8, 2.6),
           createAdditionalHeal(
-            'emergency_third_heal',
-            0.7,
-            THIRD_ALLY,
+            'emergency_secondary_heal',
+            22,
+            THREE_OTHER_ALLIES,
+          ),
+          createRescueShield(45, 8, true, 0.9),
+          createRegeneration(
+            'emergency_secondary_regeneration',
+            THREE_OTHER_ALLIES,
+            2,
           ),
         ],
       },
@@ -242,27 +290,41 @@ export const EMERGENCY_HEAL_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.emergency_heal.C
           .presentation,
       level5: {
-        cooldownSeconds: 6,
+        cooldownSeconds: 4,
         replaceEffects: [
-          createDirectHeal(1.5, true),
+          createDirectHeal(10, true, 0.65, 2),
+        ],
+        addEffects: [
+          createRescueShield(5, 4, false, 0.7),
         ],
       },
       level6: {
-        cooldownSeconds: 5.5,
+        cooldownSeconds: 2.8,
+        replaceEffects: [
+          createDirectHeal(15, true, 0.7, 2.2),
+          createRescueShield(12, 5, false, 0.75),
+        ],
       },
       level7: {
-        castSeconds: 0.35,
+        cooldownSeconds: 1.3,
+        castSeconds: 0.2,
+        replaceEffects: [
+          createDirectHeal(22, true, 0.75, 2.4),
+          createRescueShield(28, 6, false, 0.8),
+        ],
       },
       level8: {
+        cooldownSeconds: 0.8,
         replaceEffects: [
-          createDirectHeal(1.8, true),
+          createDirectHeal(34, true, 0.8, 2.6),
+          createRescueShield(65, 8, true, 0.9),
         ],
         addEffects: [{
           effectId: 'emergency_cooldown_refund',
           trigger: 'cast_complete',
           condition: {
             type: 'target_initial_health_ratio_below',
-            ratio: 0.35,
+            ratio: 0.5,
           },
           target: {
             type: 'source',
@@ -270,7 +332,7 @@ export const EMERGENCY_HEAL_DEFINITION = {
           type: 'refund_active_skill_cooldown',
           refund: {
             type: 'seconds',
-            seconds: 1.5,
+            seconds: 0.8,
           },
         }],
       },

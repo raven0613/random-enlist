@@ -74,6 +74,7 @@ function createAdditionalStrike(
   effectId: string,
   damageMultiplier: number,
   triggersOnHitAbilities: boolean,
+  requiredStacks = 3,
 ): ActiveSkillEffectDefinition {
   return {
     effectId,
@@ -81,7 +82,7 @@ function createAdditionalStrike(
     condition: {
       type: 'target_status_stacks_at_least',
       statusId: 'expose',
-      stacks: 3,
+      stacks: requiredStacks,
       source: 'effect_source',
     },
     target: SELECTED_TARGET,
@@ -174,14 +175,17 @@ export const EXPOSE_THRUST_DEFINITION = {
     }],
   },
   fixedUpgrades: {
-    level2: { castSeconds: 0.25 },
+    level2: {
+      castSeconds: 0.15,
+      replaceEffects: [createMainDamage(2.2)],
+    },
     level3: {
-      replaceEffects: [createMainDamage(1.45, [], 0.1)],
+      replaceEffects: [createMainDamage(3, [], 0.2)],
       addEffects: [createExpose(2, 'cast_complete')],
     },
     level4: {
       replaceEffects: [
-        createMainDamage(1.65),
+        createMainDamage(4.2, [], 0.3),
         createExpose(3, 'cast_complete'),
       ],
     },
@@ -192,24 +196,36 @@ export const EXPOSE_THRUST_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.expose_thrust.A
           .presentation,
       level5: {
-        replaceEffects: [createExpose(3, 'after_skill_damage')],
+        replaceEffects: [
+          createMainDamage(5.5, [], 0.35),
+          createExpose(3, 'after_skill_damage'),
+        ],
         addEffects: [
-          createAdditionalStrike('expose_second_strike', 0.7, false),
+          createAdditionalStrike('expose_second_strike', 2, false, 2),
         ],
       },
       level6: {
+        cooldownSeconds: 2.4,
         replaceEffects: [
-          createAdditionalStrike('expose_second_strike', 1, false),
+          createMainDamage(7.5, [], 0.4),
+          createAdditionalStrike('expose_second_strike', 4, false, 2),
         ],
       },
       level7: {
+        cooldownSeconds: 1.8,
         replaceEffects: [
-          createAdditionalStrike('expose_second_strike', 1, true),
+          createMainDamage(10, [], 0.45),
+          createAdditionalStrike('expose_second_strike', 6, true, 2),
         ],
       },
       level8: {
+        cooldownSeconds: 1.2,
+        replaceEffects: [
+          createMainDamage(15, [], 0.55),
+          createAdditionalStrike('expose_second_strike', 8, true, 2),
+        ],
         addEffects: [
-          createAdditionalStrike('expose_third_strike', 0.65, true),
+          createAdditionalStrike('expose_third_strike', 5, true, 2),
         ],
       },
     },
@@ -219,43 +235,58 @@ export const EXPOSE_THRUST_DEFINITION = {
           .presentation,
       level5: {
         replaceEffects: [
-          createMainDamage(1.65, [{
+          createMainDamage(6, [{
             type: 'target_missing_health',
-            additionalMultiplierAtZeroHealth: 0.5,
-            maximumAdditionalMultiplier: 0.3,
+            additionalMultiplierAtZeroHealth: 0.8,
+            maximumAdditionalMultiplier: 0.6,
           }]),
         ],
       },
       level6: {
         replaceEffects: [
-          createMainDamage(1.65, [{
+          createMainDamage(9, [{
             type: 'target_missing_health',
-            additionalMultiplierAtZeroHealth: 0.65,
-            maximumAdditionalMultiplier: 0.39,
+            additionalMultiplierAtZeroHealth: 1.2,
+            maximumAdditionalMultiplier: 0.9,
           }]),
         ],
       },
       level7: {
+        replaceEffects: [
+          createMainDamage(13, [{
+            type: 'target_missing_health',
+            additionalMultiplierAtZeroHealth: 1.6,
+            maximumAdditionalMultiplier: 1.2,
+          }]),
+        ],
         conditionalCast: {
-          castSeconds: 0.15,
+          castSeconds: 0.1,
           condition: {
             type: 'target_health_ratio_below',
-            ratio: 0.35,
+            ratio: 0.55,
           },
         },
       },
       level8: {
+        cooldownSeconds: 2.2,
+        replaceEffects: [
+          createMainDamage(20, [{
+            type: 'target_missing_health',
+            additionalMultiplierAtZeroHealth: 2.5,
+            maximumAdditionalMultiplier: 2,
+          }]),
+        ],
         addEffects: [
           {
             effectId: 'expose_execute_damage',
             trigger: 'cast_complete',
             condition: {
               type: 'target_initial_health_ratio_below',
-              ratio: 0.35,
+              ratio: 0.55,
             },
             target: SELECTED_TARGET,
             type: 'damage',
-            damageMultiplier: 1,
+            damageMultiplier: 8,
           },
           {
             effectId: 'expose_execute_refund',
@@ -264,7 +295,7 @@ export const EXPOSE_THRUST_DEFINITION = {
             type: 'refund_active_skill_cooldown',
             refund: {
               type: 'cooldown_ratio',
-              ratio: 0.5,
+              ratio: 0.75,
             },
           },
         ],
@@ -275,19 +306,23 @@ export const EXPOSE_THRUST_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.expose_thrust.C
           .presentation,
       level5: {
+        replaceEffects: [createMainDamage(5.5, [], 0.35)],
         addEffects: [
-          createParry(1, -0.3),
+          createParry(2, -0.4),
           createCounter(0.9),
           REMOVE_PARRY,
         ],
       },
       level6: {
         replaceEffects: [
-          createParry(1, -0.4),
+          createMainDamage(7.5, [], 0.4),
+          createParry(2.5, -0.5),
           createCounter(1.2),
         ],
       },
       level7: {
+        cooldownSeconds: 2.5,
+        replaceEffects: [createMainDamage(10, [], 0.45)],
         addEffects: [{
           effectId: 'expose_counter_slow',
           trigger: 'source_hit_by_basic',
@@ -300,7 +335,7 @@ export const EXPOSE_THRUST_DEFINITION = {
           status: {
             statusId: 'expose_counter_slow',
             tags: ['debuff'],
-            durationSeconds: 3,
+            durationSeconds: 5,
             maximumStacks: 1,
             stackingGroup: 'expose_counter_slow',
             stackingScope: 'per_source_target',
@@ -311,14 +346,16 @@ export const EXPOSE_THRUST_DEFINITION = {
               attribute: 'attacks_per_second',
               layer: 'expose_counter_slow',
               operation: 'highest',
-              ratio: -0.2,
+              ratio: -0.4,
             },
           },
         }],
       },
       level8: {
+        cooldownSeconds: 1.8,
         replaceEffects: [
-          createParry(1.4, -0.5),
+          createMainDamage(15, [], 0.55),
+          createParry(3, -0.65),
           createCounter(1.6),
         ],
       },

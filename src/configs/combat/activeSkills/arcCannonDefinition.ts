@@ -64,6 +64,7 @@ function createMissingTargetDamage(
 
 function createParalysis(
   ratio: number,
+  durationSeconds = 3,
 ): ActiveSkillEffectDefinition {
   return {
     effectId: 'arc_paralysis',
@@ -73,7 +74,7 @@ function createParalysis(
     status: {
       statusId: 'arc_paralysis',
       tags: ['debuff'],
-      durationSeconds: 3,
+      durationSeconds,
       maximumStacks: 1,
       stackingGroup: 'arc_paralysis',
       stackingScope: 'per_source_target',
@@ -139,13 +140,20 @@ export const ARC_CANNON_DEFINITION = {
   },
   fixedUpgrades: {
     level2: {
-      replaceEffects: [createMainDamage(1.55)],
+      replaceEffects: [createMainDamage(1.9)],
     },
     level3: {
-      replaceEffects: [createChain([0.65, 0.5], 25)],
+      replaceEffects: [
+        createMainDamage(2.2),
+        createChain([0.9, 0.7], 28),
+      ],
     },
     level4: {
-      replaceEffects: [createChain([0.65, 0.5], 32)],
+      cooldownSeconds: 3.6,
+      replaceEffects: [
+        createMainDamage(2.5),
+        createChain([1.1, 0.9], 42),
+      ],
     },
   },
   branches: {
@@ -154,21 +162,29 @@ export const ARC_CANNON_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.arc_cannon.A
           .presentation,
       level5: {
-        replaceEffects: [createChain([0.9, 0.75, 0.4], 32)],
+        replaceEffects: [
+          createMainDamage(2.8),
+          createChain([1.4, 1.2, 0.9], 42),
+        ],
       },
       level6: {
-        replaceEffects: [createChain([1.15, 1, 0.8], 32)],
+        replaceEffects: [
+          createMainDamage(3.2),
+          createChain([1.9, 1.6, 1.3], 46),
+        ],
       },
       level7: {
-        cooldownSeconds: 3.6,
+        cooldownSeconds: 2.9,
         replaceEffects: [
-          createChain([1.15, 1, 0.8, 0.65], 32),
+          createMainDamage(3.7),
+          createChain([2.1, 1.8, 1.5, 1.1], 50),
         ],
       },
       level8: {
-        cooldownSeconds: 3.4,
+        cooldownSeconds: 2.5,
         replaceEffects: [
-          createChain([1.25, 1.1, 0.9, 0.75], 45),
+          createMainDamage(4.5),
+          createChain([2.4, 2, 1.6, 1.3], 55),
         ],
       },
     },
@@ -177,27 +193,35 @@ export const ARC_CANNON_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.arc_cannon.B
           .presentation,
       level5: {
-        addEffects: [createMissingTargetDamage(1.55 * 0.3)],
+        cooldownSeconds: 3,
+        replaceEffects: [createMainDamage(8)],
+        addEffects: [createMissingTargetDamage(4)],
       },
       level6: {
+        cooldownSeconds: 2.4,
         replaceEffects: [
-          createMissingTargetDamage(1.55 * 0.4),
+          createMainDamage(12),
+          createMissingTargetDamage(8),
         ],
       },
       level7: {
+        cooldownSeconds: 1.8,
+        replaceEffects: [createMainDamage(18)],
         conditionalCast: {
-          castSeconds: 0.7,
+          castSeconds: 0.3,
           condition: {
             type: 'available_chain_targets_below',
-            count: 1,
+            count: 2,
             maximumTargets: 2,
             searchRadius: 32,
           },
         },
       },
       level8: {
+        cooldownSeconds: 1,
         replaceEffects: [
-          createMissingTargetDamage(1.55 * 0.45),
+          createMainDamage(28),
+          createMissingTargetDamage(12),
         ],
         addEffects: [{
           effectId: 'arc_isolated_damage',
@@ -208,7 +232,7 @@ export const ARC_CANNON_DEFINITION = {
           },
           target: SELECTED_TARGET,
           type: 'damage',
-          damageMultiplier: 1.55 * 1.9 * 0.2,
+          damageMultiplier: 10,
         }],
       },
     },
@@ -217,18 +241,28 @@ export const ARC_CANNON_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.arc_cannon.C
           .presentation,
       level5: {
-        addEffects: [createParalysis(-0.15)],
+        cooldownSeconds: 3,
+        replaceEffects: [createMainDamage(4)],
+        addEffects: [createParalysis(-0.25, 4)],
       },
       level6: {
-        replaceEffects: [createParalysis(-0.2)],
+        cooldownSeconds: 2.4,
+        replaceEffects: [
+          createMainDamage(8),
+          createParalysis(-0.38, 5),
+        ],
       },
       level7: {
-        addEffects: [createStun(0.8)],
+        cooldownSeconds: 1.8,
+        replaceEffects: [createMainDamage(14)],
+        addEffects: [createStun(1.2)],
       },
       level8: {
+        cooldownSeconds: 1,
         replaceEffects: [
-          createParalysis(-0.25),
-          createStun(1.2),
+          createMainDamage(24),
+          createParalysis(-0.5, 6),
+          createStun(2),
         ],
       },
     },

@@ -288,6 +288,7 @@ export function resolveCooperativeMarks({
     || !consumer
     || consumer.teamId === target.teamId
     || !mark
+    || consumer.instanceId === mark.sourceId
   ) {
     return {
       combatants,

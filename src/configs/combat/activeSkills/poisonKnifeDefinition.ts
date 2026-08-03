@@ -15,6 +15,19 @@ const HIT_TARGETS = { type: 'hit_targets' } as const
 const KNIFE_POISON_ID = 'knife_poison'
 const POISON_DURATION_SECONDS = 6
 const POISON_MAXIMUM_STACKS = 6
+const LATENT_POISON_MAXIMUM_STACKS = 4
+
+function createDirectDamage(
+  damageMultiplier: number,
+): ActiveSkillEffectDefinition {
+  return {
+    effectId: 'poison_knife_damage',
+    trigger: 'projectile_hit',
+    target: HIT_TARGETS,
+    type: 'damage',
+    damageMultiplier,
+  }
+}
 
 function createPoison(
   effectId: string,
@@ -71,6 +84,7 @@ function createCorrosion(
     | 'basic_attack_damage_dealt'
     | 'damage_taken',
   ratio: number,
+  requiredStacks = 4,
 ): ActiveSkillEffectDefinition {
   return {
     effectId,
@@ -78,7 +92,7 @@ function createCorrosion(
     condition: {
       type: 'target_status_stacks_at_least',
       statusId: KNIFE_POISON_ID,
-      stacks: 4,
+      stacks: requiredStacks,
       source: 'effect_source',
     },
     target: HIT_TARGETS,
@@ -186,33 +200,31 @@ export const POISON_KNIFE_DEFINITION = {
       interception: 'first_valid_unit',
     },
     effects: [
-      {
-        effectId: 'poison_knife_damage',
-        trigger: 'projectile_hit',
-        target: HIT_TARGETS,
-        type: 'damage',
-        damageMultiplier: 0.6,
-      },
+      createDirectDamage(0.6),
       createPoison('knife_poison_first_layer', 0.08, 5),
     ],
   },
   fixedUpgrades: {
     level2: {
       replaceEffects: [
-        createPoison('knife_poison_first_layer', 0.1, 5),
+        createDirectDamage(1.5),
+        createPoison('knife_poison_first_layer', 0.18, 5),
       ],
     },
     level3: {
-      addEffects: [createSecondPoison(0.1, 5)],
+      replaceEffects: [createDirectDamage(1.9)],
+      addEffects: [createSecondPoison(0.22, 5)],
     },
     level4: {
+      cooldownSeconds: 3,
       replaceEffects: [
+        createDirectDamage(2.5),
         createPoison(
           'knife_poison_first_layer',
-          0.1,
+          0.25,
           POISON_MAXIMUM_STACKS,
         ),
-        createSecondPoison(0.1, POISON_MAXIMUM_STACKS),
+        createSecondPoison(0.25, POISON_MAXIMUM_STACKS),
       ],
     },
   },
@@ -222,42 +234,51 @@ export const POISON_KNIFE_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.poison_knife.A
           .presentation,
       level5: {
+        replaceEffects: [createDirectDamage(3)],
         addEffects: [
-          createCorrosion(
-            'corrosion_defense',
-            'corrosion_defense',
-            'defense',
-            -0.12,
-          ),
-        ],
-      },
-      level6: {
-        replaceEffects: [
           createCorrosion(
             'corrosion_defense',
             'corrosion_defense',
             'defense',
             -0.18,
+            2,
+          ),
+        ],
+      },
+      level6: {
+        replaceEffects: [
+          createDirectDamage(3.6),
+          createCorrosion(
+            'corrosion_defense',
+            'corrosion_defense',
+            'defense',
+            -0.28,
+            2,
           ),
         ],
       },
       level7: {
+        replaceEffects: [createDirectDamage(4.3)],
         addEffects: [
           createCorrosion(
             'corrosion_basic_attack',
             'corrosion_basic_attack',
             'basic_attack_damage_dealt',
-            -0.12,
+            -0.22,
+            2,
           ),
         ],
       },
       level8: {
+        cooldownSeconds: 2.1,
         replaceEffects: [
+          createDirectDamage(5.2),
           createCorrosion(
             'corrosion_defense',
             'corrosion_defense',
             'defense',
-            -0.24,
+            -0.38,
+            2,
           ),
         ],
         addEffects: [
@@ -265,7 +286,8 @@ export const POISON_KNIFE_DEFINITION = {
             'corrosion_vulnerability',
             'corrosion_vulnerability',
             'damage_taken',
-            0.05,
+            0.18,
+            2,
           ),
         ],
       },
@@ -275,26 +297,43 @@ export const POISON_KNIFE_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.poison_knife.B
           .presentation,
       level5: {
+        replaceEffects: [
+          createDirectDamage(3),
+          createPoison(
+            'knife_poison_first_layer',
+            0.17,
+            LATENT_POISON_MAXIMUM_STACKS,
+          ),
+          createSecondPoison(0.17, LATENT_POISON_MAXIMUM_STACKS),
+        ],
         addEffects: [
           LATENT_COUNTDOWN,
-          createLatentDetonation(0.45),
+          createLatentDetonation(0.75),
         ],
       },
       level6: {
         replaceEffects: [
+          createDirectDamage(3.6),
           createPoison(
             'knife_poison_first_layer',
-            0.12,
-            POISON_MAXIMUM_STACKS,
+            0.22,
+            LATENT_POISON_MAXIMUM_STACKS,
           ),
-          createSecondPoison(0.12, POISON_MAXIMUM_STACKS),
+          createSecondPoison(0.22, LATENT_POISON_MAXIMUM_STACKS),
         ],
       },
       level7: {
-        replaceEffects: [createLatentDetonation(0.7)],
+        replaceEffects: [
+          createDirectDamage(4.3),
+          createLatentDetonation(1.3),
+        ],
       },
       level8: {
-        replaceEffects: [createLatentDetonation(0.95)],
+        cooldownSeconds: 2.1,
+        replaceEffects: [
+          createDirectDamage(5.2),
+          createLatentDetonation(2.1),
+        ],
         addEffects: [{
           effectId: 'latent_poison_early_detonation',
           trigger: 'target_defeated',
@@ -303,7 +342,7 @@ export const POISON_KNIFE_DEFINITION = {
           type: 'consume_statuses_for_damage',
           statusId: KNIFE_POISON_ID,
           source: 'effect_source',
-          damageMultiplierPerSnapshotStack: 0.95,
+          damageMultiplierPerSnapshotStack: 2.1,
           defeatedTargetMultiplier: 0.5,
         }],
       },
@@ -313,21 +352,26 @@ export const POISON_KNIFE_DEFINITION = {
         ACTIVE_SKILL_BRANCH_DEFINITIONS.poison_knife.C
           .presentation,
       level5: {
-        addEffects: [createPoisonTransfer(2, 30, 4, 1)],
+        replaceEffects: [createDirectDamage(4.5)],
+        addEffects: [createPoisonTransfer(5, 50, 6, 1)],
       },
       level6: {
         replaceEffects: [
-          createPoisonTransfer(3, 30, 4, 2),
+          createDirectDamage(6),
+          createPoisonTransfer(6, 60, 7, 2),
         ],
       },
       level7: {
+        cooldownSeconds: 2.1,
         replaceEffects: [
-          createPoisonTransfer(3, 45, 5, 2),
+          createDirectDamage(8),
+          createPoisonTransfer(6, 70, 8, 3),
         ],
       },
       level8: {
         replaceEffects: [
-          createPoisonTransfer(6, 45, 6, 3),
+          createDirectDamage(12),
+          createPoisonTransfer(6, 85, 9, 3),
         ],
       },
     },

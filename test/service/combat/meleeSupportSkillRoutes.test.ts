@@ -27,9 +27,12 @@ import {
   createCombatantSetup,
 } from './battleTestFixtures.ts'
 
+const ROUTE_CASTER_ATTACK = 100
+
 function createRouteState(
   skillId: ActiveSkillId,
   branch: ActiveSkillBranch,
+  enemyHealth = 2_000,
 ) {
   const state = createBattleState(
     createBattleSetup(
@@ -42,7 +45,7 @@ function createRouteState(
           positionX: 30,
           stats: {
             health: 600,
-            attack: 100,
+            attack: ROUTE_CASTER_ATTACK,
             defense: 80,
           },
         }),
@@ -77,7 +80,7 @@ function createRouteState(
           teamId: 'enemy',
           positionX: 40,
           stats: {
-            health: 2_000,
+            health: enemyHealth,
             defense: 0,
           },
         }),
@@ -86,7 +89,7 @@ function createRouteState(
           teamId: 'enemy',
           positionX: 35,
           stats: {
-            health: 2_000,
+            health: enemyHealth,
             defense: 0,
           },
         }),
@@ -95,7 +98,7 @@ function createRouteState(
           teamId: 'enemy',
           positionX: 44,
           stats: {
-            health: 2_000,
+            health: enemyHealth,
             defense: 0,
           },
         }),
@@ -140,8 +143,13 @@ function executeRoute(
   skillId: ActiveSkillId,
   branch: ActiveSkillBranch,
   selectedTargetId: string,
+  enemyHealth = 2_000,
 ) {
-  const state = createRouteState(skillId, branch)
+  const state = createRouteState(
+    skillId,
+    branch,
+    enemyHealth,
+  )
   return executeRouteFromState(state, selectedTargetId)
 }
 
@@ -245,6 +253,10 @@ test('shield bash level-eight routes respectively collide, protect an ally, and 
     getCombatant(guardian, 'ally-low').statuses.some(
       ({ payload }) => payload.type === 'shield',
     ),
+  )
+  assert.equal(
+    getCombatant(guardian, 'enemy-nearby').currentHealth,
+    2_000,
   )
   assert.ok(
     getCombatant(breakthrough, 'enemy-path').currentHealth
@@ -422,16 +434,37 @@ test('whirlwind level-eight routes respectively maximize damage, sustain the cas
     'B',
     'enemy-main',
   )
+  const gatherSkill = resolveActiveSkillConfig({
+    branch: 'C',
+    level: 8,
+    skillId: 'whirlwind_slash',
+  })
+  const gatherDamage = gatherSkill.effects.find(
+    ({ effectId }) => effectId === 'whirlwind_damage',
+  )
+
+  assert.equal(gatherDamage?.type, 'damage')
+  if (gatherDamage?.type !== 'damage') {
+    throw new Error('Missing whirlwind damage effect')
+  }
   const gather = executeRoute(
     'whirlwind_slash',
     'C',
     'enemy-main',
+    gatherDamage.damageMultiplier * ROUTE_CASTER_ATTACK * 2,
+  )
+  const getFinalDamage = (
+    result: ReturnType<typeof executeRoute>,
+  ) => result.events.reduce(
+    (total, event) =>
+      event.type === 'damage'
+      && event.targetId === 'enemy-main'
+        ? total + event.finalDamage
+        : total,
+    0,
   )
 
-  assert.ok(
-    getCombatant(gale, 'enemy-main').currentHealth
-      < getCombatant(blood, 'enemy-main').currentHealth,
-  )
+  assert.ok(getFinalDamage(gale) > getFinalDamage(blood))
   assert.ok(getCombatant(blood, 'caster').currentHealth > 200)
   assert.ok(
     getCombatant(gather, 'enemy-nearby').positionX < 44,

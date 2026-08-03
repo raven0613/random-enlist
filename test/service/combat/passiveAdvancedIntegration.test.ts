@@ -16,6 +16,9 @@ import {
   resolvePassiveAbilityConfig,
 } from '../../../src/service/combat/passives/resolvePassiveAbilityConfig.ts'
 import {
+  resolveActiveSkillConfig,
+} from '../../../src/service/combat/skills/resolveActiveSkillConfig.ts'
+import {
   createBattleSetup,
   createCombatantSetup,
 } from './battleTestFixtures.ts'
@@ -40,6 +43,24 @@ function getVictoryProgressRatio(): number {
   return progressAction?.type === 'grant_active_skill_progress'
     ? progressAction.ratio
     : 0
+}
+
+function getWhirlwindSurvivalHealth(attack: number): number {
+  const skill = resolveActiveSkillConfig({
+    branch: null,
+    level: 4,
+    skillId: 'whirlwind_slash',
+  })
+  const damage = skill.effects.find(
+    ({ effectId }) => effectId === 'whirlwind_damage',
+  )
+
+  assert.equal(damage?.type, 'damage')
+  if (damage?.type !== 'damage') {
+    throw new Error('Missing whirlwind damage effect')
+  }
+
+  return damage.damageMultiplier * attack / 0.75
 }
 
 test('victory pursuit gains progress once from a multi-defeat active skill', () => {
@@ -172,6 +193,8 @@ test('victory pursuit credits only the lethal simultaneous melee hit', () => {
 })
 
 test('rescue instinct selects one stable ally after multi-target active-skill damage', () => {
+  const enemyAttack = 100
+  const survivalHealth = getWhirlwindSurvivalHealth(enemyAttack)
   const shieldAction = resolvePassiveAbilityConfig({
     level: 1,
     passiveAbilityId: 'rescue_instinct',
@@ -196,17 +219,17 @@ test('rescue instinct selects one stable ally after multi-target active-skill da
             level: 1,
           }],
           positionX: 46,
-          stats: { defense: 10, health: 200 },
+          stats: { defense: 10, health: survivalHealth },
         }),
         createCombatantSetup({
           instanceId: 'ally-a',
           positionX: 48,
-          stats: { defense: 0, health: 200 },
+          stats: { defense: 0, health: survivalHealth },
         }),
         createCombatantSetup({
           instanceId: 'ally-b',
           positionX: 52,
-          stats: { defense: 0, health: 200 },
+          stats: { defense: 0, health: survivalHealth },
         }),
       ],
       [createCombatantSetup({
@@ -214,7 +237,7 @@ test('rescue instinct selects one stable ally after multi-target active-skill da
         activeSkillLevel: 4,
         instanceId: 'enemy-caster',
         positionX: 50,
-        stats: { attack: 100 },
+        stats: { attack: enemyAttack },
         teamId: 'enemy',
       })],
     ),

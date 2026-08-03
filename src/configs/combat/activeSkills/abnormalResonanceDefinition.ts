@@ -40,6 +40,7 @@ function createDamage(
 function createExtension(
   seconds: number,
   maximumStatuses = 1,
+  minimumStatusCategories = 2,
 ): ActiveSkillEffectDefinition {
   return {
     effectId: 'resonance_extension',
@@ -48,20 +49,21 @@ function createExtension(
     type: 'extend_status_durations',
     seconds,
     maximumStatuses,
-    minimumStatusCategories: 2,
+    minimumStatusCategories,
   }
 }
 
 function createSlow(
   ratio: number,
   durationSeconds: number,
+  requiredCategories = 2,
 ): ActiveSkillEffectDefinition {
   return {
     effectId: 'resonance_slow',
     trigger: 'after_skill_damage',
     condition: {
       type: 'target_initial_status_category_count_at_least',
-      count: 2,
+      count: requiredCategories,
     },
     target: { type: 'hit_targets' },
     type: 'apply_status',
@@ -87,13 +89,14 @@ function createSlow(
 
 function createStun(
   durationSeconds: number,
+  requiredCategories = 3,
 ): ActiveSkillEffectDefinition {
   return {
     effectId: 'resonance_stun',
     trigger: 'after_skill_damage',
     condition: {
       type: 'target_initial_status_category_count_at_least',
-      count: 3,
+      count: requiredCategories,
     },
     target: { type: 'hit_targets' },
     type: 'apply_status',
@@ -155,14 +158,18 @@ export const ABNORMAL_RESONANCE_DEFINITION = {
   },
   fixedUpgrades: {
     level2: {
-      replaceEffects: [createDamage(1.25, 0.25, 3, 14)],
+      replaceEffects: [createDamage(2, 0.4, 3, 16)],
     },
     level3: {
-      addEffects: [createExtension(0.8)],
+      replaceEffects: [createDamage(3, 0.55, 3, 18)],
+      addEffects: [createExtension(1.5, 2, 1)],
     },
     level4: {
-      targeting: TARGETING,
-      replaceEffects: [createDamage(1.25, 0.3)],
+      targeting: {
+        ...TARGETING,
+        areaTargetRadius: 22,
+      },
+      replaceEffects: [createDamage(4.5, 0.7, 3, 22)],
     },
   },
   branches: {
@@ -172,16 +179,19 @@ export const ABNORMAL_RESONANCE_DEFINITION = {
         '由隊伍建立多類負面狀態，再以高額範圍傷害收束。',
       ),
       level5: {
-        replaceEffects: [createDamage(1.25, 0.4)],
+        replaceEffects: [createDamage(6.5, 0.9, 3, 24)],
       },
       level6: {
-        replaceEffects: [createDamage(1.5, 0.4)],
+        cooldownSeconds: 4.5,
+        replaceEffects: [createDamage(9, 1.1, 3, 26)],
       },
       level7: {
-        replaceEffects: [createDamage(1.5, 0.4, 4)],
+        cooldownSeconds: 3.5,
+        replaceEffects: [createDamage(13, 1.4, 4, 28)],
       },
       level8: {
-        replaceEffects: [createDamage(1.5, 0.5, 4)],
+        cooldownSeconds: 2.5,
+        replaceEffects: [createDamage(19, 1.8, 4, 32)],
       },
     },
     B: {
@@ -190,16 +200,31 @@ export const ABNORMAL_RESONANCE_DEFINITION = {
         '補回即將流失的持續傷害與削弱時間。',
       ),
       level5: {
-        replaceEffects: [createExtension(1.5)],
+        replaceEffects: [
+          createDamage(6, 0.8, 3, 24),
+          createExtension(2, 2, 1),
+        ],
       },
       level6: {
-        replaceEffects: [createDamage(1.25, 0.35)],
+        cooldownSeconds: 4.5,
+        replaceEffects: [
+          createDamage(8.5, 1, 3, 26),
+          createExtension(3, 3, 1),
+        ],
       },
       level7: {
-        replaceEffects: [createExtension(1.5, 2)],
+        cooldownSeconds: 3.5,
+        replaceEffects: [
+          createDamage(12, 1.2, 4, 28),
+          createExtension(4, 4, 1),
+        ],
       },
       level8: {
-        replaceEffects: [createExtension(2, 3)],
+        cooldownSeconds: 2.5,
+        replaceEffects: [
+          createDamage(18, 1.6, 4, 32),
+          createExtension(6, 5, 1),
+        ],
       },
     },
     C: {
@@ -208,18 +233,27 @@ export const ABNORMAL_RESONANCE_DEFINITION = {
         '把既有負面狀態轉為範圍減速與短暫控制。',
       ),
       level5: {
-        addEffects: [createSlow(0.2, 3)],
+        replaceEffects: [createDamage(6, 0.8, 3, 24)],
+        addEffects: [createSlow(0.3, 4, 1)],
       },
       level6: {
-        replaceEffects: [createDamage(1.45, 0.3)],
+        cooldownSeconds: 4.5,
+        replaceEffects: [
+          createDamage(8.5, 1, 3, 26),
+          createSlow(0.4, 5, 1),
+        ],
       },
       level7: {
-        addEffects: [createStun(0.5)],
+        cooldownSeconds: 3.5,
+        replaceEffects: [createDamage(12, 1.2, 4, 28)],
+        addEffects: [createStun(1.2, 2)],
       },
       level8: {
+        cooldownSeconds: 2.5,
         replaceEffects: [
-          createSlow(0.3, 4),
-          createStun(0.8),
+          createDamage(18, 1.6, 4, 32),
+          createSlow(0.55, 6, 1),
+          createStun(2, 2),
         ],
       },
     },

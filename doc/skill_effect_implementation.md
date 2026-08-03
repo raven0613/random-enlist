@@ -133,7 +133,7 @@ Lv1 基礎
 → 已選路線 Lv8
 ```
 
-只套用不高於角色目前等級的節點。Lv1～4 的分支必須為 `null`；Lv5～8 必須有合法分支。解析結果必須是完整、不可變且不再含升級差異資料的 `ResolvedActiveSkillConfig`。
+只套用不高於角色目前等級的節點。Lv1～4 的分支必須為 `null`；Lv5～8 必須有合法分支。解析結果必須是完整、不可變且不再含升級差異資料的 `ResolvedActiveSkillConfig`。完整結果必須保留逐級合併後的所有 runtime 欄位，包含條件式讀條 `conditionalCast` 與依狀態層數修正冷卻的 `cooldownStatusModifier`；不得因欄位只出現在特定技能或等級，就在 definition 轉為 resolved config 時省略。
 
 啟動驗證至少檢查：
 

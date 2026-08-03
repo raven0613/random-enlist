@@ -27,6 +27,21 @@ import {
 } from './battleTestFixtures.ts'
 
 test('tracking mark transfers unconsumed charges after the primary hit defeats its target', () => {
+  const markerAttack = 100
+  const skill = resolveActiveSkillConfig({
+    branch: 'C',
+    level: 8,
+    skillId: 'tactical_mark',
+  })
+  const directDamage = skill.effects.find(
+    ({ effectId }) => effectId === 'tactical_mark_damage',
+  )
+
+  assert.equal(directDamage?.type, 'damage')
+  if (directDamage?.type !== 'damage') {
+    throw new Error('Missing tactical mark direct damage effect')
+  }
+
   const state = createBattleState(
     createBattleSetup(
       [
@@ -37,7 +52,7 @@ test('tracking mark transfers unconsumed charges after the primary hit defeats i
           instanceId: 'marker',
           positionX: 20,
           stats: {
-            attack: 100,
+            attack: markerAttack,
             defense: 0,
           },
         }),
@@ -51,7 +66,8 @@ test('tracking mark transfers unconsumed charges after the primary hit defeats i
           instanceId: 'marked-target',
           positionX: 40,
           stats: {
-            health: 1000,
+            health:
+              directDamage.damageMultiplier * markerAttack * 2,
             defense: 0,
           },
           teamId: 'enemy',
@@ -65,11 +81,6 @@ test('tracking mark transfers unconsumed charges after the primary hit defeats i
     ),
     BATTLE_CONFIG,
   )
-  const skill = resolveActiveSkillConfig({
-    branch: 'C',
-    level: 8,
-    skillId: 'tactical_mark',
-  })
   const marked = executeSkillEffects({
     actionId: 'mark:tracking',
     battleConfig: BATTLE_CONFIG,
@@ -83,7 +94,7 @@ test('tracking mark transfers unconsumed charges after the primary hit defeats i
     resolvedSkill: skill,
     selectedTargetId: 'marked-target',
     simulationTimeSeconds: 1,
-    sourceAttackPower: 100,
+    sourceAttackPower: markerAttack,
     sourceId: 'marker',
     trigger: 'projectile_hit',
   })
